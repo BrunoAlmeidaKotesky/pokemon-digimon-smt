@@ -5,18 +5,25 @@
 //
 // A partida ocupa a janela inteira (abaixo das abas do site) e escala com ela: `--k` no #autobatalha (1 = 1280×720)
 // multiplica os tamanhos do CSS, e o tabuleiro mede o espaço que sobra pra escolher o tamanho das casas.
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+//
+// No celular (`data-tela` no #autobatalha: 'pe' ou 'deitado', de interacao.ts) o desenho é outro, feito no CSS em cima
+// dos mesmos componentes: traços e jogadores viram faixas, a lista de jogadores abre numa gaveta, os botões do topo vão
+// pro menu, e deitado a loja é uma gaveta por cima do tabuleiro. No toque, a peça ou o item selecionado ganha a barra
+// da seleção (detalhes, posição, vender) no lugar do topo.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Segmented } from '../../components/Controls';
 import type { EstadoOnline, EstadoTela, EstadoVotacao } from '../../autobatalha/api';
 import type { CasaDono, Jogador, Partida as PartidaDados } from '../../autobatalha/tipos';
 import { COLUNAS, LINHAS_DONO } from '../../autobatalha/tipos';
-import { setCarregado } from '../../autobatalha/dados';
+import { S, setCarregado } from '../../autobatalha/dados';
 import { chave } from '../../autobatalha/hex';
 import { acoes, estadoAutobatalha, useAutobatalha } from '../../autobatalha/sessao';
 import {
-  contaNoLimite, estaVivo, humano, limiteTabuleiro, ondeEsta, rodadasDoEstagio,
+  contaNoLimite, estaVivo, humano, limiteTabuleiro, ondeEsta, rodadasDoEstagio, valorVenda,
 } from '../../autobatalha/partida';
-import { alvoSobMouse, fecharDica, propsDica } from './interacao';
+import {
+  abrirDica, alvoSobMouse, fecharDica, foiToque, propsDica, selecionar, telaAtual, useArrasto, useSelecao, useTela, type Tela,
+} from './interacao';
 import { Dica, ImagemGrandeJanela } from './Dica';
 import {
   Banco, DanoDaLuta, Fantasma, ItensSoltos, TabuleiroDono, TabuleiroLuta, atributosDe, estiloDoAdversario, ladoAdversario, lembrarVida, type Espaco,
@@ -30,26 +37,37 @@ import { Informacoes, type AbaInfo } from './Info';
 import { useSons } from './sons';
 import { BotaoMudo, JanelaConfig, VELOCIDADES } from './Configuracao';
 import { Coroa, Lobby } from './Lobby';
-import { Foto, IconeRodada, avatarDe, estiloDe, formaOuNada, imgForma, nomeTraco, rotuloRodada } from './comum';
+import {
+  Estrelas, Foto, IconeItem, IconeRodada, Moeda, SeloPosicao, avatarDe, estiloDe, formaOuNada, imgForma, nomeItem, nomeTraco, rotuloRodada,
+} from './comum';
 
 const FASE: Record<PartidaDados['fase'], string> = {
   carrossel: 'Carrossel', planejamento: 'Planejamento', luta: 'Luta', resultado: 'Resultado', fim: 'Fim',
 };
 
-/** Escala da aba pelo tamanho da janela: --k = 1 em 1280×720, até 2,4 (telas grandes). */
+/** Escala da aba pelo tamanho da janela: --k = 1 em 1280×720, até 2,4 (telas grandes). No celular o desenho é outro
+ *  (data-tela no #autobatalha) e a régua também: --k = 1 num celular de 375 px de largura (em pé) ou de altura
+ *  (deitado), crescendo um pouco nos maiores, pra letra não ficar menor que no computador. */
 function useEscala(): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = document.getElementById('autobatalha');
     if (!el) return;
     const medir = () => {
-      const k = Math.min(2.4, Math.max(0.75, Math.min(window.innerWidth / 1280, window.innerHeight / 720)));
+      const tela = telaAtual();
+      const w = window.innerWidth, h = window.innerHeight;
+      const k = tela === 'pe' ? Math.min(1.8, Math.max(1, w / 375))
+        : tela === 'deitado' ? Math.min(1.4, Math.max(1, Math.min(h / 375, w / 760)))
+          : Math.min(2.4, Math.max(0.75, Math.min(w / 1280, h / 720)));
       el.style.setProperty('--k', k.toFixed(3));
+      if (tela === 'pc') delete el.dataset.tela;
+      else el.dataset.tela = tela;
     };
     medir();
     window.addEventListener('resize', medir);
     return () => {
       window.removeEventListener('resize', medir);
       el.style.removeProperty('--k');
+      delete el.dataset.tela;
     };
   }, []);
 }
@@ -149,6 +167,28 @@ function Jogo({ e, p, eu, abrirPlanejador, abrirInfo, abrirConfig }: {
   const carrossel = p.fase === 'carrossel' && !olhando ? e.carrossel : null;
   const palco = useRef<HTMLDivElement>(null);
   const espaco = useMedida(palco);
+  const tela = useTela();
+  const celular = tela !== 'pc';
+  // celular: a lista inteira de jogadores (com o dano da luta) é uma gaveta
+  const [gavetaJog, setGavetaJog] = useState(false);
+  const fecharJog = useCallback(() => setGavetaJog(false), []);
+  // celular deitado: a loja é uma gaveta por cima do tabuleiro; abre no planejamento e sai da frente na luta
+  const [lojaAberta, setLojaAberta] = useState(p.fase === 'planejamento');
+  const [faseVista, setFaseVista] = useState(p.fase);
+  if (faseVista !== p.fase) {
+    setFaseVista(p.fase);
+    setLojaAberta(p.fase === 'planejamento');
+  }
+  // celular deitado: as abas do site ficam escondidas (a altura é pouca) e o menu mostra elas por cima
+  const [abasSite, setAbasSite] = useState(false);
+  useEffect(() => {
+    if (!abasSite) return;
+    const fora = (ev: PointerEvent) => { if (!(ev.target instanceof Element && ev.target.closest('nav'))) setAbasSite(false); };
+    document.addEventListener('pointerdown', fora, true);
+    return () => document.removeEventListener('pointerdown', fora, true);
+  }, [abasSite]);
+  // sair da partida solta a seleção do toque
+  useEffect(() => () => selecionar(null), []);
   // a última luta terminada, pro painel de dano (fica até a próxima terminar)
   const [ultima, setUltima] = useState<LutaVista | null>(null);
   if (rep?.acabou && ultima?.rep.resultado !== rep.resultado) {
@@ -190,8 +230,16 @@ function Jogo({ e, p, eu, abrirPlanejador, abrirInfo, abrirConfig }: {
   const planejando = !naLuta && !carrossel;
   const total = (p.estagio === 1 ? 2 / 3 : 1) * e.config.segundos;
   return (
-    <div className={'ab-jogo fase-' + p.fase + (naLuta ? ' na-luta' : '') + (carrossel ? ' no-carrossel' : '')} data-fase={p.fase} data-estilo={estiloDe(eu)}>
-      <Topo e={e} p={p} abrirPlanejador={abrirPlanejador} abrirInfo={abrirInfo} abrirConfig={abrirConfig} />
+    <div className={'ab-jogo fase-' + p.fase + (naLuta ? ' na-luta' : '') + (carrossel ? ' no-carrossel' : '')
+      + (celular && gavetaJog ? ' jog-aberto' : '') + (lojaAberta ? ' loja-aberta' : '') + (abasSite ? ' abas-site' : '')}
+      data-fase={p.fase} data-estilo={estiloDe(eu)}
+      // toque longo: sem o menu do navegador (salvar imagem, copiar) em cima do jogo
+      onContextMenu={ev => { if (foiToque()) ev.preventDefault(); }}>
+      <Topo e={e} p={p} eu={eu} tela={tela} abrirPlanejador={abrirPlanejador} abrirInfo={abrirInfo} abrirConfig={abrirConfig}
+        lojaAberta={lojaAberta} alternarLoja={() => setLojaAberta(x => !x)} abrirJogadores={() => setGavetaJog(true)}
+        abrirAbasSite={() => setAbasSite(true)} />
+      <BarraSelecao eu={eu} planejando={p.fase === 'planejamento'} />
+      {celular && <ZonaVender eu={eu} />}
       <Tracos j={visto} eu={eu} abrirInfo={abrirInfo} />
       <div className="ab-centro">
         <ItensSoltos j={visto} editavel={!olhando} />
@@ -223,7 +271,8 @@ function Jogo({ e, p, eu, abrirPlanejador, abrirInfo, abrirConfig }: {
         </div>
         <Banco j={visto} editavel={!olhando} planejando={p.fase === 'planejamento'} />
       </div>
-      <Jogadores partida={p} olhando={olhando?.id ?? null}>
+      {celular && gavetaJog && <div className="ab-gaveta-fundo" onClick={fecharJog} />}
+      <Jogadores partida={p} olhando={olhando?.id ?? null} fechar={celular ? fecharJog : undefined}>
         {ultima && !(rep && !rep.acabou) && <DanoDaLuta luta={ultima} />}
       </Jogadores>
       <Loja eu={eu} editavel={p.fase !== 'fim'} />
@@ -244,12 +293,85 @@ function Contagem({ s, total }: { s: number; total: number }) {
   );
 }
 
-function Topo({ e, p, abrirPlanejador, abrirInfo, abrirConfig }: {
-  e: EstadoTela; p: PartidaDados; abrirPlanejador: () => void; abrirInfo: (aba?: AbaInfo) => void; abrirConfig: () => void;
+/** Toque: a peça ou o item selecionado, por cima do topo, com o que dá pra fazer com ele sem arrastar: ver os
+ *  detalhes (a dica completa), trocar a posição da carta de Yu-Gi-Oh!, vender e soltar a seleção. Mover, trocar de
+ *  lugar e equipar são o toque no destino (Tabuleiro.tsx). */
+function BarraSelecao({ eu, planejando }: { eu: Jogador; planejando: boolean }) {
+  const s = useSelecao();
+  const u = s?.tipo === 'unidade' ? eu.unidades[s.uid] : undefined;
+  const item = s?.tipo === 'item' && eu.itens[s.i] === s.id ? s : null;
+  // a peça foi vendida ou evoluiu, o item foi usado: a seleção não existe mais
+  const perdida = !!s && !u && !item;
+  useEffect(() => { if (perdida) selecionar(null); }, [perdida]);
+  if (!u && !item) return null;
+  const detalhes = () => {
+    const el = document.querySelector<HTMLElement>(u ? `#autobatalha .ab-peca[data-uid="${u.uid}"]` : `#abItens .ab-item-solto[data-i="${item?.i}"]`);
+    if (!el) return;
+    if (u) abrirDica({ tipo: 'unidade', dono: eu.id, uid: u.uid, editavel: true }, el, true);
+    else if (item) abrirDica({ tipo: 'item', id: item.id }, el, true);
+  };
+  const posicao = u && planejando && S().campeao(u.campeao).fr === 'ygo' ? u.posicao ?? 'ataque' : null;
+  return (
+    <div id="abSelecao" className="ab-selecao" role="toolbar" aria-label="Selecionado">
+      {u ? <Foto src={imgForma(u.forma)} nome={formaOuNada(u.forma)?.nome ?? ''} className="redonda" /> : item ? <IconeItem id={item.id} /> : null}
+      <span className="nm">
+        <b>{u ? formaOuNada(u.forma)?.nome ?? '' : item ? nomeItem(item.id) : ''}{u && <Estrelas n={u.estrela} />}</b>
+        <small>{u ? 'Toque no destino' : 'Toque na unidade'}</small>
+      </span>
+      <button type="button" id="abSelDetalhes" className="ab-ico" title="Detalhes" aria-label="Ver os detalhes" onClick={detalhes}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 7.2V11.5M8 4.6v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+      </button>
+      {u && posicao && (
+        <button type="button" id="abSelPosicao" className="btn" data-posicao={posicao} aria-label={`Em ${posicao}. Toque pra mudar pra ${posicao === 'defesa' ? 'ataque' : 'defesa'}`}
+          onClick={() => acoes.alternarPosicao(u.uid)}>
+          <SeloPosicao posicao={posicao} />{posicao === 'defesa' ? 'Defesa' : 'Ataque'}
+        </button>
+      )}
+      {u && (
+        <button type="button" id="abSelVender" className="btn" onClick={() => { acoes.vender(u.uid); selecionar(null); }}>
+          Vender <span className="preco"><Moeda />{valorVenda(u)}</span>
+        </button>
+      )}
+      <button type="button" id="abSelCancelar" className="ab-ico" title="Soltar" aria-label="Soltar a seleção" onClick={() => selecionar(null)}>×</button>
+    </div>
+  );
+}
+
+/** Celular: arrastando uma peça, o topo vira o lugar de vender (deitado a loja pode estar fechada; em pé ela fica lá
+ *  embaixo, longe do tabuleiro). */
+function ZonaVender({ eu }: { eu: Jogador }) {
+  const arr = useArrasto();
+  const u = arr?.tipo === 'unidade' ? eu.unidades[arr.uid] : undefined;
+  if (!u) return null;
+  return (
+    <div id="abZonaVender" className="ab-zona-vender" data-solta="loja" aria-live="polite">
+      Solte aqui pra vender por <Moeda /><b>{valorVenda(u)}</b>
+    </div>
+  );
+}
+
+function Topo({ e, p, eu, tela, abrirPlanejador, abrirInfo, abrirConfig, lojaAberta, alternarLoja, abrirJogadores, abrirAbasSite }: {
+  e: EstadoTela; p: PartidaDados; eu: Jogador; tela: Tela; abrirPlanejador: () => void; abrirInfo: (aba?: AbaInfo) => void; abrirConfig: () => void;
+  lojaAberta: boolean; alternarLoja: () => void; abrirJogadores: () => void; abrirAbasSite: () => void;
 }) {
   const rodadas = rodadasDoEstagio(p.estagio);
   const rep = e.reproducao;
   const total = (p.estagio === 1 ? 2 / 3 : 1) * e.config.segundos;
+  const celular = tela !== 'pc';
+  // celular: Informações, Planejador, som, Configuração e Sair ficam no menu (no computador, soltos no topo)
+  const [menu, setMenu] = useState(false);
+  const refMenu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const fora = (ev: PointerEvent) => {
+      const t = ev.target instanceof Element ? ev.target : null;
+      if (t && (refMenu.current?.contains(t) || t.closest('#abMenuBtn'))) return;
+      setMenu(false);
+    };
+    document.addEventListener('pointerdown', fora, true);
+    return () => document.removeEventListener('pointerdown', fora, true);
+  }, [menu]);
+  const eFecha = (f: () => void) => () => { setMenu(false); f(); };
   return (
     <div id="abTopo" className="ab-topo">
       <div id="abRodada" className="ab-rodada" data-rodada={`${p.estagio}-${p.rodada}`}>
@@ -276,23 +398,51 @@ function Topo({ e, p, abrirPlanejador, abrirInfo, abrirConfig }: {
           <i style={{ width: `${Math.max(0, Math.min(100, (e.relogio / Math.max(1, total)) * 100))}%` }} />
         </span>
       )}
+      {celular && (
+        <button type="button" id="abJogBtn" className="btn ab-topo-vida" title="Jogadores e dano da última luta"
+          aria-label={`Você tem ${Math.max(0, eu.vida)} de vida. Ver os jogadores`} onClick={abrirJogadores}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14S2 10.2 2 6.1A3.2 3.2 0 0 1 8 4.6a3.2 3.2 0 0 1 6 1.5C14 10.2 8 14 8 14z" fill="currentColor" /></svg>
+          {Math.max(0, eu.vida)}
+        </button>
+      )}
+      {tela === 'deitado' && p.fase !== 'carrossel' && (
+        <button type="button" id="abLojaBtn" className={'btn ab-topo-loja' + (lojaAberta ? ' on' : '')} aria-expanded={lojaAberta}
+          title={lojaAberta ? 'Fechar a loja' : 'Abrir a loja'} onClick={alternarLoja}>
+          <Moeda /><b>{eu.ouro}</b> Loja
+        </button>
+      )}
       <span className="grow" />
       {rep && !rep.acabou && (
         <>
           <Segmented id="abVelocidade" ariaLabel="Velocidade da luta" value={e.config.velocidade} options={VELOCIDADES} onChange={v => acoes.velocidade(v)} />
-          <button type="button" id="abPular" className="btn" onClick={() => acoes.pularLuta()}>Pular luta</button>
+          <button type="button" id="abPular" className="btn" onClick={() => acoes.pularLuta()}>Pular<span className="ab-so-largo"> luta</span></button>
         </>
       )}
       {p.fase === 'planejamento' && <Votacao v={e.votacao} />}
-      <button type="button" id="abInfoBtn" className="btn" title="Traços, receitas dos Bakugan, chances da loja e regras" onClick={() => abrirInfo()}>Informações</button>
-      <button type="button" id="abPlanejador" className="btn" onClick={abrirPlanejador}>Planejador</button>
-      <BotaoMudo volume={e.config.volume} id="abMudo" />
-      <button type="button" id="abConfigBtn" className="ab-ico ab-engrenagem" title="Configuração" aria-label="Configuração" onClick={abrirConfig}>
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M10 6.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm7.2 4.5l-1.6-.4a5.7 5.7 0 0 0 0-1.4l1.6-.4-.9-2.5-1.5.7a6 6 0 0 0-1-1l.7-1.5L12 3l-.4 1.6a5.7 5.7 0 0 0-1.4 0L9.7 3l-2.5.9.7 1.5a6 6 0 0 0-1 1l-1.5-.7-.9 2.5 1.6.4a5.7 5.7 0 0 0 0 1.4l-1.6.4.9 2.5 1.5-.7a6 6 0 0 0 1 1l-.7 1.5 2.5.9.4-1.6a5.7 5.7 0 0 0 1.4 0l.4 1.6 2.5-.9-.7-1.5a6 6 0 0 0 1-1l1.5.7z" fill="currentColor" fillRule="evenodd" />
-        </svg>
-      </button>
-      <BotaoSair online={e.online} />
+      {celular && (
+        <button type="button" id="abMenuBtn" className="ab-ico" title="Menu" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        </button>
+      )}
+      {/* no computador este invólucro não tem caixa (display: contents): os botões ficam soltos no topo, como sempre */}
+      <div ref={refMenu} id="abMenu" className={'ab-topo-menu' + (menu ? ' aberto' : '')}>
+        {celular && e.online && <span className="ab-menu-sala">{e.online.papel === 'anfitriao' && <Coroa />}Sala <b>{e.online.codigo}</b></span>}
+        <button type="button" id="abInfoBtn" className="btn" title="Traços, receitas dos Bakugan, chances da loja e regras" onClick={eFecha(() => abrirInfo())}>Informações</button>
+        <button type="button" id="abPlanejador" className="btn" onClick={eFecha(abrirPlanejador)}>Planejador</button>
+        <BotaoMudo volume={e.config.volume} id="abMudo" />
+        <button type="button" id="abConfigBtn" className="ab-ico ab-engrenagem" title="Configuração" aria-label="Configuração" onClick={eFecha(abrirConfig)}>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 6.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm7.2 4.5l-1.6-.4a5.7 5.7 0 0 0 0-1.4l1.6-.4-.9-2.5-1.5.7a6 6 0 0 0-1-1l.7-1.5L12 3l-.4 1.6a5.7 5.7 0 0 0-1.4 0L9.7 3l-2.5.9.7 1.5a6 6 0 0 0-1 1l-1.5-.7-.9 2.5 1.6.4a5.7 5.7 0 0 0 0 1.4l-1.6.4.9 2.5 1.5-.7a6 6 0 0 0 1 1l-.7 1.5 2.5.9.4-1.6a5.7 5.7 0 0 0 1.4 0l.4 1.6 2.5-.9-.7-1.5a6 6 0 0 0 1-1l1.5.7z" fill="currentColor" fillRule="evenodd" />
+          </svg>
+        </button>
+        <BotaoSair online={e.online} />
+        {tela === 'deitado' && <button type="button" id="abAbasBtn" className="btn" onClick={eFecha(abrirAbasSite)}>Abas do site</button>}
+        {celular && (
+          <p className="ab-menu-ajuda">
+            Toque numa peça pra selecionar e numa casa pra mover (ou arraste). Toque longo em qualquer retrato mostra os detalhes.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

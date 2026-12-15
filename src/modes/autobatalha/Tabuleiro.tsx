@@ -2,6 +2,8 @@
 // O tamanho das casas sai do espaço que a área tem (a tela mede e passa largura e altura), então tudo cresce com a
 // janela. Arrastar: peça pra casa ou banco (mover), pra loja (vender); item solto pra uma unidade (equipar) ou pra
 // outro componente solto (juntar no Bakugan completo). Passar o mouse numa moeda caída recolhe o ouro.
+// No toque (celular) dá pra arrastar igual, e também sem arrastar: tocar numa peça ou item seleciona, tocar no destino
+// (casa, vaga do banco, outra peça, outro componente) move, troca, equipa ou junta. A barra da seleção fica na Tela.
 import { useState, type CSSProperties } from 'react';
 import type { Reproducao } from '../../autobatalha/api';
 import {
@@ -16,7 +18,8 @@ import { ehComponente } from '../../autobatalha/conteudo';
 import { ehFantasma, valorVenda } from '../../autobatalha/partida';
 import { donoDoLado, unidadeDoLutador } from './Dica';
 import {
-  abrirDica, dicaAtual, fecharDica, iniciarArrasto, propsDica, registrarFantasma, useArrasto, useTracoEmFoco, type AlvoDica, type Carga,
+  abrirDica, dicaAtual, fecharDica, iniciarArrasto, propsDica, propsDicaToque, registrarFantasma, selecaoAtual, selecionar, useArrasto, useSelecao,
+  useTracoEmFoco, type AlvoDica, type Carga,
 } from './interacao';
 import { eventosEntre, lutadoresEm } from './reproducao';
 import {
@@ -112,14 +115,21 @@ export function fichaDaUnidade(u: Unidade, inimigo = false): FichaDados {
 }
 
 // ---------- soltar ----------
+/** Uma unidade num alvo (elemento com data-solta): casa ou vaga do banco = move (ocupada, troca); loja = vende. */
+function soltarUnidade(uid: number, alvo: HTMLElement | null): void {
+  if (!alvo) return;
+  const tipo = alvo.dataset.solta;
+  if (tipo === 'casa') acoes.mover(uid, { tipo: 'tabuleiro', casa: { col: Number(alvo.dataset.col), lin: Number(alvo.dataset.lin) } });
+  else if (tipo === 'banco') acoes.mover(uid, { tipo: 'banco', i: Number(alvo.dataset.i) });
+  else if (tipo === 'loja') acoes.vender(uid);
+}
+
 /** O que acontece ao soltar uma carga num alvo (elemento com data-solta). */
 export function soltar(c: Carga, alvo: HTMLElement | null): void {
   if (!alvo) return;
   const tipo = alvo.dataset.solta;
   if (c.tipo === 'unidade') {
-    if (tipo === 'casa') acoes.mover(c.uid, { tipo: 'tabuleiro', casa: { col: Number(alvo.dataset.col), lin: Number(alvo.dataset.lin) } });
-    else if (tipo === 'banco') acoes.mover(c.uid, { tipo: 'banco', i: Number(alvo.dataset.i) });
-    else if (tipo === 'loja') acoes.vender(c.uid);
+    soltarUnidade(c.uid, alvo);
     return;
   }
   if (tipo === 'item') {
@@ -132,7 +142,45 @@ export function soltar(c: Carga, alvo: HTMLElement | null): void {
   if (el && Number.isInteger(uid)) acoes.equipar(c.i, uid);
 }
 
-/** Peça de unidade (tabuleiro ou banco): dica ao passar o mouse e, se for sua, arrasta. */
+// ---------- toque simples (sem arrastar) ----------
+/** Toque numa unidade sua: com um item selecionado, equipa nela; com outra unidade selecionada, as duas trocam de
+ *  lugar; senão ela fica selecionada (tocar de novo solta). */
+function tocarUnidade(uid: number, el: HTMLElement): void {
+  const s = selecaoAtual();
+  fecharDica(0, true);
+  if (s?.tipo === 'item') {
+    acoes.equipar(s.i, uid);
+    selecionar(null);
+  } else if (s?.tipo === 'unidade') {
+    if (s.uid !== uid) soltarUnidade(s.uid, el.closest<HTMLElement>('[data-solta]'));
+    selecionar(null);
+  } else selecionar({ tipo: 'unidade', uid });
+}
+
+/** Toque numa casa ou vaga do banco (elemento com data-solta): a unidade selecionada vai pra lá. */
+function tocarLugar(el: HTMLElement): void {
+  const s = selecaoAtual();
+  if (s?.tipo !== 'unidade') return;
+  soltarUnidade(s.uid, el);
+  selecionar(null);
+}
+
+/** Toque num item solto seu: com um componente selecionado, outro componente junta os dois; com uma unidade
+ *  selecionada, equipa nela; senão o item fica selecionado (aí é tocar na unidade que vai usar). */
+function tocarItem(i: number, id: string): void {
+  const s = selecaoAtual();
+  fecharDica(0, true);
+  if (s?.tipo === 'unidade') {
+    acoes.equipar(i, s.uid);
+    selecionar(null);
+  } else if (s?.tipo === 'item' && s.i === i) selecionar(null);
+  else if (s?.tipo === 'item' && ehComponente(s.id) && ehComponente(id)) {
+    acoes.juntarItens(s.i, i);
+    selecionar(null);
+  } else selecionar({ tipo: 'item', i, id });
+}
+
+/** Peça de unidade (tabuleiro ou banco): dica ao passar o mouse e, se for sua, arrasta (ou, no toque, seleciona). */
 function PecaUnidade({ u, dono, editavel, trocaPosicao, casa, style, className, foco }: {
   u: Unidade;
   dono: string;
@@ -147,25 +195,32 @@ function PecaUnidade({ u, dono, editavel, trocaPosicao, casa, style, className, 
   foco: string | null;
 }) {
   const arr = useArrasto();
+  const sel = useSelecao();
   const d = fichaDaUnidade(u);
   const pegando = arr?.tipo === 'unidade' && arr.uid === u.uid;
+  const selecionada = editavel && sel?.tipo === 'unidade' && sel.uid === u.uid;
   const alvo: AlvoDica = { tipo: 'unidade', dono, uid: u.uid, editavel };
   const temFoco = foco ? tracosDaUnidade(u).includes(foco) : false;
-  // clique (sem arrastar) fixa a dica, pra escolher a ult ou a posição; outro clique solta
-  const clicar = (el: HTMLElement) => {
+  // a peça dos outros não faz nada no clique: no toque, tocar já abre a dica
+  const pd = editavel ? propsDica(alvo) : propsDicaToque(alvo);
+  // clique (sem arrastar) fixa a dica, pra escolher a ult ou a posição; outro clique solta. No toque, seleciona a peça.
+  const clicar = (el: HTMLElement, toque: boolean) => {
+    if (toque) { tocarUnidade(u.uid, el); return; }
     const atual = dicaAtual();
     if (atual?.fixa && atual.alvo.tipo === 'unidade' && atual.alvo.uid === u.uid) fecharDica(0, true);
     else abrirDica(alvo, el, true);
   };
   return (
-    <div className={'ab-peca' + (pegando ? ' pegando' : '') + (editavel ? ' minha' : '') + (foco ? (temFoco ? ' em-foco' : ' fora-foco') : '') + (className ? ' ' + className : '')} style={style}
+    <div className={'ab-peca' + (pegando ? ' pegando' : '') + (editavel ? ' minha' : '') + (selecionada ? ' selecionada' : '') + (foco ? (temFoco ? ' em-foco' : ' fora-foco') : '') + (className ? ' ' + className : '')} style={style}
       data-uid={u.uid} data-campeao={u.campeao}
       data-solta={casa && editavel ? 'casa' : undefined} data-col={casa?.col} data-lin={casa?.lin}
-      {...propsDica(alvo)}
-      onPointerDown={editavel ? e => {
+      {...pd}
+      onPointerDown={e => {
+        pd.onPointerDown(e);
+        if (!editavel) return;
         const el = e.currentTarget;
-        iniciarArrasto(e, { tipo: 'unidade', uid: u.uid, img: d.img, custo: d.custo, nome: d.nome, venda: valorVenda(u) }, soltar, () => clicar(el));
-      } : undefined}>
+        iniciarArrasto(e, { tipo: 'unidade', uid: u.uid, img: d.img, custo: d.custo, nome: d.nome, venda: valorVenda(u) }, soltar, toque => clicar(el, toque));
+      }}>
       <Ficha d={d} aoTrocarPosicao={trocaPosicao ? () => acoes.alternarPosicao(u.uid) : undefined} />
     </div>
   );
@@ -196,6 +251,8 @@ const FOLGA = 6;
  *  aparecem e passar o mouse recolhe. */
 export function TabuleiroDono({ j, editavel, espaco }: { j: Jogador; editavel: boolean; espaco: Espaco }) {
   const foco = useTracoEmFoco();
+  // toque: com uma unidade selecionada, as casas viram destino
+  const escolhendo = useSelecao()?.tipo === 'unidade' && editavel;
   const [ganhos, setGanhos] = useState<{ id: number; x: number; y: number; valor: number }[]>([]);
   const g = geo(casaQueCabe(espaco.largura - FOLGA, espaco.altura - FOLGA, LINHAS_DONO));
   const { largura, altura } = tamanhoTabuleiro(LINHAS_DONO, g);
@@ -222,11 +279,12 @@ export function TabuleiroDono({ j, editavel, espaco }: { j: Jogador; editavel: b
     setTimeout(() => setGanhos(gs => gs.filter(x2 => x2.id !== id)), 900);
   };
   return (
-    <div id="abTabuleiro" className={'ab-tab dono' + (editavel ? ' editavel' : '') + (foco ? ' focando' : '')}
+    <div id="abTabuleiro" className={'ab-tab dono' + (editavel ? ' editavel' : '') + (foco ? ' focando' : '') + (escolhendo ? ' escolhendo' : '')}
       style={varsTab(g, g.w * 0.66, { width: largura, height: altura })}>
       {casas.map(c => (
         <div key={`${c.col},${c.lin}`} className={'ab-casa' + (c.lin === 0 ? ' frente' : '')} style={estiloCasa(c, g)}
-          data-solta={editavel ? 'casa' : undefined} data-col={c.col} data-lin={c.lin} />
+          data-solta={editavel ? 'casa' : undefined} data-col={c.col} data-lin={c.lin}
+          onClick={editavel ? e => tocarLugar(e.currentTarget) : undefined} />
       ))}
       {ligacoes.length > 0 && (
         <svg className="ab-ligacoes" width={largura} height={altura} aria-hidden="true">
@@ -250,12 +308,15 @@ export function TabuleiroDono({ j, editavel, espaco }: { j: Jogador; editavel: b
 
 export function Banco({ j, editavel, planejando }: { j: Jogador; editavel: boolean; planejando: boolean }) {
   const foco = useTracoEmFoco();
+  const escolhendo = useSelecao()?.tipo === 'unidade' && editavel;
   return (
-    <div id="abBanco" className={'ab-banco' + (foco ? ' focando' : '')} aria-label="Banco">
+    <div id="abBanco" className={'ab-banco' + (foco ? ' focando' : '') + (escolhendo ? ' escolhendo' : '')} aria-label="Banco">
       {j.banco.map((uid, i) => {
         const u = uid != null ? j.unidades[uid] : undefined;
         return (
-          <div key={i} className={'ab-vaga' + (u ? ' ocupada' : '')} data-solta={editavel ? 'banco' : undefined} data-i={i}>
+          <div key={i} className={'ab-vaga' + (u ? ' ocupada' : '')} data-solta={editavel ? 'banco' : undefined} data-i={i}
+            // toque numa vaga com uma unidade selecionada: ela vem pra cá (o toque na peça da vaga é da própria peça)
+            onClick={editavel ? e => { if (!(e.target as Element).closest('.ab-peca')) tocarLugar(e.currentTarget); } : undefined}>
             {u && <PecaUnidade u={u} dono={j.id} editavel={editavel} trocaPosicao={editavel && planejando} foco={foco} />}
           </div>
         );
@@ -268,19 +329,25 @@ export function Banco({ j, editavel, planejando }: { j: Jogador; editavel: boole
  *  sobre outro (junta no Bakugan completo). */
 export function ItensSoltos({ j, editavel }: { j: Jogador; editavel: boolean }) {
   const arr = useArrasto();
+  const sel = useSelecao();
   const arrastandoComp = arr?.tipo === 'item' && ehComponente(arr.id);
   return (
-    <div id="abItens" className={'ab-itens' + (arrastandoComp ? ' juntando' : '')} aria-label="Itens soltos">
+    <div id="abItens" className={'ab-itens' + (arrastandoComp ? ' juntando' : '') + (j.itens.length ? '' : ' sem-itens')} aria-label="Itens soltos">
       <h3 title="Arraste pra uma unidade; um componente sobre outro vira o Bakugan completo">Itens</h3>
       <div className="ab-itens-lista">
         {j.itens.length ? j.itens.map((id, i) => {
           const comp = ehComponente(id);
           const alvo = editavel && arrastandoComp && comp && !(arr?.tipo === 'item' && arr.i === i);
+          const selecionado = editavel && sel?.tipo === 'item' && sel.i === i && sel.id === id;
+          const pd = editavel ? propsDica({ tipo: 'item', id }) : propsDicaToque({ tipo: 'item', id });
           return (
             <span key={i} className={'ab-item-solto' + (editavel ? ' minha' : '') + (comp ? ' comp' : ' completo') + (alvo ? ' alvo' : '')
-              + (arr?.tipo === 'item' && arr.i === i ? ' pegando' : '')}
-              data-item={id} data-i={i} data-solta={alvo ? 'item' : undefined} {...propsDica({ tipo: 'item', id })}
-              onPointerDown={editavel ? e => iniciarArrasto(e, { tipo: 'item', i, id }, soltar) : undefined}>
+              + (arr?.tipo === 'item' && arr.i === i ? ' pegando' : '') + (selecionado ? ' selecionada' : '')}
+              data-item={id} data-i={i} data-solta={alvo ? 'item' : undefined} {...pd}
+              onPointerDown={e => {
+                pd.onPointerDown(e);
+                if (editavel) iniciarArrasto(e, { tipo: 'item', i, id }, soltar, toque => { if (toque) tocarItem(i, id); });
+              }}>
               <IconeItem id={id} />
             </span>
           );
@@ -395,7 +462,7 @@ export function TabuleiroLuta({ partida, rep, velocidade, espaco }: { partida: P
         return (
           <div key={l.id} className={'ab-peca na-luta' + (trocou.has(l.id) ? ' trocou' : '') + (lancou.has(l.id) ? ' lanca' : '') + (foco ? (temFoco ? ' em-foco' : ' fora-foco') : '')}
             style={estiloPeca(l.casa, g)} data-lutador={l.id} data-lado={l.lado}
-            {...propsDica({ tipo: 'lutador', id: l.id })}>
+            {...propsDicaToque({ tipo: 'lutador', id: l.id })}>
             <Ficha d={fichaDoLutador(l, u)} />
           </div>
         );
