@@ -50,6 +50,11 @@ async function comecar(context: Parameters<typeof sala>[0], aoVivo: boolean) {
     await expect(p.locator('#onPtRecorte')).toBeVisible();
     await expect(p.locator('#onPtRecorte img')).toHaveCount(1);
     await expect(p.locator('#onPtOriginal')).toHaveCount(0);
+    // o recorte amplia no clique
+    await p.locator('#onPtRecorte').click();
+    await expect(p.locator('#refAmpliada .vv-recorte img')).toBeVisible();
+    await p.keyboard.press('Escape');
+    await expect(p.locator('#refAmpliada')).toHaveCount(0);
     // quem já terminou (as áreas vêm em ordem sorteada)
     await expect(p.locator('#onPtProntos li')).toHaveCount(2);
     await expect(p.locator('#onPtProntos li.ok')).toHaveCount(0);

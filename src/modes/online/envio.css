@@ -1,0 +1,7 @@
+/* Aviso de envio (Envio.tsx, Telefone, Batizado): pisca verde a cada envio ou troca confirmada; o botão parado fica verde. */
+@keyframes envio-pisca{0%{background:color-mix(in srgb,var(--ok) 40%,transparent)}100%{background:transparent}}
+.envio-aviso{color:var(--ok);font-weight:600;border-radius:8px;padding:3px 8px;animation:envio-pisca 1.8s ease-out}
+.envio-aviso b{font-family:var(--display)}
+.envio-aviso .mute{font-weight:400}
+.btn.envio-ok,.btn.envio-ok:disabled,.btn.envio-ok:disabled:hover{opacity:1;color:var(--ok);border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent);cursor:default}
+@media (prefers-reduced-motion:reduce){.envio-aviso{animation:none}}

@@ -10,6 +10,7 @@ import { SpinButton } from '../../components/SpinButton';
 import { useAgora } from '../adivinha/relogio';
 import { useSpinAnim } from './useSpinAnim';
 import './batizado.css';
+import './envio.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
 const pontosTxt = (n: number) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
@@ -124,10 +125,13 @@ function Nomear({ g, isHost }: { g: BatizadoView; isHost: boolean }) {
       <form className="bat-campo" onSubmit={e => { e.preventDefault(); enviar(); }}>
         <input type="text" id="onBatNome" value={txt} maxLength={MAX_BATIZADO} autoComplete="off" autoFocus
           placeholder="Que nome você daria pra ele?" aria-label="Nome pro bicho" onChange={e => setTxt(e.target.value)} />
-        <button type="submit" className="btn main" id="onBatEnviar" disabled={!txt.trim() || txt.trim() === g.meu}>{g.meu ? 'Trocar' : 'Batizar'}</button>
+        <button type="submit" className={'btn' + (g.meu && txt.trim() === g.meu ? ' envio-ok' : ' main')} id="onBatEnviar" disabled={!txt.trim() || txt.trim() === g.meu}>
+          {!g.meu ? 'Batizar' : txt.trim() === g.meu ? '✓ Batizado' : 'Trocar'}
+        </button>
       </form>
       <p className="bat-status" role="status">
-        {g.meu ? <span id="onBatMeu">Seu nome: <b>{aspas(g.meu)}</b> <span className="mute">(dá pra trocar até a fase fechar)</span></span> : <span>Ninguém vê o seu nome até os duelos, e mesmo lá ele aparece sem o autor.</span>}
+        {g.meu ? <span id="onBatMeu" key={g.meu} className="envio-aviso">✓ Valendo: <b>{aspas(g.meu)}</b>
+            <span className="mute">{txt.trim() && txt.trim() !== g.meu ? ' · aperte Trocar pra valer o novo' : ' (dá pra trocar até a fase fechar)'}</span></span> : <span>Ninguém vê o seu nome até os duelos, e mesmo lá ele aparece sem o autor.</span>}
         <span className="grow" />
         <span className="mute" id="onBatProntos">Mandaram {g.prontos} de {g.total}</span>
         {g.tempo > 0 && <Relogio g={g} />}

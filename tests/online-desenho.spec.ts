@@ -40,7 +40,16 @@ test('Desenho com 3 jogadores: Tema, Narração e Memória numa rodada, votaçã
   await rabiscar(ana, Q);
   await ana.locator('#onDesEnviar').click();
   await expect(beto.locator('#onDesStatus')).toContainText('Mandaram 1 de 3');
-  await expect(ana.locator('#onDesEnviar')).toHaveText('Mandar de novo');
+  // depois de mandar, o botão fica "✓ Enviado" (parado) até mexer de novo; aí manda a versão nova
+  await expect(ana.locator('#onDesEnviar')).toHaveText('✓ Enviado');
+  await expect(ana.locator('#onDesEnviar')).toBeDisabled();
+  await expect(ana.locator('#onDesEnviado')).toContainText('✓ Enviado');
+  await rabiscar(ana, Q, { cx: 0.62, cy: 0.62, r: 0.08 });
+  await expect(ana.locator('#onDesEnviar')).toHaveText('Mandar a versão nova');
+  await expect(ana.locator('#onDesEnviado')).toContainText('mande de novo pra valer');
+  await ana.locator('#onDesEnviar').click();
+  await expect(ana.locator('#onDesEnviado')).toContainText('Versão 2 enviada');
+  await expect(ana.locator('#onDesEnviar')).toHaveText('✓ Enviado');
   await rabiscar(beto, Q, { cx: 0.45, cy: 0.55, r: 0.25 });
   await beto.locator('#onDesEnviar').click();
   // chat o tempo todo
@@ -115,9 +124,13 @@ test('Desenho com 3 jogadores: Tema, Narração e Memória numa rodada, votaçã
   // ---- partida 3: Memória (a imagem aparece pra todos e some sozinha)
   for (const p of todos) await expect(passo(p)).toHaveAttribute('data-passo', 'olhar');
   await expect(caio.locator('#onDesOlhar img')).toBeVisible();
+  // o clique amplia; quando a imagem some, a ampliada fecha junto
+  await caio.locator('#onDesOlhar img').click();
+  await expect(caio.locator('#refAmpliada img')).toBeVisible();
   await expect(caio.locator(Q)).toHaveCount(0);
   for (const p of todos) await expect(passo(p)).toHaveAttribute('data-passo', 'desenhar', { timeout: 8000 });
   await expect(caio.locator('#onDesOlhar')).toHaveCount(0);
+  await expect(caio.locator('#refAmpliada')).toHaveCount(0);
   await expect(caio.locator('#onDesPedido')).toHaveText('Desenhe o que você viu!');
   // Beto desenha e não aperta "Enviar"; Caio manda; Ana não desenha nada. O host encerra: o do Beto vai sozinho
   await rabiscar(beto, Q);

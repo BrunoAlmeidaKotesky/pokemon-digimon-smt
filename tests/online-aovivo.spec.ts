@@ -55,6 +55,18 @@ test('Ao vivo com 3 jogadores: traços ao vivo, chutes, pontos, revelação e a 
   expect(await tinta(ana, Q)).toBeGreaterThan(100);
   for (const p of [beto, caio]) await expect.poll(() => tinta(p, Q), { timeout: 10_000 }).toBeGreaterThan(100);
 
+  // a referência de quem desenha amplia no clique (Esc fecha)
+  await ana.locator('#onAvRef').click();
+  await expect(ana.locator('#refAmpliada')).toContainText(alvo);
+  await ana.keyboard.press('Escape');
+  await expect(ana.locator('#refAmpliada')).toHaveCount(0);
+  // chutando, os nomes da franquia aparecem como sugestão (Esc fecha a lista e o Enter manda o texto como está)
+  await caio.locator('#onAvChute').fill(alvo.slice(0, 3));
+  await expect(caio.locator('#onAvChuteLista li[role=option]').first()).toBeVisible();
+  await caio.locator('#onAvChute').press('Escape');
+  await expect(caio.locator('#onAvChuteLista')).toHaveCount(0);
+  await caio.locator('#onAvChute').fill('');
+
   // "quase" (uma letra de diferença): só quem chutou vê
   const quase = quaseDe(alvo);
   await beto.locator('#onAvChute').fill(quase);
@@ -72,8 +84,10 @@ test('Ao vivo com 3 jogadores: traços ao vivo, chutes, pontos, revelação e a 
   // o "quase" veio antes do chute errado: se fosse pra Ana ou pro Caio, já teria chegado
   for (const p of [ana, caio]) await expect(p.locator('#onAvChat')).not.toContainText(quase);
 
-  // Beto acerta: todos veem que ele acertou, mas não o nome; ele passa a ver o nome no lugar da dica
+  // Beto acerta pela sugestão (Enter usa a primeira): todos veem que ele acertou, mas não o nome; ele passa a ver o
+  // nome no lugar da dica
   await beto.locator('#onAvChute').fill(alvo.toLowerCase());
+  await expect(beto.locator('#onAvChuteLista li[role=option]').first()).toHaveAttribute('data-nome', alvo);
   await beto.locator('#onAvChute').press('Enter');
   for (const p of todos) await expect(msgs(p).last()).toHaveText('Beto acertou! (+10)');
   for (const p of [ana, caio]) await expect(p.locator('#onAvChat')).not.toContainText(alvo);

@@ -13,6 +13,8 @@ import { useSpinAnim } from './useSpinAnim';
 import { AoVivoPlay } from './AoVivo';
 import { TelefonePlay } from './Telefone';
 import { PartesPlay } from './Partes';
+import { Referencia } from './Referencia';
+import { AvisoEnvio, BotaoEnvio } from './Envio';
 import { TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
 import { avSettings } from '../../online/aovivo';
 import { ptSettings } from '../../online/partes';
@@ -171,7 +173,7 @@ function Olhar({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
   return (
     <div className="panel stack des-olhar" id="onDesOlhar">
       <p className="des-pedido"><b>Memorize!</b> A imagem some em {resta !== null && <Relogio ms={resta} id="onDesTempoResta" />}</p>
-      {g.alvo && <img className="des-alvo-grande" src={resolveImg(g.alvo.img)} alt="" draggable={false} />}
+      {g.alvo && <Referencia><img className="des-alvo-grande" src={resolveImg(g.alvo.img)} alt="" draggable={false} /></Referencia>}
       {isHost && <div className="bar host-ctl"><button className="btn" id="onDesPular" onClick={host.skip}>Esconder agora</button></div>}
     </div>
   );
@@ -182,6 +184,9 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
   const [vazio, setVazio] = useState(true);
   // mudou depois do último envio: no fim do tempo, manda de novo sozinho
   const sujo = useRef(true);
+  // o mesmo pra tela: o botão fica "✓ Enviado" até mexer de novo; quantas vezes mandou (pro aviso)
+  const [mexeu, setMexeu] = useState(true);
+  const [envios, setEnvios] = useState(0);
   const auto = useRef(false);
   const resta = useResta(g);
   const acabou = resta !== null && resta <= 0;
@@ -189,6 +194,8 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
     const q = quadro.current;
     if (!q || q.vazio()) return;
     sujo.current = false;
+    setMexeu(false);
+    setEnvios(n => n + 1);
     player.desenho(g.partida, q.exportar());
   };
   // o tempo está acabando: manda o que tiver (quem não apertou "Enviar" não perde o desenho)
@@ -208,17 +215,16 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
       </div>
       {g.desenho
         ? <>
-            <Quadro id="onDesQuadro" ref={quadro} disabled={acabou} onMudou={() => { sujo.current = true; setVazio(!!quadro.current?.vazio()); }} />
+            <Quadro id="onDesQuadro" ref={quadro} disabled={acabou} onMudou={() => { sujo.current = true; setMexeu(true); setVazio(!!quadro.current?.vazio()); }} />
             <div className="bar des-enviar">
-              <button className="btn main big" id="onDesEnviar" disabled={vazio || acabou} onClick={enviar}>{g.enviei ? 'Mandar de novo' : 'Enviar desenho'}</button>
-              <span className="mute" id="onDesStatus">
-                {g.enviei ? '✓ Enviado. Dá pra mexer e mandar de novo até o tempo acabar. ' : ''}Mandaram {g.enviados.length} de {g.desenhistas}.
-              </span>
+              <BotaoEnvio id="onDesEnviar" enviado={g.enviei} mexeu={mexeu} disabled={vazio || acabou} onClick={enviar} rotulos={['Enviar desenho', 'Mandar a versão nova']} />
+              <AvisoEnvio id="onDesEnviado" enviado={g.enviei} versao={envios} mexeu={mexeu} />
+              <span className="mute" id="onDesStatus">Mandaram {g.enviados.length} de {g.desenhistas}.</span>
             </div>
           </>
         : <>
             {/* o narrador não desenha: o personagem fica grande no lugar do quadro, pra ele descrever bem */}
-            {g.souNarrador && g.alvo && <img className="des-alvo-grande" id="onDesNarrado" src={resolveImg(g.alvo.img)} alt="" draggable={false} />}
+            {g.souNarrador && g.alvo && <Referencia legenda={g.alvo.name}><img className="des-alvo-grande" id="onDesNarrado" src={resolveImg(g.alvo.img)} alt="" draggable={false} /></Referencia>}
             <p className="mute" id="onDesStatus" style={{ margin: 0 }}>Mandaram {g.enviados.length} de {g.desenhistas}.</p>
           </>}
       {isHost && (
@@ -267,7 +273,9 @@ function Votar({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
       </div>
       <div className="des-quadros" id="onDesQuadros">
         {/* o personagem, do mesmo tamanho dos desenhos, pra comparar */}
-        {g.alvo && <div className="des-tile original" id="onDesOriginal"><img src={resolveImg(g.alvo.img)} alt="" /><span className="autor">o original</span></div>}
+        {g.alvo && <div className="des-tile original" id="onDesOriginal">
+          <Referencia legenda={g.tipo === 'tema' ? g.alvo.name : undefined}><img src={resolveImg(g.alvo.img)} alt="" /></Referencia><span className="autor">o original</span>
+        </div>}
         {g.quadros.map(q => (
           <button key={q.chave} type="button" data-chave={q.chave} disabled={!g.possoVotar}
             className={'des-tile' + (g.meuVoto === q.chave ? ' mine' : '') + (q.meu ? ' meu' : '')} onClick={() => player.votoDesenho(g.partida, q.chave)}>
@@ -304,7 +312,7 @@ function Resultado({ g, anim, isHost, host: hostNome }: { g: DesenhoView; anim: 
         {g.alvo && <p className="mute" style={{ margin: 0 }} id="onDesEra">Era <b>{g.alvo.name}</b> ({label(g.alvo.fr)}).</p>}
       </div>
       <div className="des-quadros com-original" id="onDesQuadros">
-        {g.alvo && <div className="des-tile original"><img src={resolveImg(g.alvo.img)} alt="" /><span className="autor">o original</span></div>}
+        {g.alvo && <div className="des-tile original"><Referencia legenda={g.alvo.name}><img src={resolveImg(g.alvo.img)} alt="" /></Referencia><span className="autor">o original</span></div>}
         {g.quadros.map((q, i) => (
           <div key={q.chave} data-chave={q.chave}
             className={'des-tile' + (anim.lit === i ? ' lit' : '') + (anim.picked === i ? ' picked' : '') + (show ? (q.chave === r?.vencedor ? ' win' : ' lose') : '')}>
@@ -338,7 +346,9 @@ function Fim({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
           <div className="des-galeria">
             {g.historico.map(h => (
               <figure key={h.partida} className="des-par">
-                <div className="des-tile win">{h.chave ? <Arte partida={h.partida} chave={h.chave} /> : <span className="des-carregando">ninguém desenhou</span>}</div>
+                <div className="des-tile win">{h.chave
+                  ? <Referencia legenda={h.autor ? `Desenho de ${h.autor}` : undefined}><Arte partida={h.partida} chave={h.chave} /></Referencia>
+                  : <span className="des-carregando">ninguém desenhou</span>}</div>
                 <Card it={h.alvo} index={0} isStatic hideKey />
                 <figcaption>{rotuloTipo(h.tipo)} · {h.autor ? <>de <b>{h.autor}</b></> : 'sem vencedor'}</figcaption>
               </figure>

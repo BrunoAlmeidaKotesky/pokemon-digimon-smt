@@ -9,6 +9,8 @@ import { Card } from '../../components/Card';
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
 import { useAplicarTracos } from './quadroVivo';
+import { Mesa, Referencia } from './Referencia';
+import { CampoNome } from './CampoNome';
 import './vivos.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -94,14 +96,13 @@ export function AoVivoPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
             <span className="grow" />
             {g.passo === 'desenhar' && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onAvTempoResta">{seg} s</span>}
           </div>
-          <div className="vv-quadro-linha">
-            <div className="vv-quadro">
-              <Quadro key={g.turno} id="onAvQuadro" ref={quadro} autor={v.me} somenteVer={!desenhando} disabled={!desenhando}
-                onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
-            </div>
-            {/* quem desenha (e todos, na revelação) vê o personagem do lado */}
-            {g.alvo && (desenhando || g.passo === 'revelar') && <img className="vv-ref" id="onAvRef" src={resolveImg(g.alvo.img)} alt="" draggable={false} />}
-          </div>
+          {/* quem desenha (e todos, na revelação) vê o personagem do lado; o clique amplia */}
+          <Mesa lado={g.alvo && (desenhando || g.passo === 'revelar')
+            ? <Referencia legenda={g.alvo.name}><img className="ref-img" id="onAvRef" src={resolveImg(g.alvo.img)} alt="" draggable={false} /></Referencia>
+            : undefined}>
+            <Quadro key={g.turno} id="onAvQuadro" ref={quadro} autor={v.me} somenteVer={!desenhando} disabled={!desenhando}
+              onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
+          </Mesa>
           {isHost && (
             <div className="bar host-ctl">
               <button className="btn" id="onAvPular" onClick={host.skip}>{g.passo === 'desenhar' ? 'Revelar agora' : 'Próxima vez'}</button>
@@ -144,8 +145,10 @@ function Chute({ g, me }: { g: AoVivoView; me: string }) {
         ))}
       </ol>
       <form className="vv-chat-campo" onSubmit={e => { e.preventDefault(); mandar(); }}>
-        <input type="text" id="onAvChute" value={txt} maxLength={120} autoComplete="off" autoFocus={!g.souDesenhista}
-          placeholder={g.passo !== 'desenhar' ? 'Mensagem' : sabe ? 'Conversa (só quem já sabe vê)' : 'Chute o nome…'} aria-label="Chute" onChange={e => setTxt(e.target.value)} />
+        {/* chutando: os nomes da franquia da vez como sugestão (a sugestão escolhida já vai como chute) */}
+        <CampoNome id="onAvChute" frs={g.franquia ? [g.franquia] : []} ligado={g.passo === 'desenhar' && !sabe && !!g.franquia} acima
+          valor={txt} mudar={setTxt} escolher={nome => { player.palpite(g.turno, nome); setTxt(''); }} max={120} autoFocus={!g.souDesenhista}
+          placeholder={g.passo !== 'desenhar' ? 'Mensagem' : sabe ? 'Conversa (só quem já sabe vê)' : 'Chute o nome…'} rotulo="Chute" />
         <button type="submit" className="btn" id="onAvEnviar" disabled={!txt.trim()}>Enviar</button>
       </form>
     </aside>

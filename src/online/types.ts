@@ -798,6 +798,8 @@ export interface TelefoneView {
     /** o que eu recebi: o personagem (etapa 0), o texto de alguém, ou o desenho de alguém (a imagem chega à parte) */
     base: { de: 'alvo'; alvo: Entry } | { de: 'texto'; texto: string } | { de: 'desenho'; chave: string };
     enviado: boolean;
+    /** etapa de texto: o que eu mandei e está valendo (a tela mostra, pra ficar claro que a troca chegou) */
+    texto?: string;
   } | null;
   enviados: number;
   jogadores: number;

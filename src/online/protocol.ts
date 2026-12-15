@@ -237,7 +237,7 @@ function isGame(g: unknown): boolean {
       const tf = g.tarefa;
       const baseOk = (b: unknown) => isRec(b) && ((b.de === 'alvo' && isEntry(b.alvo)) || (b.de === 'texto' && isText(b.texto)) || (b.de === 'desenho' && isText(b.chave)));
       return (g.lote === undefined || isNat(g.lote)) && ['jogando', 'mostrar', 'fim'].includes(g.passo as string) && isNat(g.etapa) && isNat(g.etapas) && isNum(g.restante) && isBool(g.encerrando) &&
-        (tf === null || (isRec(tf) && isNat(tf.cadeia) && (tf.tipo === 'desenho' || tf.tipo === 'texto') && baseOk(tf.base) && isBool(tf.enviado))) &&
+        (tf === null || (isRec(tf) && isNat(tf.cadeia) && (tf.tipo === 'desenho' || tf.tipo === 'texto') && baseOk(tf.base) && isBool(tf.enviado) && (tf.texto === undefined || isText(tf.texto)))) &&
         isNat(g.enviados) && isNat(g.jogadores) &&
         isArr(g.cadeias, c => isRec(c) && isText(c.dono) && isEntry(c.alvo) &&
           isArr(c.itens, it => isRec(it) && isText(it.autor) && (it.tipo === 'desenho' || it.tipo === 'texto') && isText(it.texto) && isText(it.chave))) &&

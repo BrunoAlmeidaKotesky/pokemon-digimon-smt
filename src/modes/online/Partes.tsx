@@ -9,6 +9,7 @@ import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
 import { useAplicarTracos } from './quadroVivo';
 import type { Dentro } from './AoVivo';
+import { Mesa, Referencia } from './Referencia';
 import './vivos.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -92,25 +93,23 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
       <div className="panel vv-faixa">
         {g.passo === 'revelar'
           ? <p className="vv-pedido">Era <b>{g.alvo.name}</b> <span className="mute">({label(g.alvo.fr)})</span></p>
-          : area ? <p className="vv-pedido">Desenhe a sua parte (o recorte ao lado) dentro da área marcada.</p> : <p className="vv-pedido">Você entrou depois: assista o monstro sendo montado.</p>}
+          : area ? <p className="vv-pedido">Desenhe a sua parte (o recorte à esquerda; clique pra ampliar) dentro da área marcada.</p> : <p className="vv-pedido">Você entrou depois: assista o monstro sendo montado.</p>}
         <span className="grow" />
         {g.encerrando && <span className="vv-aviso">O host encerrou: termine o traço!</span>}
         {seg !== null && g.passo === 'desenhar' && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onPtTempoResta">{seg} s</span>}
       </div>
-      <div className="vv-quadro-linha">
-        <div className="vv-quadro">
-          <Quadro key={g.rodada} id="onPtQuadro" ref={quadro} autor={v.me} area={desenhando ? area : null}
-            divisoes={g.areas.map(a => ({ x: a.x, y: a.y, w: a.w, h: a.h, rotulo: a.nome }))}
-            somenteVer={!desenhando} disabled={!desenhando || pronto} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
-        </div>
-        <div className="stack vv-lado">
-          {g.passo === 'desenhar' && area && <Recorte img={g.alvo.img} area={area} />}
-          {g.passo === 'revelar' && <img className="vv-ref grande" id="onPtOriginal" src={resolveImg(g.alvo.img)} alt="" draggable={false} />}
-          <ul className="vv-prontos" id="onPtProntos">
-            {g.areas.map(a => <li key={a.id} className={a.pronto ? 'ok' : ''}>{a.pronto ? '✓' : '…'} {a.nome}{a.id === v.me && ' (você)'}</li>)}
-          </ul>
-        </div>
-      </div>
+      {/* do lado esquerdo: o meu pedaço do original (ou, na revelação, o original inteiro); o clique amplia */}
+      <Mesa lado={<>
+        {g.passo === 'desenhar' && area && <Referencia legenda="A sua parte" grande={<Recorte img={g.alvo.img} area={area} />}><Recorte img={g.alvo.img} area={area} id="onPtRecorte" /></Referencia>}
+        {g.passo === 'revelar' && <Referencia legenda={g.alvo.name}><img className="ref-img" id="onPtOriginal" src={resolveImg(g.alvo.img)} alt="" draggable={false} /></Referencia>}
+        <ul className="vv-prontos" id="onPtProntos">
+          {g.areas.map(a => <li key={a.id} className={a.pronto ? 'ok' : ''}>{a.pronto ? '✓' : '…'} {a.nome}{a.id === v.me && ' (você)'}</li>)}
+        </ul>
+      </>}>
+        <Quadro key={g.rodada} id="onPtQuadro" ref={quadro} autor={v.me} area={desenhando ? area : null}
+          divisoes={g.areas.map(a => ({ x: a.x, y: a.y, w: a.w, h: a.h, rotulo: a.nome }))}
+          somenteVer={!desenhando} disabled={!desenhando || pronto} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
+      </Mesa>
       <div className="bar">
         {desenhando && <button className={'btn big' + (pronto ? '' : ' main')} id="onPtPronto" onClick={() => player.pronto(g.rodada, !pronto)}>{pronto ? 'Voltar a mexer' : 'Terminei a minha parte'}</button>}
         {isHost && g.passo === 'desenhar' && <button className="btn" id="onPtEncerrar" disabled={g.encerrando} onClick={host.skip}>{g.encerrando ? 'Encerrando…' : 'Encerrar'}</button>}
@@ -124,9 +123,9 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
  * O pedaço do original que é deste jogador. A imagem é encaixada num quadrado (como a folha) e cortada na área:
  * a moldura tem a proporção da área e, por dentro, um quadrado ampliado e deslocado até o pedaço certo.
  */
-function Recorte({ img, area }: { img: string; area: { x: number; y: number; w: number; h: number } }) {
+function Recorte({ img, area, id }: { img: string; area: { x: number; y: number; w: number; h: number }; id?: string }) {
   return (
-    <figure className="vv-recorte" id="onPtRecorte" style={{ aspectRatio: `${area.w} / ${area.h}` }}>
+    <figure className="vv-recorte" id={id} style={{ aspectRatio: `${area.w} / ${area.h}` }}>
       <div style={{ width: `${100 / area.w}%`, height: `${100 / area.h}%`, left: `${(-area.x / area.w) * 100}%`, top: `${(-area.y / area.h) * 100}%` }}>
         <img src={resolveImg(img)} alt="" draggable={false} />
       </div>
@@ -143,8 +142,10 @@ function Fim({ g, isHost, dentro, base }: { g: PartesView; isHost: boolean; dent
         <div className="vv-galeria">
           {g.historico.map(h => (
             <figure key={h.rodada} className="vv-par">
-              {montados.get(canalPartes(h.rodada, base)) ? <img src={montados.get(canalPartes(h.rodada, base))} alt="" /> : <span className="vv-carregando">sem imagem</span>}
-              <img src={resolveImg(h.alvo.img)} alt="" />
+              {montados.get(canalPartes(h.rodada, base))
+                ? <Referencia legenda={`Rodada ${h.rodada}: o monstro`}><img src={montados.get(canalPartes(h.rodada, base))} alt="" /></Referencia>
+                : <span className="vv-carregando">sem imagem</span>}
+              <Referencia legenda={h.alvo.name}><img src={resolveImg(h.alvo.img)} alt="" /></Referencia>
               <figcaption>Rodada {h.rodada}: <b>{h.alvo.name}</b></figcaption>
             </figure>
           ))}

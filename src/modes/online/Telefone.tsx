@@ -9,6 +9,10 @@ import { resolveImg } from '../../customs/store';
 import { FranchiseToggle, Segmented } from '../../components/Controls';
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
+import { desSettings } from '../../online/desenho';
+import { Mesa, Referencia } from './Referencia';
+import { CampoNome } from './CampoNome';
+import { AvisoEnvio, BotaoEnvio } from './Envio';
 import './vivos.css';
 
 const tempoTxt = (n: number) => (n > 0 ? `${n} s` : 'Sem limite');
@@ -62,7 +66,8 @@ export function TelefonePlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   return (
     <div className="stack" id="onTel" data-passo={g.passo} data-etapa={g.etapa}>
       <p className="draft-round" id="onTelEtapa">Etapa {g.etapa + 1} de {g.etapas} · <span className="mute">{g.tarefa?.tipo === 'texto' ? 'escreva o que é' : 'desenhe'}</span></p>
-      {g.tarefa ? <Tarefa key={g.etapa} g={g} /> : <p className="note">Você entrou depois de começar: espere a apresentação no fim.</p>}
+      {g.tarefa ? <Tarefa key={g.etapa} g={g} frs={v.cfg.mode === 'desenho' ? desSettings(v.cfg.desenho).frs : telSettings(v.cfg.telefone).frs} />
+        : <p className="note">Você entrou depois de começar: espere a apresentação no fim.</p>}
       <p className="mute" style={{ margin: 0 }} id="onTelStatus">Mandaram {g.enviados} de {g.jogadores}.</p>
       {isHost && (
         <div className="bar host-ctl">
@@ -81,10 +86,11 @@ function useResta(g: TelefoneView): number | null {
   return g.restante > 0 || g.encerrando ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
 }
 
-function Tarefa({ g }: { g: TelefoneView }) {
+function Tarefa({ g, frs }: { g: TelefoneView; frs: readonly string[] }) {
   const t = g.tarefa!;
   const resta = useResta(g);
   const seg = resta === null ? null : Math.ceil(resta / 1000);
+  const alvo = t.base.de === 'alvo' ? t.base.alvo : null;
   return (
     <div className="stack">
       <div className="panel vv-faixa">
@@ -93,7 +99,12 @@ function Tarefa({ g }: { g: TelefoneView }) {
         {g.encerrando && <span className="vv-aviso">O host encerrou: mande o que fez!</span>}
         {seg !== null && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onTelTempoResta">{seg} s</span>}
       </div>
-      {t.tipo === 'desenho' ? <Desenhar g={g} resta={resta} /> : <Escrever g={g} resta={resta} />}
+      {t.tipo === 'desenho'
+        // o personagem do começo da corrente fica do lado do quadro (o clique amplia)
+        ? <Mesa lado={alvo ? <Referencia legenda={alvo.name}><img className="ref-img" id="onTelRef" src={resolveImg(alvo.img)} alt="" draggable={false} /></Referencia> : undefined}>
+            <Desenhar g={g} resta={resta} />
+          </Mesa>
+        : <Escrever g={g} resta={resta} frs={frs} />}
     </div>
   );
 }
@@ -101,19 +112,14 @@ function Tarefa({ g }: { g: TelefoneView }) {
 /** O que eu recebi pra fazer o meu passo. */
 function Base({ base, lote }: { base: NonNullable<TelefoneView['tarefa']>['base']; lote: number }) {
   if (base.de === 'alvo') {
-    return (
-      <div className="vv-base" id="onTelBase">
-        <img src={resolveImg(base.alvo.img)} alt="" draggable={false} />
-        <p className="vv-pedido">Desenhe: <b>{base.alvo.name}</b> <span className="vv-fr" style={{ ['--c' as string]: frColor(base.alvo.fr) }}>{label(base.alvo.fr)}</span></p>
-      </div>
-    );
+    return <p className="vv-pedido" id="onTelBase">Desenhe: <b>{base.alvo.name}</b> <span className="vv-fr" style={{ ['--c' as string]: frColor(base.alvo.fr) }}>{label(base.alvo.fr)}</span></p>;
   }
   if (base.de === 'texto') return <p className="vv-pedido" id="onTelBase">Desenhe isto: <b>“{base.texto}”</b></p>;
   if (!base.chave) return <p className="vv-pedido" id="onTelBase">Quem estava antes não desenhou nada. Invente o que quiser!</p>;
   const src = arte(lote, base.chave);
   return (
     <div className="vv-base grande" id="onTelBase">
-      {src ? <img src={src} alt="" draggable={false} /> : <span className="vv-carregando">carregando o desenho…</span>}
+      {src ? <Referencia><img src={src} alt="" draggable={false} /></Referencia> : <span className="vv-carregando">carregando o desenho…</span>}
       <p className="vv-pedido">O que é isso? Escreva embaixo.</p>
     </div>
   );
@@ -123,12 +129,17 @@ function Desenhar({ g, resta }: { g: TelefoneView; resta: number | null }) {
   const quadro = useRef<QuadroHandle>(null);
   const [vazio, setVazio] = useState(true);
   const sujo = useRef(true);
+  // mexeu depois do último envio (pro botão) e quantas vezes mandou (pro aviso)
+  const [mexeu, setMexeu] = useState(true);
+  const [envios, setEnvios] = useState(0);
   const auto = useRef(false);
   const acabou = resta !== null && resta <= 0;
   const enviar = () => {
     const q = quadro.current;
     if (!q || q.vazio()) return;
     sujo.current = false;
+    setMexeu(false);
+    setEnvios(n => n + 1);
     player.telefone(g.etapa, { data: q.exportar() });
   };
   // o tempo acabando: manda o que tiver
@@ -140,24 +151,24 @@ function Desenhar({ g, resta }: { g: TelefoneView; resta: number | null }) {
   }, [resta]);
   return (
     <>
-      <Quadro id="onTelQuadro" ref={quadro} disabled={acabou} onMudou={() => { sujo.current = true; setVazio(!!quadro.current?.vazio()); }} />
+      <Quadro id="onTelQuadro" ref={quadro} disabled={acabou} onMudou={() => { sujo.current = true; setMexeu(true); setVazio(!!quadro.current?.vazio()); }} />
       <div className="bar">
-        <button className="btn main big" id="onTelEnviar" disabled={vazio || acabou} onClick={enviar}>{g.tarefa?.enviado ? 'Mandar de novo' : 'Enviar desenho'}</button>
-        {g.tarefa?.enviado && <span className="mute">✓ Enviado. Dá pra mexer e mandar de novo até a etapa fechar.</span>}
+        <BotaoEnvio id="onTelEnviar" enviado={!!g.tarefa?.enviado} mexeu={mexeu} disabled={vazio || acabou} onClick={enviar}
+          rotulos={['Enviar desenho', 'Mandar a versão nova']} />
+        <AvisoEnvio id="onTelEnviado" enviado={!!g.tarefa?.enviado} versao={envios} mexeu={mexeu} />
       </div>
     </>
   );
 }
 
-function Escrever({ g, resta }: { g: TelefoneView; resta: number | null }) {
+function Escrever({ g, resta, frs }: { g: TelefoneView; resta: number | null; frs: readonly string[] }) {
   const [txt, setTxt] = useState('');
-  // o último texto mandado (só lido nos eventos): mandar o mesmo de novo não faz nada
-  const mandado = useRef('');
+  // o texto que vale agora é o que o host confirmou (vem na visão); mandar o mesmo de novo não faz nada
+  const valendo = g.tarefa?.texto ?? '';
   const acabou = resta !== null && resta <= 0;
   const enviar = (t: string) => {
     const x = t.trim();
-    if (!x || x === mandado.current) return;
-    mandado.current = x;
+    if (!x || x === valendo) return;
     player.telefone(g.etapa, { texto: x });
   };
   // o tempo acabando: manda o que estiver escrito
@@ -167,12 +178,20 @@ function Escrever({ g, resta }: { g: TelefoneView; resta: number | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acabando]);
   return (
-    <form className="vv-texto" onSubmit={e => { e.preventDefault(); enviar(txt); }}>
-      <input type="text" id="onTelTexto" value={txt} maxLength={MAX_TEL_TEXTO} autoComplete="off" autoFocus disabled={acabou}
-        placeholder="O que você acha que é?" aria-label="O que é o desenho" onChange={e => setTxt(e.target.value)} />
-      <button type="submit" className="btn main" id="onTelEnviar" disabled={!txt.trim() || acabou}>{g.tarefa?.enviado ? 'Trocar' : 'Enviar'}</button>
-      {g.tarefa?.enviado && <span className="mute">✓ Enviado.</span>}
-    </form>
+    <div className="stack">
+      <form className="vv-texto" onSubmit={e => { e.preventDefault(); enviar(txt); }}>
+        {/* os nomes das franquias como sugestão: a escolhida vai pro campo (dá pra completar antes de mandar) */}
+        <CampoNome id="onTelTexto" frs={frs} valor={txt} mudar={setTxt} escolher={setTxt} max={MAX_TEL_TEXTO} autoFocus disabled={acabou}
+          placeholder="O que você acha que é?" rotulo="O que é o desenho" />
+        <button type="submit" className="btn main" id="onTelEnviar" disabled={!txt.trim() || acabou || txt.trim() === valendo}>
+          {!valendo ? 'Enviar' : txt.trim() === valendo ? '✓ Enviado' : 'Trocar'}
+        </button>
+      </form>
+      {valendo
+        ? <p className="envio-aviso" id="onTelEnviado" key={valendo} role="status" style={{ margin: 0 }}>✓ Valendo: <b>“{valendo}”</b>
+            {txt.trim() !== valendo && txt.trim() && <span className="mute"> · aperte Trocar pra valer o texto novo</span>}</p>
+        : <p className="mute" style={{ margin: 0 }}>Ninguém vê o que você escreveu até a apresentação no fim.</p>}
+    </div>
   );
 }
 
@@ -196,7 +215,9 @@ function Mostrar({ g, isHost, dentro }: { g: TelefoneView; isHost: boolean; dent
             {c.itens.map((it, k) => (
               <li key={k} className={it.tipo}>
                 {it.tipo === 'desenho'
-                  ? (it.chave && arte(lote, it.chave) ? <img src={arte(lote, it.chave)} alt="" draggable={false} /> : <span className="vv-carregando">{it.chave ? 'carregando…' : '(não desenhou)'}</span>)
+                  ? (it.chave && arte(lote, it.chave)
+                      ? <Referencia legenda={`Desenho de ${it.autor}`}><img src={arte(lote, it.chave)} alt="" draggable={false} /></Referencia>
+                      : <span className="vv-carregando">{it.chave ? 'carregando…' : '(não desenhou)'}</span>)
                   : <p className="vv-fala">“{it.texto || '(não escreveu nada)'}”</p>}
                 <span className="mute">{it.tipo === 'desenho' ? 'desenho' : 'texto'} de {it.autor}</span>
               </li>

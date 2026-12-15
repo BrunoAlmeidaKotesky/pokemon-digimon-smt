@@ -50,6 +50,12 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - Quem não apertou "Enviar" não perde o desenho: ele vai sozinho quando o tempo acaba (ou quando o host encerra, com 3
   segundos de aviso). Depois todo mundo vota no melhor desenho (anônimo; vale votar no seu); empate vai pra roleta.
   Cada voto vale 1 ponto e o vencedor ganha mais 2. Tem chat o tempo todo.
+- Tela da partida: a página usa a largura da janela e o quadro cresce até caber na altura. A imagem de referência (o
+  personagem de quem desenha no Ao vivo e no Telefone, o recorte do Monstro em partes, o personagem do narrador e da
+  Memória, o original na votação) fica à esquerda do quadro e amplia no clique (`src/modes/online/Referencia.tsx`).
+  Depois de mandar o desenho, o botão fica "✓ Enviado" até mexer de novo, e o aviso diz qual versão vale; no texto do
+  Telefone e no nome do Batizado aparece o que está valendo. Nos chutes (Ao vivo e o "o que é isso?" do Telefone), os
+  nomes da franquia aparecem como sugestão, como no Adivinha (`src/modes/online/CampoNome.tsx`).
 - As imagens não vão no estado da sala (que é mandado a cada ação): o host guarda à parte e manda uma vez por partida,
   quando a votação abre (mensagem `desenhos`; só webp, png ou jpeg em base64). Código: `src/online/desenho.ts` (regras,
   puro), `src/online/artes.ts` (imagens em cada aparelho) e `src/modes/online/Desenho.tsx` (tela).
