@@ -1,0 +1,61 @@
+/* Batizado (online): o bicho, o campo do nome, os duelos de nomes, a chave e o placar. */
+.bat-bicho{margin:0 auto;width:100%;max-width:360px;background:var(--panel);border:2px solid var(--c,var(--line));border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.bat-bicho img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--bg)}
+.bat-bicho figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;padding:6px 12px;font-size:14px}
+.bat-bicho .fr{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.6px;color:var(--c,var(--mute))}
+
+.bat-campo{display:flex;gap:8px}
+#online .bat-campo input{flex:1;font-size:17px;padding:10px 12px}
+.bat-campo .btn{font-size:16px;padding:8px 18px}
+.bat-status{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:14px}
+.bat-status .grow{flex:1}
+.bat-seg{font:700 18px var(--display);font-variant-numeric:tabular-nums}
+.bat-seg.pouco{color:var(--bad)}
+
+.bat-arena{display:flex;align-items:stretch;justify-content:center;gap:10px}
+.bat-lado{display:flex;align-items:center;gap:10px;flex:1;max-width:340px}
+.bat-nome{flex:1;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;text-align:center;transition:transform .12s,border-color .12s}
+.bat-nome .n{font:700 20px/1.25 var(--display);overflow-wrap:anywhere}
+.bat-nome:not(:disabled):hover{border-color:var(--fg);transform:translateY(-2px)}
+.bat-nome:disabled{cursor:default}
+.bat-nome.mine{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.bat-nome.win{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.bat-nome.lose{opacity:.55}
+.bat-nome .tag{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ok)}
+.bat-nome .info{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.bat-nome .autor{color:var(--fg)}
+.bat-nome .who{color:var(--mute);font-size:12px}
+@media (max-width:560px){
+  .bat-arena{flex-direction:column;align-items:stretch}
+  .bat-lado{flex-direction:column;max-width:none}
+  .bat-lado .vs{font-size:14px}
+  .bat-nome{width:100%;min-height:84px}
+}
+
+.bat-campeao{margin:0;font-size:18px}
+.bat-campeao b{font:700 24px/1.2 var(--display)}
+.bat-campeao .crown{color:var(--gold);font-size:22px}
+.bat-todos{margin:0;padding-left:18px;display:grid;gap:2px}
+
+.bat-chave{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:8px}
+.bat-fase h4{margin:0 0 4px;font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.bat-fase ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px}
+.bat-fase .w{font-weight:700}
+.bat-fase .l{color:var(--mute);text-decoration:line-through}
+
+.bat-placar{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.bat-placar li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--bg)}
+.bat-placar .pos{color:var(--mute);min-width:24px}
+.bat-placar .nm{flex:1}
+.bat-placar li.lider{border-color:var(--gold)}
+
+.bat-hist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bat-hist .card{max-width:none}
+.bat-hist-autor{display:block;font-size:12px}
+
+/* nos duelos a imagem encolhe: o que importa são os nomes (no celular, cabem sem rolar) */
+#onBat[data-passo="duelo"] .bat-bicho{max-width:240px}
+@media (max-width:560px){
+  .bat-bicho img{max-height:40vh}
+  #onBat[data-passo="duelo"] .bat-bicho{max-width:180px}
+}

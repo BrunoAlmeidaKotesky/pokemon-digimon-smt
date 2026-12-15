@@ -96,7 +96,7 @@ const lastSeen = new Map<string, number>();  // id do jogador -> última mensage
 const tokens = new Map<string, string>();    // senha do aparelho -> id público do jogador
 const publicId = () => crypto.randomUUID().slice(0, 12);
 let hostTimer: ReturnType<typeof setInterval> | null = null;
-/** Adivinha: confere várias vezes por segundo se o tempo da vez acabou */
+/** Adivinha e Batizado: confere várias vezes por segundo se o tempo (da vez, de escrever) acabou */
 let advTimer: ReturnType<typeof setInterval> | null = null;
 
 const ctx = () => ({
@@ -153,6 +153,7 @@ function acceptLink(link: Link) {
     if (msg.t === 'vote') dispatch({ type: 'vote', id: pid, seq: msg.seq, idx: msg.idx });
     else if (msg.t === 'pick') dispatch({ type: 'pick', id: pid, round: msg.round, att: msg.att, idx: msg.idx });
     else if (msg.t === 'chute') dispatch({ type: 'chute', id: pid, rodada: msg.rodada, nome: msg.nome });
+    else if (msg.t === 'nome') dispatch({ type: 'nome', id: pid, rodada: msg.rodada, nome: msg.nome });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -205,6 +206,7 @@ export async function hostRoom(name: string) {
   advTimer = setInterval(() => {
     const g = room?.game;
     if (g?.mode === 'adivinha' && g.passo === 'chute' && g.vez && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
+    if (g?.mode === 'batizado' && g.passo === 'nomear' && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
   }, 250);
   broadcast();
 }
@@ -349,6 +351,11 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'chute', id: room.hostId, rodada, nome });
     else clientSend({ t: 'chute', rodada, nome });
   },
+  /** Batizado: o nome que dei pro bicho */
+  nome: (rodada: number, nome: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
+    else clientSend({ t: 'nome', rodada, nome });
+  },
 };
 
 /** Sair (jogador) ou encerrar a sala (host). */
@@ -382,6 +389,12 @@ setOnlineKey(e => {
   const g = v?.game;
   // Adivinha: o teclado é do campo de chute
   if (g?.mode === 'adivinha') return;
+  // Batizado: 1 e 2 votam no duelo (fora dele, o teclado é do campo do nome)
+  if (g?.mode === 'batizado') {
+    const d = g.duelo;
+    if (d && !d.resultado && !d.souAutor && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
+    return;
+  }
   if (g?.mode === 'draft' && g.step === 'pick') {
     const n = +e.key;
     if (g.me && !g.me.skipped && g.me.fi != null && n >= 1 && n <= g.me.opts.length) player.pick(g.round, g.me.att, n - 1);

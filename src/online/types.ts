@@ -9,7 +9,7 @@ import type { AdvItem, EmojiMapa } from '../adivinha/pool';
 import type { Skin, SkinsMapa } from '../adivinha/skins';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado';
 
 export interface OnlineConfig {
   mode: OnlineMode;
@@ -43,6 +43,8 @@ export interface OnlineConfig {
     /** recorte de cada franquia que tem um (id do grupo -> valores ligados) */
     recortes?: Record<string, string[]>;
   };
+  /** Batizado: franquias de onde sai o bicho (misturadas), nº de rodadas e segundos pra escrever o nome (0 = sem limite) */
+  batizado: { frs: FranchiseKey[]; rodadas: number; tempo: number };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -229,7 +231,60 @@ export interface AdivinhaGame {
   historico: AdivinhaFeita[];
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame;
+/** Um duelo do Batizado: dois nomes (pelos ids dos autores) e os votos de quem não é autor. */
+export interface BatDuelo {
+  /** id da votação (pra ignorar voto atrasado) */
+  seq: number;
+  /** ids dos autores dos dois nomes */
+  a: string;
+  b: string;
+  /** id do autor vencedor (null = votação aberta) */
+  w: string | null;
+  /** id de quem votou -> 0 (nome de a) ou 1 (nome de b) */
+  votos: Record<string, 0 | 1>;
+  /** como decidiu: mais votado, sorteio no empate, ou sorteio porque ninguém podia votar */
+  como: 'votos' | 'empate' | 'sorteio' | null;
+}
+/** Uma fase do mata-mata dos nomes. */
+export interface BatEtapa {
+  /** autores que entraram nesta fase, na ordem da chave */
+  ids: string[];
+  duelos: BatDuelo[];
+  /** com número ímpar, o último passa direto pra próxima fase */
+  folga: string | null;
+}
+/**
+ * Batizado (só online): o host sorteia um bicho e todos veem a mesma imagem, sem o nome de verdade; cada um escreve o
+ * nome que daria; os nomes se enfrentam num mata-mata anônimo, votado pela sala (os autores do duelo não votam).
+ */
+export interface BatizadoGame {
+  mode: 'batizado';
+  frs: FranchiseKey[];
+  rodadas: number;
+  /** segundos pra escrever (0 = sem limite) */
+  tempo: number;
+  rodada: number;
+  /** nomear = escrevendo; duelo = mata-mata; resultado = campeão da rodada; fim = placar final */
+  passo: 'nomear' | 'duelo' | 'resultado' | 'fim';
+  bicho: Entry;
+  /** quando acaba o tempo de escrever (ms, relógio do host; 0 = sem limite) */
+  prazo: number;
+  /** nome que cada jogador deu (id -> nome) */
+  nomes: Record<string, string>;
+  etapas: BatEtapa[];
+  /** índice do duelo da vez na última etapa */
+  atual: number;
+  /** autor do nome campeão da rodada (null = ninguém deu nome) */
+  campeao: string | null;
+  /** pontos por id de jogador */
+  placar: Record<string, number>;
+  /** apelido de cada id (pro placar de quem saiu) */
+  apelidos: Record<string, string>;
+  /** campeão de cada rodada já terminada (nome '' = ninguém deu nome) */
+  historico: { rodada: number; bicho: Entry; nome: string; autor: string | null }[];
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame;
 
 export interface RoomState {
   code: string;
@@ -274,8 +329,10 @@ export type Action =
   | { type: 'skip' }
   /** Adivinha: chute de quem está na vez (nome exato do personagem) */
   | { type: 'chute'; id: string; rodada: number; nome: string }
-  /** Adivinha: o relógio do host avisa que o tempo da vez pode ter acabado */
-  | { type: 'tempo' };
+  /** Adivinha: o relógio do host avisa que o tempo da vez pode ter acabado; Batizado: que o tempo de escrever acabou */
+  | { type: 'tempo' }
+  /** Batizado: o nome que o jogador deu pro bicho da rodada */
+  | { type: 'nome'; id: string; rodada: number; nome: string };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -409,12 +466,66 @@ export interface AdivinhaView {
   historico: (AdivinhaFeita & { vencedorNome: string })[];
 }
 
+/** O Batizado visto por um jogador: os nomes dos outros só nos duelos, anônimos; autores e o bicho de verdade, depois. */
+export interface BatizadoView {
+  mode: 'batizado';
+  frs: FranchiseKey[];
+  rodadas: number;
+  tempo: number;
+  rodada: number;
+  passo: BatizadoGame['passo'];
+  /** imagem e franquia do bicho (o nome de verdade só em `real`, no resultado) */
+  img: string;
+  fr: FranchiseKey;
+  /** ms que faltavam pra acabar o tempo de escrever, quando o host mandou esta visão */
+  restante: number;
+  /** quantos já mandaram nome e quantos estão na sala (na fase de escrever) */
+  prontos: number;
+  total: number;
+  /** ids de quem já mandou nome (só na fase de escrever: não diz qual nome) */
+  quemMandou: string[];
+  /** o nome que eu mandei nesta rodada */
+  meu: string | null;
+  /** duelo da vez (null fora do mata-mata) */
+  duelo: {
+    seq: number;
+    /** "Semifinal · duelo 1 de 2" */
+    titulo: string;
+    nomes: [string, string];
+    /** apelidos dos autores: só depois que o duelo decide */
+    autores: [string, string] | null;
+    /** um dos nomes é meu (não voto) */
+    souAutor: boolean;
+    mine: 0 | 1 | null;
+    /** quantos podem votar e quantos já votaram (sem nomes: diria quem são os autores) */
+    podem: number;
+    votaram: number;
+    resultado: {
+      w: 0 | 1;
+      votos: [number, number];
+      como: 'votos' | 'empate' | 'sorteio';
+      /** quem votou em cada nome (null com voto secreto) */
+      quem: [string[], string[]] | null;
+    } | null;
+  } | null;
+  /** a chave da rodada (só os nomes; autores no resultado) */
+  chave: { titulo: string; duelos: { a: string; b: string; w: 0 | 1 | null }[]; folga: string | null }[];
+  /** quem era o bicho: só no resultado e no fim */
+  real: Entry | null;
+  /** nome campeão da rodada e todos os nomes com os autores: só no resultado */
+  campeao: { nome: string; autor: string } | null;
+  todos: { nome: string; autor: string }[] | null;
+  placar: { id: string; nome: string; pontos: number }[];
+  historico: { rodada: number; bicho: Entry; nome: string; autor: string }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
   | DraftView
   | RankView
-  | AdivinhaView;
+  | AdivinhaView
+  | BatizadoView;
 
 export interface RoomView {
   code: string;
@@ -437,6 +548,8 @@ export type ClientMsg =
   | { t: 'pick'; round: number; att: number; idx: number }
   /** Adivinha: chute na minha vez */
   | { t: 'chute'; rodada: number; nome: string }
+  /** Batizado: o nome que dei pro bicho */
+  | { t: 'nome'; rodada: number; nome: string }
   /** pedido de mudança nas franquias customizadas do host (só vale com cfg.customEdit) */
   | { t: 'custom'; op: CustomOp }
   | { t: 'leave' }

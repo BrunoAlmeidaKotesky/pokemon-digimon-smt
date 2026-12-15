@@ -9,6 +9,7 @@ import { planSpin } from '../core/spin';
 import type { Entry, FranchiseKey, Item } from '../types';
 import { draftDrop, type DraftIO, draftNext, draftPick, draftSkip, startDraft } from './draft';
 import { ADV_PADRAO, advCaiu, advChute, advEntrou, advNext, advRevelar, advTempo, startAdivinha } from './adivinha';
+import { BAT_PADRAO, type BatIO, batFechar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
 /** Máximo de jogadores na sala (host incluído). */
@@ -28,6 +29,7 @@ export const DEFAULT_CONFIG: OnlineConfig = {
   draft: { frs: ['jojo', 'pokemon', 'digimon', 'smt'], x: 3, rounds: 1 },
   rank: { size: 10, frs: ['pokemon', 'digimon'], mix: false },
   adivinha: { ...ADV_PADRAO },
+  batizado: structuredClone(BAT_PADRAO),
 };
 
 const LABELS: Record<string, string> = {
@@ -67,6 +69,8 @@ const missing = (k: FranchiseKey) => `Lista de ${frLabel(k)} ainda não carregou
 
 /** O que o Draft (draft.ts) usa daqui: a mesma votação e os mesmos rótulos. */
 const DRAFT_IO: DraftIO = { openVote: (s, items, extras) => openVote(s, items, extras), label: frLabel };
+/** O que o Batizado (batizado.ts) usa daqui: o saco de sorteio da sala e os rótulos. */
+const BAT_IO: BatIO = { sortear: (s, ctx, k, list) => pick(s, ctx, k, list, []), label: frLabel };
 
 export function createRoom(code: string, host: { id: string; name: string }, cfg: OnlineConfig = DEFAULT_CONFIG): RoomState {
   return {
@@ -114,7 +118,10 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
   switch (a.type) {
     case 'join': {
       const id = join(s, a.id, a.name);
-      if (id !== null) advEntrou(s, id, ctx);
+      if (id !== null) {
+        advEntrou(s, id, ctx);
+        batMudou(s, ctx);
+      }
       return id !== null;
     }
     case 'online': {
@@ -124,6 +131,8 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       // Adivinha: quem caiu na própria vez é pulado; quem volta pode assumir a vez se ninguém estava nela
       if (p.online) advEntrou(s, p.id, ctx);
       else advCaiu(s, p.id, ctx, false);
+      // Batizado: quem caiu não segura mais a fase de escrever nem a votação
+      batMudou(s, ctx);
       return true;
     }
     case 'leave':
@@ -141,8 +150,10 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       s.notice = '';
       return true;
     case 'vote':
+      if (s.game?.mode === 'batizado') return batVoto(s, a, ctx);
       return vote(s, a.id, a.seq, a.idx, ctx);
     case 'close':
+      if (s.game?.mode === 'batizado') return batFechar(s, ctx);
       if (!isOpen(s)) return false;
       tally(s, ctx);
       return true;
@@ -153,11 +164,14 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
     case 'pick':
       return draftPick(s, a, ctx, DRAFT_IO);
     case 'skip':
+      if (s.game?.mode === 'batizado') return batPular(s, ctx);
       return s.game?.mode === 'adivinha' ? advRevelar(s) : draftSkip(s, ctx, DRAFT_IO);
     case 'chute':
       return advChute(s, a, ctx);
     case 'tempo':
-      return advTempo(s, ctx);
+      return s.game?.mode === 'batizado' ? batTempo(s, ctx) : advTempo(s, ctx);
+    case 'nome':
+      return batNome(s, a, ctx);
     default:
       return false;
   }
@@ -191,6 +205,8 @@ function remove(s: RoomState, id: string, ctx: Ctx): boolean {
   draftDrop(s, id, ctx, DRAFT_IO);
   // Adivinha: sai da ordem (se era a vez dele, passa pro próximo)
   advCaiu(s, id, ctx, true);
+  // Batizado: se só faltava ele mandar o nome ou votar, a fase fecha
+  batMudou(s, ctx);
   return true;
 }
 
@@ -245,6 +261,7 @@ function start(s: RoomState, ctx: Ctx): boolean {
   if (s.phase !== 'lobby') return false;
   const cfg = s.cfg;
   if (cfg.mode === 'adivinha') return startAdivinha(s, ctx, frLabel);
+  if (cfg.mode === 'batizado') return startBatizado(s, ctx, BAT_IO);
   if (cfg.mode === 'draft') {
     const frs: unknown[] = Array.isArray(cfg.draft?.frs) ? cfg.draft.frs : [];
     if (!frs.length) return notice(s, 'Escolha pelo menos uma franquia.');
@@ -310,6 +327,7 @@ function start(s: RoomState, ctx: Ctx): boolean {
 function next(s: RoomState, ctx: Ctx): boolean {
   const g = s.game;
   if (g?.mode === 'adivinha') return advNext(s, ctx);
+  if (g?.mode === 'batizado') return batNext(s, ctx, BAT_IO);
   const v = s.vote;
   if (s.phase !== 'play' || !g || !v || !v.result) return false;
   if (g.mode === 'draft') return draftNext(s, ctx, DRAFT_IO);

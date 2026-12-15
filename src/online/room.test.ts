@@ -94,6 +94,7 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       draft: { frs: ['jojo', 'pokemon', 'digimon', 'smt'], x: 3, rounds: 1 },
       rank: { size: 10, frs: ['pokemon', 'digimon'], mix: false },
       adivinha: { grupo: 'lol', submodo: 'classico', rodadas: 5, tempo: 40 },
+      batizado: { frs: ['pokemon', 'digimon'], rodadas: 3, tempo: 60 },
     });
   });
 

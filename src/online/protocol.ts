@@ -10,7 +10,7 @@ export const MAX_NAME = 16;
 export const MAX_ID = 64;
 export const MAX_WIRE_NAME = 40;
 export const MAX_REASON = 200;
-/** nome de personagem chutado no Adivinha */
+/** nome de personagem chutado no Adivinha; nome dado ao bicho no Batizado (o host corta em 40 depois) */
 export const MAX_CHUTE = 120;
 
 type Rec = Record<string, unknown>;
@@ -43,6 +43,8 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
         return isNat(x.round) && isNat(x.att) && isNat(x.idx) ? { t: 'pick', round: x.round, att: x.att, idx: x.idx } : null;
       case 'chute':
         return isNat(x.rodada) && isStr(x.nome, MAX_CHUTE) && x.nome.trim() ? { t: 'chute', rodada: x.rodada, nome: x.nome } : null;
+      case 'nome':
+        return isNat(x.rodada) && isStr(x.nome, MAX_CHUTE) && x.nome.trim() ? { t: 'nome', rodada: x.rodada, nome: x.nome } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -91,7 +93,9 @@ function isCfg(c: unknown): boolean {
       // várias franquias e vários modos: host de versão anterior não manda
       (c.adivinha.grupos === undefined || isArr(c.adivinha.grupos, isText)) &&
       (c.adivinha.submodos === undefined || isArr(c.adivinha.submodos, isText)) &&
-      (c.adivinha.recortes === undefined || (isRec(c.adivinha.recortes) && Object.values(c.adivinha.recortes).every(r => isArr(r, isText))))));
+      (c.adivinha.recortes === undefined || (isRec(c.adivinha.recortes) && Object.values(c.adivinha.recortes).every(r => isArr(r, isText)))))) &&
+    // host de versão anterior ao Batizado não manda `batizado`
+    (c.batizado === undefined || (isRec(c.batizado) && isArr(c.batizado.frs, isText) && isNat(c.batizado.rodadas) && isNat(c.batizado.tempo)));
 }
 
 /** Pedido de mudança nas franquias customizadas (o host ainda confere tudo de novo ao aplicar). */
@@ -147,6 +151,26 @@ function isGame(g: unknown): boolean {
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
         isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.secreto) && (h.vencedor === null || isText(h.vencedor)) &&
           isNat(h.chutes) && isText(h.vencedorNome));
+    case 'batizado': {
+      const d = g.duelo;
+      const par = (x: unknown, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length === 2 && x.every(ok);
+      const lado = (x: unknown) => x === 0 || x === 1;
+      const dOk = d === null || (isRec(d) && isNat(d.seq) && isText(d.titulo) && par(d.nomes, isText) &&
+        (d.autores === null || par(d.autores, isText)) && isBool(d.souAutor) && (d.mine === null || lado(d.mine)) &&
+        isNat(d.podem) && isNat(d.votaram) &&
+        (d.resultado === null || (isRec(d.resultado) && lado(d.resultado.w) && par(d.resultado.votos, isNat) &&
+          ['votos', 'empate', 'sorteio'].includes(d.resultado.como as string) &&
+          (d.resultado.quem === null || par(d.resultado.quem, q => isArr(q, isText))))));
+      const nomeAutor = (x: unknown) => isRec(x) && isText(x.nome) && isText(x.autor);
+      return dOk && isArr(g.frs, isText) && isNat(g.rodadas) && isNat(g.tempo) && isNat(g.rodada) &&
+        ['nomear', 'duelo', 'resultado', 'fim'].includes(g.passo as string) && isText(g.img) && isText(g.fr) &&
+        isNum(g.restante) && isNat(g.prontos) && isNat(g.total) && isArr(g.quemMandou, isText) && (g.meu === null || isText(g.meu)) &&
+        isArr(g.chave, e => isRec(e) && isText(e.titulo) && (e.folga === null || isText(e.folga)) &&
+          isArr(e.duelos, x => isRec(x) && isText(x.a) && isText(x.b) && (x.w === null || lado(x.w)))) &&
+        isEntryOrNull(g.real) && (g.campeao === null || nomeAutor(g.campeao)) && (g.todos === null || isArr(g.todos, nomeAutor)) &&
+        isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
+        isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.bicho) && isText(h.nome) && isText(h.autor));
+    }
     default:
       return false;
   }
