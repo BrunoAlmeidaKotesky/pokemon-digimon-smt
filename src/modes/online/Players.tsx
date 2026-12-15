@@ -12,7 +12,8 @@ export function Players({ v }: { v: RoomView }) {
   const adv = v.game?.mode === 'adivinha' ? v.game : null;
   const bat = v.game?.mode === 'batizado' ? v.game : null;
   const des = v.game?.mode === 'desenho' ? v.game : null;
-  const pontos = (id: string) => (adv ?? bat ?? des)?.placar.find(p => p.id === id)?.pontos ?? 0;
+  const av = v.game?.mode === 'aovivo' ? v.game : null;
+  const pontos = (id: string) => (adv ?? bat ?? des ?? av)?.placar.find(p => p.id === id)?.pontos ?? 0;
   return (
     <ul className="chips" id="onPlayers" aria-label="Jogadores">
       {v.players.map(p => (
@@ -24,8 +25,10 @@ export function Players({ v }: { v: RoomView }) {
           {!p.online && <span className="tag off">fora do ar</span>}
           {voting && <span className="tag vt">{p.voted ? '✓ votou' : 'votando…'}</span>}
           {draft && estado(p.id) && <span className={'tag dr ' + estado(p.id)}>{estado(p.id) === 'pronto' ? '✓ pronto' : estado(p.id) === 'pulado' ? 'fora da rodada' : 'escolhendo…'}</span>}
-          {(adv || bat || des) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {(adv || bat || des || av) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
           {/* Batizado: só quem já mandou o nome (nos duelos, nada: diria quem são os autores) */}
+          {av && av.passo === 'desenhar' && av.desenhista === p.id && <span className="tag vez">desenhando</span>}
+          {av && av.passo === 'desenhar' && av.acertos.some(a => a.id === p.id) && <span className="tag dr pronto">✓ acertou</span>}
           {des?.narrador === p.id && des.passo !== 'fim' && <span className="tag vez">narrador</span>}
           {des?.passo === 'desenhar' && des.narrador !== p.id && <span className={'tag dr ' + (des.enviados.includes(p.id) ? 'pronto' : '')}>{des.enviados.includes(p.id) ? '✓ enviou' : 'desenhando…'}</span>}
           {bat?.passo === 'nomear' && <span className={'tag dr ' + (bat.quemMandou.includes(p.id) ? 'pronto' : '')}>{bat.quemMandou.includes(p.id) ? '✓ pronto' : 'escrevendo…'}</span>}

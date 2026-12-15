@@ -99,7 +99,7 @@ export function startDesenho(s: RoomState, ctx: Ctx, io: DesIO): boolean {
   if (!cfg.frs.length) return aviso('Escolha pelo menos uma franquia.');
   const falta = cfg.frs.find(k => !ctx.lists[k]?.length);
   if (falta !== undefined) return aviso(`Lista de ${io.label(falta)} ainda não carregou.`);
-  if (s.players.length < DES_MIN_JOGADORES) return aviso(`O Desenho precisa de pelo menos ${DES_MIN_JOGADORES} jogadores.`);
+  if (online(s).length < DES_MIN_JOGADORES) return aviso(`O Desenho precisa de pelo menos ${DES_MIN_JOGADORES} jogadores no ar.`);
   const g: DesenhoGame = {
     mode: 'desenho', frs: cfg.frs, tipos: cfg.tipos, rodadas: cfg.rodadas, tempo: cfg.tempo, olhar: cfg.olhar,
     partida: 1, tipo: cfg.tipos[0] as TipoDesenho, passo: 'desenhar', alvo: null as unknown as Entry, narrador: null,

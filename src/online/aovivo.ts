@@ -1,0 +1,286 @@
+// Ao vivo (só online): na vez de cada um, o host sorteia um personagem; quem desenha vê o nome e a imagem, os outros
+// veem os traços chegando ao vivo (pelo canal de operações do quadro, fora do estado da sala) e chutam o nome.
+// Acertou: pontos (quanto antes, mais: 10, 8, 6... até 4) e o desenhista ganha 2 por acerto. O chute certo não
+// aparece pra ninguém; chute errado aparece pra todos; "quase" (uma ou duas letras de diferença) só pra quem chutou.
+// Quem já acertou (e o desenhista) conversa só entre si. A vez acaba quando todos acertam ou o tempo acaba; aí mostra
+// quem era por alguns segundos e passa pro próximo sozinho. Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now.
+import { shuffle } from '../core/random';
+import type { Entry, FranchiseKey, Item } from '../types';
+import type { AoVivoGame, AoVivoMsg, AoVivoView, Ctx, OnlineConfig, RoomState } from './types';
+
+export const AV_TEMPOS = [60, 80, 100, 120, 150] as const;
+export const AV_RODADAS = { min: 1, max: 5, def: 2 } as const;
+export const AV_MIN_JOGADORES = 2;
+/** quanto tempo mostra quem era antes da próxima vez */
+export const AV_REVELAR_MS = 5000;
+const MAX_MSGS = 80;
+const MAX_TEXTO = 120;
+export const AV_PADRAO: OnlineConfig['aovivo'] = { frs: ['pokemon', 'digimon'], rodadas: AV_RODADAS.def, tempo: 80, dicas: true };
+
+export interface AvIO {
+  sortear: (s: RoomState, ctx: Ctx, k: FranchiseKey, list: Item[]) => Entry;
+  label: (k: FranchiseKey) => string;
+}
+
+export function avSettings(c: Partial<OnlineConfig['aovivo']> | null | undefined): OnlineConfig['aovivo'] {
+  const frs = Array.isArray(c?.frs) ? [...new Set(c.frs.filter((k): k is string => typeof k === 'string'))] : [...AV_PADRAO.frs];
+  const r = c?.rodadas;
+  return {
+    frs,
+    rodadas: typeof r === 'number' && Number.isFinite(r) ? Math.min(AV_RODADAS.max, Math.max(AV_RODADAS.min, Math.round(r))) : AV_RODADAS.def,
+    tempo: (AV_TEMPOS as readonly number[]).includes(c?.tempo as number) ? (c?.tempo as number) : AV_PADRAO.tempo,
+    dicas: typeof c?.dicas === 'boolean' ? c.dicas : AV_PADRAO.dicas,
+  };
+}
+
+/** O canal (quadro ao vivo) do turno: o runtime repassa os traços por ele. */
+export const canalAoVivo = (turno: number) => `av:${turno}`;
+
+/** minúsculas, sem acento, só letras e números */
+export const normalNome = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Formas aceitas do nome: inteiro, e sem o que vem entre parênteses ("Bomb (FF VII)" aceita "bomb"). */
+function formasDoNome(nome: string): string[] {
+  const inteiro = normalNome(nome);
+  const sem = normalNome(nome.replace(/\([^)]*\)/g, ''));
+  return [...new Set([inteiro, sem].filter(Boolean))];
+}
+/** Distância de edição (até um limite, pra não gastar à toa). */
+function distancia(a: string, b: string, limite = 3): number {
+  if (Math.abs(a.length - b.length) > limite) return limite + 1;
+  let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const atual = [i];
+    let menor = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(ant[j]! + 1, atual[j - 1]! + 1, ant[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      atual.push(v);
+      menor = Math.min(menor, v);
+    }
+    if (menor > limite) return limite + 1;
+    ant = atual;
+  }
+  return ant[b.length]!;
+}
+/**
+ * O chute: 'certo', 'quase' (1 letra de diferença, ou 2 em nome comprido) ou 'errado'. Frase com o nome inteiro
+ * ("acho que é charizard", "é o mr mime") também vale como certo: uma palavra do chute, ou uma sequência delas, é o
+ * nome. Assim o chute com o nome nunca aparece pros outros (o que entregaria a resposta).
+ */
+export function avaliarChute(chute: string, nome: string): 'certo' | 'quase' | 'errado' {
+  const c = normalNome(chute);
+  if (!c) return 'errado';
+  const formas = formasDoNome(nome);
+  if (formas.includes(c)) return 'certo';
+  const palavras = chute.split(/[^\p{L}\p{N}]+/u).map(normalNome).filter(Boolean);
+  for (let i = 0; i < palavras.length; i++) {
+    let junto = '';
+    for (let j = i; j < palavras.length && junto.length < 64; j++) {
+      junto += palavras[j];
+      if (formas.includes(junto)) return 'certo';
+    }
+  }
+  return formas.some(f => f.length >= 4 && distancia(c, f, 2) <= (f.length >= 8 ? 2 : 1)) ? 'quase' : 'errado';
+}
+
+const INVISIVEL = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
+const limparTexto = (s: string) => Array.from(s.replace(/\s/g, ' ').replace(INVISIVEL, '').replace(/ +/g, ' ').trim()).slice(0, MAX_TEXTO).join('').trim();
+
+const jogo = (s: RoomState): AoVivoGame | null => (s.game?.mode === 'aovivo' ? s.game : null);
+const online = (s: RoomState) => s.players.filter(p => p.online);
+const somar = (g: AoVivoGame, id: string, n: number) => { g.placar[id] = (g.placar[id] ?? 0) + n; };
+/** quem chuta agora: todos no ar menos o desenhista */
+const chutadores = (s: RoomState, g: AoVivoGame) => online(s).filter(p => p.id !== g.desenhista);
+const acertou = (g: AoVivoGame, id: string) => g.acertos.some(a => a.id === id);
+
+export function startAoVivo(s: RoomState, ctx: Ctx, io: AvIO): boolean {
+  const cfg = avSettings(s.cfg.aovivo);
+  const aviso = (m: string) => { s.notice = m; return true; };
+  if (!cfg.frs.length) return aviso('Escolha pelo menos uma franquia.');
+  const falta = cfg.frs.find(k => !ctx.lists[k]?.length);
+  if (falta !== undefined) return aviso(`Lista de ${io.label(falta)} ainda não carregou.`);
+  if (online(s).length < AV_MIN_JOGADORES) return aviso(`O Ao vivo precisa de pelo menos ${AV_MIN_JOGADORES} jogadores no ar.`);
+  const g: AoVivoGame = {
+    mode: 'aovivo', frs: cfg.frs, rodadas: cfg.rodadas, tempo: cfg.tempo, dicas: cfg.dicas,
+    rodada: 1, turno: 0, ordem: s.players.map(p => p.id), vez: -1, desenhista: '', alvo: null as unknown as Entry,
+    passo: 'desenhar', inicio: 0, prazo: 0, letras: [], acertos: [], msgs: [], nMsg: 1,
+    placar: Object.fromEntries(s.players.map(p => [p.id, 0])),
+    apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])),
+    historico: [],
+  };
+  s.game = g;
+  s.phase = 'play';
+  s.vote = null;
+  s.notice = '';
+  if (!proximaVez(s, g, ctx, io)) g.passo = 'fim';
+  return true;
+}
+
+/** Passa pro próximo desenhista no ar (as voltas contam pela ordem da sala); false = acabaram as rodadas. */
+function proximaVez(s: RoomState, g: AoVivoGame, ctx: Ctx, io: AvIO): boolean {
+  const on = new Set(online(s).map(p => p.id));
+  for (let tentativas = 0; tentativas <= g.ordem.length; tentativas++) {
+    g.vez++;
+    if (g.vez >= g.ordem.length) {
+      g.vez = 0;
+      g.rodada++;
+    }
+    if (g.rodada > g.rodadas) return false;
+    const id = g.ordem[g.vez] as string;
+    if (on.has(id)) {
+      abrirVez(s, g, id, ctx, io);
+      return true;
+    }
+  }
+  return false;
+}
+
+function abrirVez(s: RoomState, g: AoVivoGame, desenhista: string, ctx: Ctx, io: AvIO) {
+  const frs = g.frs.filter(k => ctx.lists[k]?.length);
+  const k = frs[Math.floor(ctx.rand() * frs.length)] ?? (g.frs[0] as string);
+  const list = ctx.lists[k] ?? [];
+  if (list.length) g.alvo = io.sortear(s, ctx, k, list);
+  g.turno++;
+  g.desenhista = desenhista;
+  g.passo = 'desenhar';
+  g.inicio = ctx.now;
+  g.prazo = ctx.now + g.tempo * 1000;
+  g.acertos = [];
+  // a dica revela letras (não espaços nem pontuação) nesta ordem
+  g.letras = shuffle([...g.alvo.name].flatMap((c, i) => (/[\p{L}\p{N}]/u.test(c) ? [i] : [])), ctx.rand);
+  msg(g, { de: '', nome: '', texto: `${g.apelidos[desenhista] ?? '?'} está desenhando.`, tipo: 'chat' });
+}
+
+function msg(g: AoVivoGame, m: Omit<AoVivoMsg, 'n'>) {
+  g.msgs.push({ n: g.nMsg++, ...m });
+  if (g.msgs.length > MAX_MSGS) g.msgs.splice(0, g.msgs.length - MAX_MSGS);
+}
+
+function revelar(g: AoVivoGame, ctx: Ctx) {
+  g.passo = 'revelar';
+  g.prazo = ctx.now + AV_REVELAR_MS;
+  g.historico.push({ turno: g.turno, desenhista: g.desenhista, alvo: { ...g.alvo }, acertos: g.acertos.length });
+  msg(g, { de: '', nome: '', texto: `Era ${g.alvo.name}.`, tipo: 'chat' });
+}
+
+/** Chute ou conversa. Quem ainda não acertou chuta; quem já sabe (e o desenhista) conversa entre si. */
+export function avPalpite(s: RoomState, a: { id: string; turno: number; texto: string }, ctx: Ctx): boolean {
+  const g = jogo(s);
+  const p = s.players.find(x => x.id === a.id);
+  const texto = typeof a.texto === 'string' ? limparTexto(a.texto) : '';
+  if (!g || !p || !texto || g.passo === 'fim') return false;
+  if (g.passo !== 'desenhar' || a.turno !== g.turno) {
+    msg(g, { de: p.id, nome: p.name, texto, tipo: 'chat' });
+    return true;
+  }
+  if (p.id === g.desenhista || acertou(g, p.id)) {
+    msg(g, { de: p.id, nome: p.name, texto, tipo: 'sabe' });
+    return true;
+  }
+  const r = avaliarChute(texto, g.alvo.name);
+  if (r === 'certo') {
+    const pontos = Math.max(4, 10 - 2 * g.acertos.length);
+    g.acertos.push({ id: p.id, pontos });
+    somar(g, p.id, pontos);
+    somar(g, g.desenhista, 2);
+    msg(g, { de: p.id, nome: p.name, texto: `${p.name} acertou! (+${pontos})`, tipo: 'acerto' });
+    if (chutadores(s, g).every(x => acertou(g, x.id))) revelar(g, ctx);
+    return true;
+  }
+  msg(g, { de: p.id, nome: p.name, texto, tipo: r === 'quase' ? 'quase' : 'chute' });
+  return true;
+}
+
+/** Relógio do host: acabou o tempo de desenhar (revela), ou acabou a revelação (próxima vez). */
+export function avTempo(s: RoomState, ctx: Ctx, io: AvIO): boolean {
+  const g = jogo(s);
+  if (!g || ctx.now < g.prazo) return false;
+  if (g.passo === 'desenhar') {
+    revelar(g, ctx);
+    return true;
+  }
+  if (g.passo === 'revelar') {
+    if (!proximaVez(s, g, ctx, io)) g.passo = 'fim';
+    return true;
+  }
+  return false;
+}
+
+/** O host pula: revela agora (desenhando) ou vai pra próxima vez (revelando). */
+export function avPular(s: RoomState, ctx: Ctx, io: AvIO): boolean {
+  const g = jogo(s);
+  if (!g) return false;
+  if (g.passo === 'desenhar') {
+    revelar(g, ctx);
+    return true;
+  }
+  if (g.passo === 'revelar') {
+    if (!proximaVez(s, g, ctx, io)) g.passo = 'fim';
+    return true;
+  }
+  return false;
+}
+
+/** Alguém entrou, voltou, caiu ou saiu: entra no placar e na ordem; o desenhista sumiu ou todos já acertaram: revela. */
+export function avMudou(s: RoomState, ctx: Ctx): void {
+  const g = jogo(s);
+  if (!g) return;
+  for (const p of s.players) {
+    g.placar[p.id] ??= 0;
+    g.apelidos[p.id] = p.name;
+    if (!g.ordem.includes(p.id)) g.ordem.push(p.id);
+  }
+  if (g.passo !== 'desenhar') return;
+  const desenhistaNoAr = online(s).some(p => p.id === g.desenhista);
+  const cs = chutadores(s, g);
+  if (!desenhistaNoAr || (cs.length > 0 && cs.every(x => acertou(g, x.id)))) revelar(g, ctx);
+}
+
+/** O runtime pergunta: este jogador pode mandar traços pra este canal agora? */
+export function avPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
+  const g = jogo(s);
+  return !!g && g.passo === 'desenhar' && g.desenhista === pid && canal === canalAoVivo(g.turno);
+}
+
+/** Dica: "_ _ a _ _" com as letras que já apareceram (metade do tempo: 1; três quartos: mais), espaços visíveis. */
+function dica(g: AoVivoGame, now: number): string {
+  const nome = [...g.alvo.name];
+  const frac = g.passo === 'desenhar' ? Math.min(1, Math.max(0, (now - g.inicio) / (g.prazo - g.inicio || 1))) : 1;
+  const total = g.letras.length;
+  // metade do tempo: 1 letra (se o nome tiver mais de uma); depois até 2 e 3, sem passar de um terço do nome e sem
+  // nunca diminuir
+  const n1 = frac >= 0.5 ? Math.min(1, total - 1) : 0;
+  const n2 = frac >= 0.7 ? Math.max(n1, Math.min(2, Math.floor(total / 3))) : n1;
+  const n = !g.dicas ? 0 : frac >= 0.85 ? Math.max(n2, Math.min(3, Math.floor(total / 3))) : n2;
+  const abertas = new Set(g.letras.slice(0, Math.max(0, n)));
+  return nome.map((c, i) => (/[\p{L}\p{N}]/u.test(c) ? (abertas.has(i) ? c : '_') : c)).join(' ');
+}
+
+export function avView(s: RoomState, g: AoVivoGame, pid: string, now: number): AoVivoView {
+  const apelido = (id: string) => s.players.find(p => p.id === id)?.name ?? g.apelidos[id] ?? '?';
+  const naSala = new Set(s.players.map(p => p.id));
+  const sabe = pid === g.desenhista || acertou(g, pid) || g.passo !== 'desenhar';
+  return {
+    mode: 'aovivo',
+    rodadas: g.rodadas,
+    rodada: Math.min(g.rodada, g.rodadas),
+    turno: g.turno,
+    tempo: g.tempo,
+    passo: g.passo,
+    restante: g.passo === 'fim' ? 0 : Math.max(0, g.prazo - now),
+    desenhista: g.desenhista,
+    souDesenhista: pid === g.desenhista,
+    alvo: sabe && g.alvo ? { ...g.alvo } : null,
+    dica: g.alvo && g.passo === 'desenhar' ? dica(g, now) : '',
+    franquia: g.alvo?.fr ?? '',
+    acertei: acertou(g, pid),
+    acertos: g.acertos.map(a => ({ id: a.id, nome: apelido(a.id), pontos: a.pontos })),
+    chutadores: chutadores(s, g).length,
+    // conversa de quem já sabe só pra quem sabe; "quase" só pra quem chutou
+    msgs: g.msgs.filter(m => (m.tipo === 'sabe' ? sabe : m.tipo === 'quase' ? m.de === pid : true)).map(m => ({ ...m })),
+    placar: Object.keys(g.placar)
+      .filter(id => naSala.has(id) || (g.placar[id] ?? 0) > 0)
+      .map(id => ({ id, nome: apelido(id), pontos: g.placar[id] ?? 0 }))
+      .sort((x, y) => y.pontos - x.pontos),
+    historico: g.historico.map(h => ({ ...h, desenhista: apelido(h.desenhista), alvo: { ...h.alvo } })),
+  };
+}

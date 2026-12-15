@@ -90,6 +90,36 @@ describe('parseClientMsg', () => {
     expect(parseClientMsg({ t: 'skip' })).toBeNull();
   });
 
+  it('modos de desenho e Batizado: aceitam as mensagens novas e devolvem só os campos conhecidos (o id vem da conexão, nunca da mensagem)', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const ops = [{ t: 'add', id: 'a', obj: { type: 'path', path: [['M', 0, 0]] } }];
+    const casos: [Record<string, unknown>, unknown][] = [
+      [{ t: 'nome', rodada: 1, nome: 'Fofão' }, { t: 'nome', rodada: 1, nome: 'Fofão' }],
+      [{ t: 'desenho', partida: 2, data: png }, { t: 'desenho', partida: 2, data: png }],
+      [{ t: 'votoDesenho', partida: 2, chave: 'q1' }, { t: 'votoDesenho', partida: 2, chave: 'q1' }],
+      [{ t: 'chat', texto: 'é um bicho azul' }, { t: 'chat', texto: 'é um bicho azul' }],
+      [{ t: 'ops', canal: 'av:1', ops }, { t: 'ops', canal: 'av:1', ops }],
+      [{ t: 'palpite', turno: 3, texto: 'pikachu' }, { t: 'palpite', turno: 3, texto: 'pikachu' }],
+      [{ t: 'telefone', etapa: 1, texto: 'um gato' }, { t: 'telefone', etapa: 1, texto: 'um gato' }],
+      [{ t: 'telefone', etapa: 0, data: png }, { t: 'telefone', etapa: 0, data: png }],
+      [{ t: 'pronto', rodada: 1, pronto: true }, { t: 'pronto', rodada: 1, pronto: true }],
+    ];
+    for (const [msg, esperado] of casos) {
+      expect(parseClientMsg(msg), String(msg.t)).toEqual(esperado);
+      expect(parseClientMsg({ ...msg, id: 'outro', host: true, extra: LONG(100) }), String(msg.t)).toEqual(esperado);
+      // número que não é inteiro >= 0 no campo de rodada/partida/turno/etapa
+      const campo = ['rodada', 'partida', 'turno', 'etapa'].find(k => k in msg);
+      if (campo) for (const b of [-1, 1.5, NaN, '1', null]) expect(parseClientMsg({ ...msg, [campo]: b }), `${String(msg.t)} ${campo}=${String(b)}`).toBeNull();
+    }
+    // texto em branco não vale como nome, chat, palpite ou texto do Telefone
+    expect(parseClientMsg({ t: 'nome', rodada: 1, nome: '   ' })).toBeNull();
+    expect(parseClientMsg({ t: 'chat', texto: ' \n ' })).toBeNull();
+    expect(parseClientMsg({ t: 'palpite', turno: 1, texto: '' })).toBeNull();
+    expect(parseClientMsg({ t: 'telefone', etapa: 1, texto: '  ' })).toBeNull();
+    // no Telefone, se veio `data`, tem que ser imagem embutida (não cai pro texto)
+    expect(parseClientMsg({ t: 'telefone', etapa: 0, data: 'https://exemplo.com/x.png', texto: 'oi' })).toBeNull();
+  });
+
   it('nunca lança, nem com getter que explode', () => {
     const evil = {
       get t(): string {

@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react';
+import type { OnlineConfig, PartesView, RoomView } from '../../online/types';
+import { host, online, player } from '../../online/runtime';
+import { PT_RODADAS, PT_TEMPOS, canalPartes, ptSettings } from '../../online/partes';
+import { label } from '../../state/app';
+import { resolveImg } from '../../customs/store';
+import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Controls';
+import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
+import { useAgora } from '../adivinha/relogio';
+import { useAplicarTracos } from './quadroVivo';
+import './vivos.css';
+
+const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
+const tempoTxt = (n: number) => (n > 0 ? `${n} s` : 'Sem limite');
+
+/** Lobby do Monstro em partes: franquias, rodadas, tempo e se vê os outros ao vivo. */
+export function PartesConfig({ c, isHost, set, frs, parte }: {
+  c: OnlineConfig; isHost: boolean; set: (p: Partial<OnlineConfig>) => void; frs: string[]; parte: 'franquia' | 'regras';
+}) {
+  const p = ptSettings(c.partes);
+  const mudar = (x: Partial<OnlineConfig['partes']>) => set({ partes: { ...p, ...x } });
+  if (parte === 'franquia') {
+    return (
+      <div className="stack" id="onPtCfg">
+        <div className="fr-toggles" id="onPtFr">
+          {frs.map(k => (
+            <FranchiseToggle key={k} k={k} id={'onPt_' + k} disabled={!isHost} checked={p.frs.includes(k)}
+              onChange={on => mudar({ frs: on ? frs.filter(x => x === k || p.frs.includes(x)) : p.frs.filter(x => x !== k) })} />
+          ))}
+        </div>
+        <p className="mute" style={{ margin: 0, fontSize: 13 }}>De onde sai o personagem a dividir. Com várias, cada rodada sorteia uma.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="stack" id="onPtRegras">
+      <div className="row-label"><span>Rodadas</span>
+        <Stepper id="onPtRodadas" ariaLabel="Rodadas" value={p.rodadas} min={PT_RODADAS.min} max={PT_RODADAS.max} disabled={!isHost} onChange={rodadas => mudar({ rodadas })} />
+      </div>
+      <div className="row-label"><span>Tempo</span>
+        <Segmented id="onPtTempo" ariaLabel="Tempo" value={p.tempo} disabled={!isHost} options={PT_TEMPOS.map(n => ({ value: n, label: tempoTxt(n) }))} onChange={tempo => mudar({ tempo })} />
+      </div>
+      <Switch id="onPtAoVivo" title="Ver os outros desenhando" checked={p.aoVivo} disabled={!isHost} onChange={on => mudar({ aoVivo: on })}>
+        Ligado, cada um vê as partes dos outros aparecendo ao vivo (dá pra emendar as bordas). Desligado, o monstro só aparece inteiro no fim.
+      </Switch>
+      <p className="mute" style={{ margin: 0, fontSize: 13 }}>
+        A imagem do personagem é dividida em tantas partes quanto jogadores (2: metades; 3: faixas; 4: 2×2...). Cada um vê só o pedaço dele e
+        desenha na sua área do quadro compartilhado. No fim, o desenho montado aparece ao lado do original.
+      </p>
+    </div>
+  );
+}
+
+export function resumoPartes(c: OnlineConfig): string {
+  const p = ptSettings(c.partes);
+  const frs = p.frs.length ? p.frs.map(label).join(' + ') : 'marque uma franquia';
+  return `Monstro em partes · ${frs} · ${rodadasTxt(p.rodadas)} · ${p.tempo > 0 ? `${p.tempo} s` : 'sem limite de tempo'} · ${p.aoVivo ? 'ao vivo' : 'surpresa no fim'}`;
+}
+
+/** Imagens do monstro montado de cada rodada (cada aparelho exporta o próprio quadro na revelação). */
+const montados = new Map<number, string>();
+
+export function PartesPlay({ v }: { v: RoomView }) {
+  const g = v.game as PartesView;
+  const isHost = v.me === v.hostId;
+  const canal = canalPartes(g.rodada);
+  const quadro = useRef<QuadroHandle>(null);
+  useAplicarTracos(canal, quadro);
+  const agora = useAgora();
+  const resta = g.restante > 0 || g.encerrando ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
+  const seg = resta === null ? null : Math.ceil(resta / 1000);
+  const area = g.minhaArea;
+  const desenhando = g.passo === 'desenhar' && !!area;
+  const pronto = !!g.areas.find(a => a.id === v.me)?.pronto;
+  const [, setMontado] = useState(0);
+  // na revelação, guarda a imagem do monstro montado (pra galeria do fim)
+  useEffect(() => {
+    if (g.passo !== 'revelar' || montados.has(g.rodada)) return;
+    const t = setTimeout(() => {
+      const q = quadro.current;
+      if (q && !q.vazio()) { montados.set(g.rodada, q.exportar()); setMontado(x => x + 1); }
+    }, 600);
+    return () => clearTimeout(t);
+  }, [g.passo, g.rodada]);
+  if (g.passo === 'fim') return <Fim g={g} isHost={isHost} />;
+  return (
+    <div className="stack" id="onPt" data-passo={g.passo} data-rodada={g.rodada}>
+      <p className="draft-round" id="onPtRodada">Rodada {g.rodada} de {g.rodadas} · <span className="mute">{g.passo === 'revelar' ? 'o monstro montado' : `${g.areas.length} partes`}</span></p>
+      <div className="panel vv-faixa">
+        {g.passo === 'revelar'
+          ? <p className="vv-pedido">Era <b>{g.alvo.name}</b> <span className="mute">({label(g.alvo.fr)})</span></p>
+          : area ? <p className="vv-pedido">Desenhe a sua parte (o recorte ao lado) dentro da área marcada.</p> : <p className="vv-pedido">Você entrou depois: assista o monstro sendo montado.</p>}
+        <span className="grow" />
+        {g.encerrando && <span className="vv-aviso">O host encerrou: termine o traço!</span>}
+        {seg !== null && g.passo === 'desenhar' && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onPtTempoResta">{seg} s</span>}
+      </div>
+      <div className="vv-quadro-linha">
+        <div className="vv-quadro">
+          <Quadro key={g.rodada} id="onPtQuadro" ref={quadro} autor={v.me} area={desenhando ? area : null}
+            divisoes={g.areas.map(a => ({ x: a.x, y: a.y, w: a.w, h: a.h, rotulo: a.nome }))}
+            somenteVer={!desenhando} disabled={!desenhando || pronto} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
+        </div>
+        <div className="stack vv-lado">
+          {g.passo === 'desenhar' && area && <Recorte img={g.alvo.img} area={area} />}
+          {g.passo === 'revelar' && <img className="vv-ref grande" id="onPtOriginal" src={resolveImg(g.alvo.img)} alt="" draggable={false} />}
+          <ul className="vv-prontos" id="onPtProntos">
+            {g.areas.map(a => <li key={a.id} className={a.pronto ? 'ok' : ''}>{a.pronto ? '✓' : '…'} {a.nome}{a.id === v.me && ' (você)'}</li>)}
+          </ul>
+        </div>
+      </div>
+      <div className="bar">
+        {desenhando && <button className={'btn big' + (pronto ? '' : ' main')} id="onPtPronto" onClick={() => player.pronto(g.rodada, !pronto)}>{pronto ? 'Voltar a mexer' : 'Terminei a minha parte'}</button>}
+        {isHost && g.passo === 'desenhar' && <button className="btn" id="onPtEncerrar" disabled={g.encerrando} onClick={host.skip}>{g.encerrando ? 'Encerrando…' : 'Encerrar'}</button>}
+        {isHost && g.passo === 'revelar' && <button className="btn main big" id="onPtProxima" onClick={host.next}>{g.rodada >= g.rodadas ? 'Ver todos os monstros' : 'Próxima rodada'}</button>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * O pedaço do original que é deste jogador. A imagem é encaixada num quadrado (como a folha) e cortada na área:
+ * a moldura tem a proporção da área e, por dentro, um quadrado ampliado e deslocado até o pedaço certo.
+ */
+function Recorte({ img, area }: { img: string; area: { x: number; y: number; w: number; h: number } }) {
+  return (
+    <figure className="vv-recorte" id="onPtRecorte" style={{ aspectRatio: `${area.w} / ${area.h}` }}>
+      <div style={{ width: `${100 / area.w}%`, height: `${100 / area.h}%`, left: `${(-area.x / area.w) * 100}%`, top: `${(-area.y / area.h) * 100}%` }}>
+        <img src={resolveImg(img)} alt="" draggable={false} />
+      </div>
+      <figcaption>a sua parte</figcaption>
+    </figure>
+  );
+}
+
+function Fim({ g, isHost }: { g: PartesView; isHost: boolean }) {
+  return (
+    <div className="stack" id="onPt" data-passo="fim">
+      <div className="panel stack">
+        <h3 style={{ margin: 0 }}>Os monstros</h3>
+        <div className="vv-galeria">
+          {g.historico.map(h => (
+            <figure key={h.rodada} className="vv-par">
+              {montados.get(h.rodada) ? <img src={montados.get(h.rodada)} alt="" /> : <span className="vv-carregando">sem imagem</span>}
+              <img src={resolveImg(h.alvo.img)} alt="" />
+              <figcaption>Rodada {h.rodada}: <b>{h.alvo.name}</b></figcaption>
+            </figure>
+          ))}
+        </div>
+        {isHost && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+      </div>
+    </div>
+  );
+}

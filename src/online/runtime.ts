@@ -16,6 +16,12 @@ import { fontesCarregadas, pedirGrupo } from '../adivinha/dados';
 import { grupoDe } from '../adivinha/grupos';
 import { DES_GRACA_MS } from './desenho';
 import { guardarArtes, limparArtes } from './artes';
+import { avPodeDesenhar } from './aovivo';
+import { ptMostraTracos, ptPodeDesenhar } from './partes';
+import { PARTIDA_TEL, TEL_GRACA_MS, telChaveDoEnvio, telImagensPara } from './telefone';
+import { PT_GRACA_MS } from './partes';
+import { MAX_OPS_QUADRO, type OpQuadro } from './ops';
+import { limparTracos, receberTracos } from './tracos';
 
 // ---------- parâmetros da página ----------
 const params = new URLSearchParams(location.search);
@@ -139,9 +145,82 @@ function mandarDesenhos() {
   for (const link of links.values()) send(link, { t: 'desenhos', partida: g.partida, lista });
 }
 
+// ---------- Ao vivo e Monstro em partes: traços dos quadros compartilhados ----------
+/** operações de cada canal (quadro), pra quem entra no meio e pra revelação do Monstro sem "ao vivo" */
+const tracosHost = new Map<string, OpQuadro[]>();
+/** canais cujos traços já foram mandados inteiros a todos (Monstro sem "ao vivo", na revelação) */
+const tracosRevelados = new Set<string>();
+/** Quem recebe os traços deste canal agora: todos (menos quem mandou), ou ninguém (Monstro escondido até revelar). */
+function tracosVisiveis(_canal: string): boolean {
+  const g = room?.game;
+  if (g?.mode === 'aovivo') return true;
+  if (g?.mode === 'partes') return ptMostraTracos(g);
+  return false;
+}
+/** Traços de um jogador (ou do host): só se ele pode desenhar nesse canal agora; guarda e repassa. */
+function receberOps(pid: string, canal: string, ops: OpQuadro[]) {
+  if (!room) return;
+  if (!avPodeDesenhar(room, pid, canal) && !ptPodeDesenhar(room, pid, canal)) return;
+  const lista = tracosHost.get(canal) ?? [];
+  if (lista.length + ops.length > MAX_OPS_QUADRO) return;
+  lista.push(...ops);
+  tracosHost.set(canal, lista);
+  if (!tracosVisiveis(canal)) return;
+  if (pid !== room.hostId) receberTracos(canal, ops);
+  for (const [id, link] of links) if (id !== pid) send(link, { t: 'ops', canal, ops });
+}
+/** Monstro sem "ao vivo": na revelação, todos recebem o quadro inteiro, uma vez. */
+function revelarTracos() {
+  const g = room?.game;
+  if (g?.mode !== 'partes' || g.aoVivo || g.passo === 'desenhar') return;
+  const canal = `pt:${g.rodada}`;
+  if (tracosRevelados.has(canal)) return;
+  tracosRevelados.add(canal);
+  const ops = tracosHost.get(canal) ?? [];
+  receberTracos(canal, ops, true);
+  for (const link of links.values()) send(link, { t: 'ops', canal, ops, tudo: true });
+}
+
+// ---------- Telefone: cada desenho vai só pra quem precisa (e pra todos na apresentação) ----------
+const imagensTel = new Map<string, string>();
+/** imagens já mandadas a cada jogador (pra não repetir) */
+const telMandadas = new Map<string, Set<string>>();
+function receberTelefone(pid: string, etapa: number, texto: string | undefined, data: string | undefined) {
+  if (!room) return;
+  if (data !== undefined) {
+    const chave = telChaveDoEnvio(room, pid, etapa);
+    if (!chave) return;
+    const antes = room;
+    room = reduce(room, { type: 'telefone', id: pid, etapa, texto: '', desenho: true }, ctx());
+    if (room === antes) return;
+    imagensTel.set(chave, data);
+    broadcast();
+    return;
+  }
+  dispatch({ type: 'telefone', id: pid, etapa, texto: texto ?? '', desenho: false });
+}
+function mandarImagensTel() {
+  if (!room || room.game?.mode !== 'telefone') return;
+  const para = (pid: string) => telImagensPara(room as RoomState, pid).filter(k => imagensTel.has(k));
+  const mandar = (pid: string, entregar: (lista: { chave: string; data: string }[]) => void) => {
+    const ja = telMandadas.get(pid) ?? new Set<string>();
+    const novas = para(pid).filter(k => !ja.has(k));
+    if (!novas.length) return;
+    novas.forEach(k => ja.add(k));
+    telMandadas.set(pid, ja);
+    const lista = novas.map(k => ({ chave: k, data: imagensTel.get(k) as string }));
+    // a mensagem 'desenhos' leva no máximo 32 imagens: com muita gente, vai em lotes
+    for (let i = 0; i < lista.length; i += 30) entregar(lista.slice(i, i + 30));
+  };
+  for (const [pid, link] of links) mandar(pid, lista => send(link, { t: 'desenhos', partida: PARTIDA_TEL, lista }));
+  mandar(room.hostId, lista => guardarArtes(PARTIDA_TEL, lista));
+}
+
 function broadcast() {
   if (!room) return;
   mandarDesenhos();
+  revelarTracos();
+  mandarImagensTel();
   const now = Date.now();
   for (const [pid, link] of links) send(link, { t: 'state', view: viewFor(room, pid, now) });
   online.view = viewFor(room, room.hostId, now);
@@ -178,6 +257,9 @@ function acceptLink(link: Link) {
       send(link, { t: 'customs', list: customs.getMine() });
       // Desenho: quem entra ou volta recebe as imagens das partidas que já foram pra votação
       for (const [partida, lista] of pacotes) send(link, { t: 'desenhos', partida, lista });
+      // Ao vivo e Monstro: o quadro como está agora (se já pode ver); Telefone: as imagens de novo
+      for (const [canal, ops] of tracosHost) if (tracosVisiveis(canal) || tracosRevelados.has(canal)) send(link, { t: 'ops', canal, ops, tudo: true });
+      telMandadas.delete(pid);
       dispatch({ type: 'join', id: pid, name });
       return;
     }
@@ -189,6 +271,10 @@ function acceptLink(link: Link) {
     else if (msg.t === 'desenho') receberDesenho(pid, msg.partida, msg.data);
     else if (msg.t === 'votoDesenho') dispatch({ type: 'votoDesenho', id: pid, partida: msg.partida, chave: msg.chave });
     else if (msg.t === 'chat') dispatch({ type: 'chat', id: pid, texto: msg.texto });
+    else if (msg.t === 'ops') receberOps(pid, msg.canal, msg.ops);
+    else if (msg.t === 'palpite') dispatch({ type: 'palpite', id: pid, turno: msg.turno, texto: msg.texto });
+    else if (msg.t === 'telefone') receberTelefone(pid, msg.etapa, msg.texto, msg.data);
+    else if (msg.t === 'pronto') dispatch({ type: 'pronto', id: pid, rodada: msg.rodada, pronto: msg.pronto });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -242,6 +328,9 @@ export async function hostRoom(name: string) {
     const g = room?.game;
     if (g?.mode === 'adivinha' && g.passo === 'chute' && g.vez && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'batizado' && g.passo === 'nomear' && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
+    if (g?.mode === 'aovivo' && g.passo !== 'fim' && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
+    if (g?.mode === 'telefone' && g.passo === 'jogando' && g.prazo > 0 && Date.now() >= g.prazo + TEL_GRACA_MS) dispatch({ type: 'tempo' });
+    if (g?.mode === 'partes' && g.passo === 'desenhar' && g.prazo > 0 && Date.now() >= g.prazo + PT_GRACA_MS) dispatch({ type: 'tempo' });
     if (g?.mode === 'desenho') {
       const agora = Date.now();
       if ((g.passo === 'olhar' && agora >= g.prazo) ||
@@ -249,6 +338,11 @@ export async function hostRoom(name: string) {
     }
   }, 250);
   broadcast();
+}
+
+function limparDesenhosAoVivo() {
+  tracosHost.clear(); tracosRevelados.clear(); imagensTel.clear(); telMandadas.clear();
+  limparTracos(); limparArtes();
 }
 
 /** Ações do host (a tela só mostra os botões pro host). */
@@ -263,6 +357,7 @@ export const host = {
     if (g) await pedirGrupo(g);
     // Desenho: as imagens do jogo anterior não valem mais
     if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); }
+    if (room && ['aovivo', 'telefone', 'partes'].includes(room.cfg.mode)) limparDesenhosAoVivo();
     dispatch({ type: 'start' });
   },
   lobby: () => dispatch({ type: 'lobby' }),
@@ -284,6 +379,7 @@ function endHost() {
   setTimeout(() => { ep?.close(); }, 150);
   links.clear(); lastSeen.clear(); tokens.clear();
   artesHost.clear(); pacotes.clear(); limparArtes();
+  limparDesenhosAoVivo();
   if (hostTimer) clearInterval(hostTimer);
   if (advTimer) clearInterval(advTimer);
   hostTimer = null; advTimer = null; endpoint = null; room = null;
@@ -310,6 +406,7 @@ async function connect(code: string): Promise<void> {
       case 'welcome': break;
       case 'customs': customs.setRoom(msg.list); break;
       case 'desenhos': guardarArtes(msg.partida, msg.lista); break;
+      case 'ops': receberTracos(msg.canal, msg.ops, msg.tudo === true); break;
       case 'state': online.view = msg.view; online.recebido = Date.now(); online.stage = 'jogador'; online.banner = ''; emit(); break;
       case 'reject': finish('', msg.reason); break;
       case 'kicked': finish('O host removeu você da sala.'); break;
@@ -333,6 +430,7 @@ function finish(ended: string, error = '') {
   if (!ended) { online.stage = 'fora'; online.view = null; }
   customs.setRoom(null);
   limparArtes();
+  limparTracos();
   setUrlRoom(null);
   emit();
 }
@@ -406,6 +504,28 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'votoDesenho', id: room.hostId, partida, chave });
     else clientSend({ t: 'votoDesenho', partida, chave });
   },
+  /** Ao vivo e Monstro em partes: traços do meu quadro (já aparecem no meu; o host repassa aos outros) */
+  ops: (canal: string, ops: OpQuadro[]) => {
+    if (!ops.length) return;
+    if (online.stage === 'host' && room) receberOps(room.hostId, canal, ops);
+    else clientSend({ t: 'ops', canal, ops });
+  },
+  /** Ao vivo: chute ou conversa */
+  palpite: (turno: number, texto: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'palpite', id: room.hostId, turno, texto });
+    else clientSend({ t: 'palpite', turno, texto });
+  },
+  /** Telefone: o meu passo (texto, ou o desenho em data URL) */
+  telefone: (etapa: number, envio: { texto: string } | { data: string }) => {
+    const texto = 'texto' in envio ? envio.texto : undefined, data = 'data' in envio ? envio.data : undefined;
+    if (online.stage === 'host' && room) receberTelefone(room.hostId, etapa, texto, data);
+    else clientSend(data !== undefined ? { t: 'telefone', etapa, data } : { t: 'telefone', etapa, texto });
+  },
+  /** Monstro em partes: terminei (ou voltei a mexer) */
+  pronto: (rodada: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'pronto', id: room.hostId, rodada, pronto });
+    else clientSend({ t: 'pronto', rodada, pronto });
+  },
   /** Desenho: mensagem no chat */
   chat: (texto: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'chat', id: room.hostId, texto });
@@ -447,8 +567,8 @@ export const IS_LOCAL = LOCAL;
 setOnlineKey(e => {
   const v = online.view;
   const g = v?.game;
-  // Adivinha e Desenho: o teclado é do campo de chute, do quadro e do chat
-  if (g?.mode === 'adivinha' || g?.mode === 'desenho') return;
+  // Adivinha e os modos de desenho: o teclado é do campo de chute, do quadro e do chat
+  if (g?.mode === 'adivinha' || g?.mode === 'desenho' || g?.mode === 'aovivo' || g?.mode === 'telefone' || g?.mode === 'partes') return;
   // Batizado: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do campo do nome
   if (g?.mode === 'batizado') {
     const d = g.duelo;

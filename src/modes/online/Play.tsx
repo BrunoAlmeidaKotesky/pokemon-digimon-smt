@@ -12,8 +12,11 @@ import { RankPlay } from './Rank';
 import { AdivinhaPlay } from './Adivinha';
 import { BatizadoPlay } from './Batizado';
 import { DesenhoPlay } from './Desenho';
+import { AoVivoPlay } from './AoVivo';
+import { TelefonePlay } from './Telefone';
+import { PartesPlay } from './Partes';
 
-const MODE_TITLE = { duel: 'Duelo', trio: 'Trio', quartet: 'Quarteto', cup: 'Campeonato', draft: 'Draft', rank: 'Ranking', adivinha: 'Adivinha', batizado: 'Batizado', desenho: 'Desenho' } as const;
+const MODE_TITLE = { duel: 'Duelo', trio: 'Trio', quartet: 'Quarteto', cup: 'Campeonato', draft: 'Draft', rank: 'Ranking', adivinha: 'Adivinha', batizado: 'Batizado', desenho: 'Desenho', aovivo: 'Ao vivo', telefone: 'Telefone sem fio', partes: 'Monstro em partes' } as const;
 export const votos = (n: number) => `${n} ${n === 1 ? 'voto' : 'votos'}`;
 export const nomeLista = (ns: string[]) => ns.length <= 1 ? ns.join('') : ns.slice(0, -1).join(', ') + ' e ' + ns.at(-1);
 
@@ -30,7 +33,8 @@ export function Play({ v }: { v: RoomView }) {
         <span className="grow" />
         {isHost && <button className="btn" id="onLobbyBtn" onClick={host.lobby}>Voltar ao lobby</button>}
       </div>
-      {g?.mode === 'draft' ? <DraftPlay v={v} /> : g?.mode === 'rank' ? <RankPlay v={v} /> : g?.mode === 'adivinha' ? <AdivinhaPlay v={v} /> : g?.mode === 'batizado' ? <BatizadoPlay v={v} /> : g?.mode === 'desenho' ? <DesenhoPlay v={v} /> : v.vote && <VoteBox v={v} vote={v.vote} />}
+      {g?.mode === 'draft' ? <DraftPlay v={v} /> : g?.mode === 'rank' ? <RankPlay v={v} /> : g?.mode === 'adivinha' ? <AdivinhaPlay v={v} /> : g?.mode === 'batizado' ? <BatizadoPlay v={v} /> : g?.mode === 'desenho' ? <DesenhoPlay v={v} /> : g?.mode === 'aovivo' ? <AoVivoPlay v={v} />
+        : g?.mode === 'telefone' ? <TelefonePlay v={v} /> : g?.mode === 'partes' ? <PartesPlay v={v} /> : v.vote && <VoteBox v={v} vote={v.vote} />}
       {champ && g?.mode === 'cup' && <CupEnd v={v} />}
       {g?.mode === 'cup' && (
         <details className="panel" open id="onBracket">

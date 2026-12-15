@@ -7,9 +7,10 @@ import type { Pista } from '../adivinha/comparar';
 import type { Submodo } from '../adivinha/grupos';
 import type { AdvItem, EmojiMapa } from '../adivinha/pool';
 import type { Skin, SkinsMapa } from '../adivinha/skins';
+import type { OpQuadro } from './ops';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes';
 /** Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat) ou memória (a imagem some antes de desenhar) */
 export type TipoDesenho = 'tema' | 'narracao' | 'memoria';
 
@@ -52,6 +53,12 @@ export interface OnlineConfig {
    * (0 = sem limite) e segundos que a imagem fica na tela na Memória
    */
   desenho: { frs: FranchiseKey[]; tipos: TipoDesenho[]; rodadas: number; tempo: number; olhar: number };
+  /** Ao vivo: franquias, rodadas (cada um desenha uma vez por rodada), segundos por desenho e dicas (letras aparecem com o tempo) */
+  aovivo: { frs: FranchiseKey[]; rodadas: number; tempo: number; dicas: boolean };
+  /** Telefone sem fio: franquias e segundos pra desenhar e pra escrever (0 = sem limite) */
+  telefone: { frs: FranchiseKey[]; tempoDesenho: number; tempoTexto: number };
+  /** Monstro em partes: franquias, rodadas, segundos (0 = sem limite) e se cada um vê os outros desenhando ao vivo */
+  partes: { frs: FranchiseKey[]; rodadas: number; tempo: number; aoVivo: boolean };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -238,7 +245,7 @@ export interface AdivinhaGame {
   historico: AdivinhaFeita[];
 }
 
-/** Um duelo do Batizado: dois nomes (pelos ids dos autores) e os votos de quem não é autor. */
+/** Um duelo do Batizado: dois nomes (pelos ids dos autores) e os votos de todos (inclusive dos autores). */
 export interface BatDuelo {
   /** id da votação (pra ignorar voto atrasado) */
   seq: number;
@@ -264,7 +271,7 @@ export interface BatEtapa {
 }
 /**
  * Batizado (só online): o host sorteia um bicho e todos veem a mesma imagem, sem o nome de verdade; cada um escreve o
- * nome que daria; os nomes se enfrentam num mata-mata anônimo, votado pela sala (os autores do duelo não votam).
+ * nome que daria; os nomes se enfrentam num mata-mata anônimo, votado por todos (inclusive no próprio nome).
  */
 export interface BatizadoGame {
   mode: 'batizado';
@@ -357,7 +364,87 @@ export interface DesenhoGame {
   historico: { partida: number; tipo: TipoDesenho; alvo: Entry; autor: string | null; chave: string | null }[];
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame;
+/** Mensagem do Ao vivo: chute errado, acerto, "quase" (só pra quem chutou) ou conversa de quem já sabe. */
+export interface AoVivoMsg {
+  n: number;
+  de: string;
+  nome: string;
+  texto: string;
+  tipo: 'chute' | 'acerto' | 'quase' | 'sabe' | 'chat';
+}
+/** Ao vivo: um desenha o personagem sorteado (os traços chegam ao vivo pra todos) e os outros chutam o nome. */
+export interface AoVivoGame {
+  mode: 'aovivo';
+  frs: FranchiseKey[];
+  rodadas: number;
+  tempo: number;
+  dicas: boolean;
+  /** volta atual (1..rodadas): em cada uma, cada jogador desenha uma vez */
+  rodada: number;
+  /** turno (conta de 1 em diante): nomeia o quadro ao vivo */
+  turno: number;
+  ordem: string[];
+  /** posição do desenhista da vez em `ordem` */
+  vez: number;
+  desenhista: string;
+  alvo: Entry;
+  /** desenhar = valendo; revelar = mostra quem era (alguns segundos); fim = placar */
+  passo: 'desenhar' | 'revelar' | 'fim';
+  inicio: number;
+  prazo: number;
+  /** ordem das letras que a dica vai revelando (índices no nome) */
+  letras: number[];
+  acertos: { id: string; pontos: number }[];
+  msgs: AoVivoMsg[];
+  nMsg: number;
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+  historico: { turno: number; desenhista: string; alvo: Entry; acertos: number }[];
+}
+/** Um passo de uma corrente do Telefone sem fio: um desenho (a imagem fica no runtime do host) ou um texto. */
+export interface TelItem {
+  autor: string;
+  tipo: 'desenho' | 'texto';
+  texto: string;
+  enviado: boolean;
+}
+/** Telefone sem fio: cada corrente começa num personagem; desenha, descreve, desenha, descreve... e no fim mostra tudo. */
+export interface TelefoneGame {
+  mode: 'telefone';
+  frs: FranchiseKey[];
+  tempoDesenho: number;
+  tempoTexto: number;
+  /** quem joga (fixo desde o começo); a corrente c, na etapa k, é de jogadores[(c + k) % n] */
+  jogadores: string[];
+  passo: 'jogando' | 'mostrar' | 'fim';
+  etapa: number;
+  prazo: number;
+  encerrando: boolean;
+  cadeias: { alvo: Entry; itens: TelItem[] }[];
+  /** na apresentação: corrente e passo já mostrados */
+  mostra: { cadeia: number; item: number };
+  apelidos: Record<string, string>;
+}
+/** Monstro em partes: a imagem dividida em áreas, uma por jogador, num quadro compartilhado. */
+export interface PartesGame {
+  mode: 'partes';
+  frs: FranchiseKey[];
+  rodadas: number;
+  tempo: number;
+  aoVivo: boolean;
+  rodada: number;
+  passo: 'desenhar' | 'revelar' | 'fim';
+  alvo: Entry;
+  /** área (frações da folha) de cada jogador desta rodada */
+  areas: Record<string, { x: number; y: number; w: number; h: number }>;
+  prazo: number;
+  encerrando: boolean;
+  prontos: Record<string, boolean>;
+  apelidos: Record<string, string>;
+  historico: { rodada: number; alvo: Entry }[];
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame;
 
 export interface RoomState {
   code: string;
@@ -411,7 +498,13 @@ export type Action =
   /** Desenho: voto num desenho (pela chave anônima) */
   | { type: 'votoDesenho'; id: string; partida: number; chave: string }
   /** Desenho: mensagem no chat */
-  | { type: 'chat'; id: string; texto: string };
+  | { type: 'chat'; id: string; texto: string }
+  /** Ao vivo: chute (ou conversa) */
+  | { type: 'palpite'; id: string; turno: number; texto: string }
+  /** Telefone: o texto do passo (ou "mandei o desenho", com texto '') */
+  | { type: 'telefone'; id: string; etapa: number; texto: string; desenho: boolean }
+  /** Monstro em partes: terminei a minha parte (ou voltei a mexer) */
+  | { type: 'pronto'; id: string; rodada: number; pronto: boolean };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -573,11 +666,11 @@ export interface BatizadoView {
     nomes: [string, string];
     /** apelidos dos autores: só depois que o duelo decide */
     autores: [string, string] | null;
-    /** um dos nomes é meu (não voto) */
+    /** um dos nomes é meu */
     souAutor: boolean;
     /** final dos campeões: o bicho de cada lado (nas rodadas, todos veem o mesmo bicho e o campo não vem) */
     bichos?: [Entry, Entry];
-    /** posso votar neste duelo (autor só vota quando não sobra mais ninguém; host antigo não manda: !souAutor) */
+    /** posso votar neste duelo (todos no ar podem; host antigo não manda: !souAutor) */
     possoVotar?: boolean;
     mine: 0 | 1 | null;
     /** quantos podem votar e quantos já votaram (sem nomes: diria quem são os autores) */
@@ -650,6 +743,66 @@ export interface DesenhoView {
   historico: { partida: number; tipo: TipoDesenho; alvo: Entry; autor: string; chave: string | null }[];
 }
 
+export interface AoVivoView {
+  mode: 'aovivo';
+  rodadas: number;
+  rodada: number;
+  turno: number;
+  tempo: number;
+  passo: AoVivoGame['passo'];
+  restante: number;
+  desenhista: string;
+  souDesenhista: boolean;
+  /** quem era: pro desenhista, e pra todos na revelação */
+  alvo: Entry | null;
+  /** dica pra quem chuta: "_ _ _ a _" (letras aparecem com o tempo), e a franquia */
+  dica: string;
+  franquia: FranchiseKey;
+  acertei: boolean;
+  acertos: { id: string; nome: string; pontos: number }[];
+  /** quantos chutam (todos no ar menos o desenhista) */
+  chutadores: number;
+  msgs: AoVivoMsg[];
+  placar: { id: string; nome: string; pontos: number }[];
+  historico: { turno: number; desenhista: string; alvo: Entry; acertos: number }[];
+}
+export interface TelefoneView {
+  mode: 'telefone';
+  passo: TelefoneGame['passo'];
+  etapa: number;
+  etapas: number;
+  restante: number;
+  encerrando: boolean;
+  /** a minha tarefa nesta etapa (null = não jogo: entrei depois) */
+  tarefa: {
+    cadeia: number;
+    tipo: 'desenho' | 'texto';
+    /** o que eu recebi: o personagem (etapa 0), o texto de alguém, ou o desenho de alguém (a imagem chega à parte) */
+    base: { de: 'alvo'; alvo: Entry } | { de: 'texto'; texto: string } | { de: 'desenho'; chave: string };
+    enviado: boolean;
+  } | null;
+  enviados: number;
+  jogadores: number;
+  /** na apresentação: as correntes até onde já foram mostradas */
+  cadeias: { dono: string; alvo: Entry; itens: { autor: string; tipo: 'desenho' | 'texto'; texto: string; chave: string }[] }[];
+  mostra: { cadeia: number; item: number };
+}
+export interface PartesView {
+  mode: 'partes';
+  rodadas: number;
+  rodada: number;
+  passo: PartesGame['passo'];
+  tempo: number;
+  restante: number;
+  encerrando: boolean;
+  aoVivo: boolean;
+  /** o personagem (cada um mostra só o recorte da sua área enquanto desenha) */
+  alvo: Entry;
+  minhaArea: { x: number; y: number; w: number; h: number } | null;
+  areas: { id: string; nome: string; x: number; y: number; w: number; h: number; pronto: boolean }[];
+  historico: { rodada: number; alvo: Entry }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -657,7 +810,10 @@ export type GameView =
   | RankView
   | AdivinhaView
   | BatizadoView
-  | DesenhoView;
+  | DesenhoView
+  | AoVivoView
+  | TelefoneView
+  | PartesView;
 
 export interface RoomView {
   code: string;
@@ -686,6 +842,12 @@ export type ClientMsg =
   | { t: 'desenho'; partida: number; data: string }
   | { t: 'votoDesenho'; partida: number; chave: string }
   | { t: 'chat'; texto: string }
+  /** Ao vivo e Monstro em partes: traços do meu quadro (o host repassa) */
+  | { t: 'ops'; canal: string; ops: OpQuadro[] }
+  | { t: 'palpite'; turno: number; texto: string }
+  /** Telefone: o meu passo (o texto, ou o desenho em data URL) */
+  | { t: 'telefone'; etapa: number; texto?: string; data?: string }
+  | { t: 'pronto'; rodada: number; pronto: boolean }
   /** pedido de mudança nas franquias customizadas do host (só vale com cfg.customEdit) */
   | { t: 'custom'; op: CustomOp }
   | { t: 'leave' }
@@ -705,6 +867,8 @@ export type HostMsg =
   | { t: 'customs'; list: CustomFranchise[] }
   /** Desenho: as imagens dos desenhos da partida (pela chave anônima), mandadas uma vez quando a votação abre */
   | { t: 'desenhos'; partida: number; lista: { chave: string; data: string }[] }
+  /** Ao vivo e Monstro em partes: traços de um quadro compartilhado (`tudo` = a lista inteira, pra quem entrou) */
+  | { t: 'ops'; canal: string; ops: OpQuadro[]; tudo?: boolean }
   | { t: 'ping' };
 
 // ---------- transporte ----------
