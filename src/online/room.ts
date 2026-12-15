@@ -9,7 +9,7 @@ import { planSpin } from '../core/spin';
 import type { Entry, FranchiseKey, Item } from '../types';
 import { draftDrop, type DraftIO, draftNext, draftPick, draftSkip, startDraft } from './draft';
 import { ADV_PADRAO, advCaiu, advChute, advEntrou, advNext, advRevelar, advTempo, startAdivinha } from './adivinha';
-import { BAT_PADRAO, type BatIO, batFechar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
+import { BAT_PADRAO, type BatIO, batFechar, batGirar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
 /** Máximo de jogadores na sala (host incluído). */
@@ -158,7 +158,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       tally(s, ctx);
       return true;
     case 'spin':
-      return hostSpin(s, ctx);
+      return s.game?.mode === 'batizado' ? batGirar(s, ctx) : hostSpin(s, ctx);
     case 'next':
       return next(s, ctx);
     case 'pick':

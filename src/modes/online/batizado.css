@@ -21,6 +21,8 @@
 .bat-nome.mine{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
 .bat-nome.win{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
 .bat-nome.lose{opacity:.55}
+.bat-nome.lit{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold);transform:translateY(-3px)}
+.bat-nome.picked{animation:pick .3s ease-in-out 3}
 .bat-nome .tag{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ok)}
 .bat-nome .info{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
 .bat-nome .autor{color:var(--fg)}

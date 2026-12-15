@@ -1,17 +1,19 @@
 // Batizado (só online): o host sorteia um bicho das franquias escolhidas e todos veem a mesma imagem, sem o nome de
 // verdade. Cada jogador escreve o nome que daria pra ele; quando todos mandam (ou o tempo acaba, ou o host encerra),
 // os nomes entram num mata-mata sorteado. Cada duelo é anônimo e votado pela sala; os dois autores do duelo não votam.
-// Empate (ou ninguém pra votar) vai pro sorteio. Cada voto recebido vale 1 ponto; o nome campeão da rodada, mais 2.
+// Empate, ou duelo sem ninguém pra votar (com 2 jogadores, sempre), vai pra roleta; com a roleta nas rodadas ligada, o
+// host também pode girar em vez de esperar. Cada voto recebido vale 1 ponto; o nome campeão da rodada, mais 2.
 // Tudo puro, como o resto da sala: sorteio só com ctx.rand, relógio só com ctx.now.
 import { shuffle } from '../core/random';
+import { planSpin } from '../core/spin';
 import type { Entry, FranchiseKey, Item } from '../types';
 import type { BatDuelo, BatEtapa, BatizadoGame, BatizadoView, Ctx, OnlineConfig, RoomState } from './types';
 
 /** Segundos pra escrever o nome (0 = sem limite). */
 export const BAT_TEMPOS = [30, 45, 60, 90, 120, 0] as const;
 export const BAT_RODADAS = { min: 1, max: 10, def: 3 } as const;
-/** Com menos de 3, sobra ninguém pra votar no duelo (os autores não votam). */
-export const BAT_MIN_JOGADORES = 3;
+/** Com 2, ninguém vota nos duelos (os dois são autores): a roleta decide. */
+export const BAT_MIN_JOGADORES = 2;
 /** Tamanho máximo do nome dado ao bicho (em caracteres). */
 export const MAX_BATIZADO = 40;
 /** Bônus do nome campeão da rodada. */
@@ -65,7 +67,7 @@ export function startBatizado(s: RoomState, ctx: Ctx, io: BatIO): boolean {
   const falta = cfg.frs.find(k => !ctx.lists[k]?.length);
   if (falta !== undefined) return aviso(`Lista de ${io.label(falta)} ainda não carregou.`);
   if (s.players.length < BAT_MIN_JOGADORES) {
-    return aviso(`O Batizado precisa de pelo menos ${BAT_MIN_JOGADORES} jogadores: quem está no duelo não vota no próprio nome.`);
+    return aviso(`O Batizado precisa de pelo menos ${BAT_MIN_JOGADORES} jogadores.`);
   }
   const g: BatizadoGame = {
     mode: 'batizado', frs: cfg.frs, rodadas: cfg.rodadas, tempo: cfg.tempo, rodada: 1, passo: 'nomear',
@@ -138,7 +140,7 @@ function fecharNomes(s: RoomState, g: BatizadoGame, ctx: Ctx) {
 function abrirEtapa(s: RoomState, g: BatizadoGame, ids: string[], ctx: Ctx) {
   const duelos: BatDuelo[] = [];
   for (let i = 0; i + 1 < ids.length; i += 2) {
-    duelos.push({ seq: 0, a: ids[i] as string, b: ids[i + 1] as string, w: null, votos: {}, como: null });
+    duelos.push({ seq: 0, a: ids[i] as string, b: ids[i + 1] as string, w: null, votos: {}, como: null, giro: null });
   }
   const etapa: BatEtapa = { ids, duelos, folga: ids.length % 2 ? (ids[ids.length - 1] as string) : null };
   g.etapas.push(etapa);
@@ -160,8 +162,8 @@ function abrirDuelo(s: RoomState, g: BatizadoGame, ctx: Ctx) {
   const d = dueloAtual(g);
   if (!d) return;
   d.seq = s.nextSeq++;
-  // ninguém pra votar (todo mundo que sobrou é autor): o sorteio decide
-  if (!podemVotar(s, d).length) apurar(g, d, ctx);
+  // ninguém pra votar (todo mundo que sobrou é autor): a roleta decide
+  if (!podemVotar(s, d).length) apurar(s, g, d, ctx);
 }
 
 /** Voto num dos dois nomes (dá pra trocar até a votação fechar). Autor do duelo não vota. */
@@ -180,23 +182,47 @@ export function batFechar(s: RoomState, ctx: Ctx): boolean {
   const g = jogo(s);
   const d = g && dueloAtual(g);
   if (!g || !d || d.w) return false;
-  apurar(g, d, ctx);
+  apurar(s, g, d, ctx);
   return true;
 }
 
-/** Decide o duelo: mais votado; empate (ou ninguém votou) vai pro sorteio. Cada voto vale 1 ponto pro autor. */
-function apurar(g: BatizadoGame, d: BatDuelo, ctx: Ctx) {
+/** O host gira a roleta no duelo (só com a roleta nas rodadas ligada); os votos já dados contam ponto. */
+export function batGirar(s: RoomState, ctx: Ctx): boolean {
+  const g = jogo(s);
+  const d = g && dueloAtual(g);
+  if (!s.cfg.roulette || !g || !d || d.w) return false;
+  pontuar(g, d);
+  girar(s, d, ctx);
+  d.como = 'roleta';
+  return true;
+}
+
+/** Cada voto vale 1 ponto pro autor do nome. */
+function pontuar(g: BatizadoGame, d: BatDuelo): [number, number] {
   const votos = Object.values(d.votos);
   const va = votos.filter(v => v === 0).length, vb = votos.length - va;
   somar(g, d.a, va);
   somar(g, d.b, vb);
+  return [va, vb];
+}
+
+/** Roleta entre os dois nomes: o mesmo plano pra todos (a animação é igual em todos os aparelhos). */
+function girar(s: RoomState, d: BatDuelo, ctx: Ctx) {
+  const { start, total } = planSpin(2, ctx.rand);
+  d.giro = { id: s.nextSeq++, among: [0, 1], start, total, at: ctx.now };
+  d.w = (start + total) % 2 === 0 ? d.a : d.b;
+}
+
+/** Decide o duelo: mais votado; empate (ou ninguém votou) vai pra roleta. Cada voto vale 1 ponto pro autor. */
+function apurar(s: RoomState, g: BatizadoGame, d: BatDuelo, ctx: Ctx) {
+  const [va, vb] = pontuar(g, d);
   if (va !== vb) {
     d.w = va > vb ? d.a : d.b;
     d.como = 'votos';
     return;
   }
-  d.w = ctx.rand() < 0.5 ? d.a : d.b;
-  d.como = votos.length ? 'empate' : 'sorteio';
+  girar(s, d, ctx);
+  d.como = va + vb ? 'empate' : 'sorteio';
 }
 
 /** Coroa o campeão da rodada (+2) e guarda no histórico. */
@@ -245,7 +271,7 @@ function conferir(s: RoomState, g: BatizadoGame, ctx: Ctx) {
     return;
   }
   const d = dueloAtual(g);
-  if (d && !d.w && podemVotar(s, d).every(id => Object.hasOwn(d.votos, id))) apurar(g, d, ctx);
+  if (d && !d.w && podemVotar(s, d).every(id => Object.hasOwn(d.votos, id))) apurar(s, g, d, ctx);
 }
 
 /** Alguém entrou, voltou, caiu ou saiu: entra no placar e a fase pode fechar (quem faltava saiu ou caiu). */
@@ -302,11 +328,13 @@ export function batView(s: RoomState, g: BatizadoGame, pid: string, now: number)
                 w: lado(d.w) as 0 | 1,
                 votos: [votos.filter(v => v === 0).length, votos.filter(v => v === 1).length],
                 como: d.como,
+                giro: d.giro ? { ...d.giro, among: [...d.giro.among], age: now - d.giro.at } : null,
                 quem: s.cfg.secret ? null : [quem(0), quem(1)],
               }
             : null,
         }
       : null,
+    atual: g.atual,
     chave: g.etapas.map(e => ({
       titulo: nomeEtapa(e.ids.length),
       duelos: e.duelos.map(x => ({ a: nome(x.a), b: nome(x.b), w: x.w === null ? null : x.w === x.a ? 0 : 1 })),

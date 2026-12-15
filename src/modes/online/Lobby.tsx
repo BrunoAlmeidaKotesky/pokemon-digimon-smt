@@ -6,7 +6,6 @@ import { isCustomKey } from '../../customs/model';
 import { DraftConfig } from './Draft';
 import { AdivinhaConfig, resumoAdivinha } from './Adivinha';
 import { BatizadoConfig, resumoBatizado } from './Batizado';
-import { BAT_MIN_JOGADORES } from '../../online/batizado';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -162,7 +161,7 @@ export function Lobby({ v }: { v: RoomView }) {
       <CustomsPanel v={v} />
 
       <div className="start-bar" id="onStartBar">
-        <span className="resumo"><b>{resumo(c)}</b><small className="mute">{v.players.length} {v.players.length === 1 ? 'jogador' : 'jogadores'}{v.players.length < 2 && isHost ? ' · mande o link pros amigos entrarem' : ''}{c.mode === 'batizado' && v.players.length >= 2 && v.players.length < BAT_MIN_JOGADORES ? ` · o Batizado precisa de ${BAT_MIN_JOGADORES}` : ''}</small></span>
+        <span className="resumo"><b>{resumo(c)}</b><small className="mute">{v.players.length} {v.players.length === 1 ? 'jogador' : 'jogadores'}{v.players.length < 2 && isHost ? ' · mande o link pros amigos entrarem' : ''}</small></span>
         {isHost && <button className="btn main big" id="onStart" onClick={host.start}>Começar</button>}
       </div>
     </div>
