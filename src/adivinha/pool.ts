@@ -65,7 +65,7 @@ export function acharNoPool(pool: readonly AdvItem[], nome: string): AdvItem | u
  * maiúscula). Primeiro quem começa com o texto, depois quem começa uma palavra com ele, depois o resto; em cada
  * grupo, por nome.
  */
-export function sugerir(pool: readonly AdvItem[], q: string, usados: ReadonlySet<string>, max = 8): AdvItem[] {
+export function sugerir<T extends { name: string }>(pool: readonly T[], q: string, usados: ReadonlySet<string>, max = 8): T[] {
   const n = normalizar(q.trim());
   if (!n) return [];
   const peso = (nome: string): number => {

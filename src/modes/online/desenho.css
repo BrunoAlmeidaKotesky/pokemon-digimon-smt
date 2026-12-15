@@ -9,6 +9,10 @@
 .des-tipo:disabled{cursor:default}
 .des-tipo:disabled:not(.on){opacity:.6}
 
+/* Na partida (qualquer tipo), a página usa a largura da tela e o quadro cresce até caber na altura da janela. */
+.wrap:has(#online:not([hidden]) #onDes){max-width:1920px}
+#onDes{--qd-max:max(560px,calc(100vh - 190px))}
+
 .des-grade{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;align-items:start}
 @media (max-width:860px){.des-grade{grid-template-columns:minmax(0,1fr)}}
 
@@ -22,7 +26,7 @@
 .des-aviso{color:var(--bad);font-weight:600}
 .des-narrador{display:flex;gap:12px;align-items:center}
 .des-olhar{align-items:center;text-align:center}
-.des-alvo-grande{display:block;margin:0 auto;width:100%;max-width:520px;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px;border:2px solid var(--line)}
+.des-alvo-grande{display:block;margin:0 auto;width:100%;max-width:max(520px,calc(100vh - 320px));aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px;border:2px solid var(--line)}
 .des-enviar{align-items:center}
 
 .des-quadros{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}

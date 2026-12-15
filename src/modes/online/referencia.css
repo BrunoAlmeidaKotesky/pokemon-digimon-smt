@@ -1,0 +1,31 @@
+/* Referência que amplia no clique (Referencia.tsx) e a mesa: a referência do lado esquerdo do quadro. */
+.ref-botao{position:relative;display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;cursor:zoom-in;border-radius:12px}
+.ref-botao:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.ref-lupa{position:absolute;right:8px;top:8px;width:32px;height:32px;display:grid;place-items:center;border-radius:999px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);opacity:.8;transition:opacity .12s,transform .12s;pointer-events:none}
+.ref-lupa svg{width:18px;height:18px;fill:var(--fg)}
+.ref-botao:hover .ref-lupa,.ref-botao:focus-visible .ref-lupa{opacity:1;transform:scale(1.08)}
+.ref-img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px;border:2px solid var(--line)}
+
+/* ampliada, por cima de tudo */
+.ref-tela{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;background:rgba(8,10,14,.88);cursor:zoom-out;animation:ref-entra .14s ease-out}
+.ref-tela-in{width:min(92vw,calc(92vh - 64px))}
+.ref-tela-in > img{display:block;width:100%;height:auto;max-width:none;max-height:calc(92vh - 64px);margin:0;aspect-ratio:1;object-fit:contain;background:#fff;border:0;border-radius:14px}
+.ref-tela-in > .vv-recorte{border-width:3px}
+.ref-tela-legenda{margin:0;color:#fff;font:700 20px var(--display);text-align:center}
+.ref-fechar{position:fixed;top:14px;right:14px;width:46px;height:46px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.ref-fechar:hover{background:rgba(0,0,0,.7)}
+@keyframes ref-entra{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ref-tela{animation:none}}
+
+/* mesa: referência à esquerda, quadro à direita; a referência acompanha a rolagem */
+.ref-mesa{container:mesa / inline-size}
+.ref-mesa-in{display:grid;gap:14px;align-items:start}
+.ref-mesa-in.com-lado{grid-template-columns:minmax(170px,min(36%,380px)) minmax(0,1fr)}
+.ref-lado{position:sticky;top:12px;display:grid;gap:10px;align-content:start;min-width:0}
+.ref-centro{min-width:0}
+/* estreito: a referência vai pra cima do quadro, menor */
+@container mesa (max-width:620px){
+  .ref-mesa-in.com-lado{grid-template-columns:minmax(0,1fr)}
+  .ref-lado{position:static;justify-items:center}
+  .ref-lado > .ref-botao{max-width:240px}
+}

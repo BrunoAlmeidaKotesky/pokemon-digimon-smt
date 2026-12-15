@@ -198,7 +198,7 @@ export function telView(s: RoomState, g: TelefoneGame, pid: string, now: number)
       : ant?.tipo === 'texto' ? { de: 'texto', texto: ant.texto || '(não escreveram nada)' }
       // desenho que não veio: chave vazia (a tela diz que não desenharam nada)
       : { de: 'desenho', chave: ant?.enviado ? chaveTel(c, g.etapa - 1) : '' };
-    tarefa = { cadeia: c, tipo: item.tipo, base, enviado: item.enviado };
+    tarefa = { cadeia: c, tipo: item.tipo, base, enviado: item.enviado, ...(item.tipo === 'texto' && item.enviado ? { texto: item.texto } : {}) };
   }
   const mostrando = g.passo !== 'jogando';
   return {

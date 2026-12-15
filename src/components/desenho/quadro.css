@@ -7,7 +7,7 @@
 .quadro{
   --qd-bt:36px;
   container:quadro / inline-size;
-  display:grid;gap:8px;width:100%;max-width:600px;margin:0 auto;
+  display:grid;gap:8px;width:100%;max-width:var(--qd-max,600px);margin:0 auto;
 }
 
 /* ---------- barras ---------- */

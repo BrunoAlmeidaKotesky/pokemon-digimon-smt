@@ -181,9 +181,13 @@ describe('envio', () => {
     s = texto(s, 'ana', '  um   dragão\u0007 azul ');
     const c = cadeiaDe(G(s), 'ana', 1);
     expect(G(s).cadeias[c]!.itens[1]).toEqual({ autor: 'ana', tipo: 'texto', texto: 'um dragão azul', enviado: true });
+    // a visão de quem mandou traz o texto que vale (a tela mostra que a troca chegou); de quem não mandou, não
+    expect(V(s, 'ana').tarefa?.texto).toBe('um dragão azul');
+    expect(V(s, 'h').tarefa).not.toHaveProperty('texto');
     expect(texto(s, 'ana', 'um dragão azul')).toBe(s); // o mesmo texto de novo: nada muda
     s = texto(s, 'ana', 'um lagarto');
     expect(G(s).cadeias[c]!.itens[1]!.texto).toBe('um lagarto');
+    expect(V(s, 'ana').tarefa?.texto).toBe('um lagarto');
     s = texto(s, 'ana', 'x'.repeat(500));
     expect(G(s).cadeias[c]!.itens[1]!.texto).toBe('x'.repeat(MAX_TEL_TEXTO));
     expect(G(s).etapa).toBe(1);

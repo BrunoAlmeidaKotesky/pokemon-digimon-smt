@@ -23,11 +23,16 @@ test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresenta�
   for (const p of todos) {
     await expect(tel(p)).toHaveAttribute('data-etapa', '0');
     await expect(p.locator('#onTelEtapa')).toHaveText('Etapa 1 de 3 · desenhe');
-    await expect(p.locator('#onTelBase img')).toBeVisible();
-    await expect(p.locator('#onTelBase .vv-pedido')).toContainText('Desenhe:');
+    // o personagem fica do lado do quadro; o clique amplia
+    await expect(p.locator('#onTelRef')).toBeVisible();
+    await expect(p.locator('#onTelBase')).toContainText('Desenhe:');
     alvos.push((await p.locator('#onTelBase b').textContent())!.trim());
   }
   expect(new Set(alvos).size).toBe(3);
+  await ana.locator('#onTelRef').click();
+  await expect(ana.locator('#refAmpliada')).toContainText(alvos[0]!);
+  await ana.keyboard.press('Escape');
+  await expect(ana.locator('#refAmpliada')).toHaveCount(0);
   for (const [i, p] of todos.entries()) {
     await rabiscar(p, Q, { cx: 0.4 + 0.1 * i, r: 0.15 + 0.05 * i });
     await p.locator('#onTelEnviar').click();
@@ -35,7 +40,7 @@ test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresenta�
   }
 
   // ---- etapa 2 (texto): cada um vê o desenho de quem estava antes na corrente (a imagem chega) e escreve
-  const textos = { Ana: 'um sapo de chapéu', Beto: 'uma nuvem brava', Caio: 'um dragão de meia' };
+  const textos = { Ana: 'um sapo de cartola', Beto: 'uma nuvem brava', Caio: 'um dragão de meia' };
   for (const p of todos) {
     await expect(tel(p)).toHaveAttribute('data-etapa', '1');
     await expect(p.locator('#onTelEtapa')).toHaveText('Etapa 2 de 3 · escreva o que é');
@@ -46,7 +51,25 @@ test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresenta�
   // cada um recebe um desenho diferente (o de quem estava antes na corrente)
   const srcs = await Promise.all(todos.map(p => p.locator('#onTelBase img').getAttribute('src')));
   expect(new Set(srcs).size).toBe(3);
-  for (const [nome, p] of [['Ana', ana], ['Beto', beto], ['Caio', caio]] as const) {
+  // os nomes das franquias aparecem como sugestão; a escolhida vai pro campo, sem mandar
+  await beto.locator('#onTelTexto').fill(alvos[0]!.slice(0, 3));
+  await expect(beto.locator('#onTelTextoLista li[role=option]').first()).toBeVisible();
+  const primeira = await beto.locator('#onTelTextoLista li[role=option]').first().getAttribute('data-nome');
+  await beto.locator('#onTelTexto').press('Enter');
+  await expect(beto.locator('#onTelTextoLista')).toHaveCount(0);
+  await expect(beto.locator('#onTelTexto')).toHaveValue(primeira!);
+  await expect(beto.locator('#onTelEnviado')).toHaveCount(0);
+  // Ana manda e troca: o texto que vale aparece, e o botão diz se já foi
+  await ana.locator('#onTelTexto').fill('um sapo de chapéu');
+  await ana.locator('#onTelTexto').press('Enter');
+  await expect(ana.locator('#onTelEnviado')).toContainText('Valendo: “um sapo de chapéu”');
+  await expect(ana.locator('#onTelEnviar')).toHaveText('✓ Enviado');
+  await ana.locator('#onTelTexto').fill(textos.Ana);
+  await expect(ana.locator('#onTelEnviar')).toHaveText('Trocar');
+  await ana.locator('#onTelEnviar').click();
+  await expect(ana.locator('#onTelEnviado')).toContainText(`Valendo: “${textos.Ana}”`);
+  await expect(ana.locator('#onTelEnviar')).toHaveText('✓ Enviado');
+  for (const [nome, p] of [['Beto', beto], ['Caio', caio]] as const) {
     await p.locator('#onTelTexto').fill(textos[nome]);
     await p.locator('#onTelTexto').press('Enter');
   }
