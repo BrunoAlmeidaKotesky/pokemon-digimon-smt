@@ -123,7 +123,26 @@ function loadCfg(): OnlineConfig {
     cfg.desenho = { ...cfg.desenho, tipos: [cfg.mode] };
     cfg.mode = 'desenho';
   }
-  return cfg;
+  return semRemovidas(cfg);
+}
+/** Franquias que saíram do site (Monster Hunter, 15/12/2026): somem da configuração salva. Nos modos de slots (Duelo,
+ *  Trio, Quarteto) a escolha volta ao padrão; nos outros, a franquia sai da lista (lista vazia volta ao padrão). */
+const REMOVIDAS: readonly string[] = ['monsterhunter'];
+function semRemovidas(cfg: OnlineConfig): OnlineConfig {
+  const fora = (k: unknown) => typeof k === 'string' && REMOVIDAS.includes(k);
+  const out = { ...cfg } as unknown as Record<string, unknown>;
+  const padrao = DEFAULT_CONFIG as unknown as Record<string, unknown>;
+  for (const [m, v] of Object.entries(out)) {
+    if (Array.isArray(v)) {
+      if (v.some(fora)) out[m] = padrao[m];
+    } else if (v && typeof v === 'object' && Array.isArray((v as { frs?: unknown }).frs)) {
+      const frs = (v as { frs: unknown[] }).frs;
+      if (!frs.some(fora)) continue;
+      const resto = frs.filter(k => !fora(k));
+      out[m] = { ...v, frs: resto.length ? resto : (padrao[m] as { frs?: unknown[] } | undefined)?.frs ?? resto };
+    }
+  }
+  return out as unknown as OnlineConfig;
 }
 function send(link: Link, msg: HostMsg) { try { link.send(msg); } catch { /* conexão já caiu */ } }
 // ---------- Desenho: as imagens ficam aqui (fora do estado da sala) e vão uma vez por partida ----------

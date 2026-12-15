@@ -129,13 +129,6 @@ const JOGOS_ZELDA = [
   'Tears of the Kingdom', 'Echoes of Wisdom', 'Age of Imprisonment',
 ];
 
-// Monster Hunter: o jogo com as versões e expansões, em ordem de lançamento (os mesmos de JOGOS em catalogo/monsterhunter.mjs).
-const JOGOS_MH = [
-  'MH 1 / Freedom', 'MH 2 / Freedom Unite', 'MH Frontier', 'MH 3 / 3 Ultimate', 'MH 4 / 4 Ultimate', 'MH Online',
-  'MH Explore', 'MH Generations / GU', 'MH Stories', 'MH World / Iceborne', 'MH Riders', 'MH Rise / Sunbreak',
-  'MH Stories 2', 'MH Now', 'MH Wilds', 'MH Outlanders', 'MH Stories 3',
-];
-
 /** As facetas de cada franquia (franquia fora daqui, inclusive as customizadas, não tem filtro). */
 export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
   pokemon: [
@@ -215,10 +208,6 @@ export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
   brainrot: [{ id: 'categoria', campo: 'categoria', rotulo: 'Categorias', ignorar: ['Sem categoria'] }],
   // só o comportamento: os traços (Nether, Morto-vivo...) faltam em 1 de cada 4 mobs
   minecraft: [{ id: 'comportamento', campo: 'comportamento', rotulo: 'Comportamentos', ordem: ['Passivo', 'Neutro', 'Hostil'] }],
-  monsterhunter: [
-    { id: 'jogo', campo: 'jogos', rotulo: 'Jogos', ordem: JOGOS_MH },
-    { id: 'tamanho', campo: 'tamanho', rotulo: 'Tamanhos', ordem: ['Grande', 'Pequeno'] },
-  ],
   kamenrider: [
     { id: 'era', campo: 'era', rotulo: 'Eras', ordem: ['Showa', 'Heisei', 'Reiwa'] },
     {

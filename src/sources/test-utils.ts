@@ -20,7 +20,6 @@ function fixtureRoute(u: URL): Response | undefined {
   if (u.hostname === 'localhost' && u.pathname === '/ff/list.json') return json(fixture('ff-list.json'));
   if (u.hostname === 'localhost' && u.pathname === '/zelda/list.json') return json(fixture('zelda-list.json'));
   if (u.hostname === 'localhost' && u.pathname === '/minecraft/list.json') return json(fixture('minecraft-list.json'));
-  if (u.hostname === 'localhost' && u.pathname === '/monsterhunter/list.json') return json(fixture('monsterhunter-list.json'));
   if (u.hostname === 'localhost' && u.pathname === '/brainrot/list.json') return json(fixture('brainrot-list.json'));
   if (u.hostname === 'localhost' && u.pathname === '/kamenrider/list.json') return json(fixture('kamenrider-list.json'));
   if (u.hostname === 'pokeapi.co') return json(fixture(u.pathname === '/api/v2/pokemon' ? 'pokemon-forms.json' : 'pokemon-species.json'));

@@ -1,4 +1,4 @@
-# Quem Você Prefere — Pokémon x Digimon x SMT x Persona x JoJo x Yu-Gi-Oh! x Bakugan x LoL x Overwatch x Deadlock x Final Fantasy x Zelda x Brainrot x Minecraft x Monster Hunter x Kamen Rider x Sujimon
+# Quem Você Prefere — Pokémon x Digimon x SMT x Persona x JoJo x Yu-Gi-Oh! x Bakugan x LoL x Overwatch x Deadlock x Final Fantasy x Zelda x Brainrot x Minecraft x Kamen Rider x Sujimon
 
 Site pessoal (em português) pra escolher entre personagens de franquias diferentes. Publicado no GitHub Pages:
 https://brunoalmeidakotesky.github.io/pokemon-digimon-smt/
@@ -164,7 +164,6 @@ Cada franquia é um arquivo em `src/sources/`, na ordem de `SOURCES` (`src/sourc
 | `zelda` | Zelda | `public/zelda/list.json`, gerado pelo `zelda.mjs` a partir da Zelda Wiki (inimigos e chefes da série inteira, sem aliados nem armadilhas) | modelo, render ou arte da wiki (`cdn.wikimg.net`) |
 | `brainrot` | Brainrot | `public/brainrot/list.json`, gerado pelo `brainrot.mjs` a partir do sitemap do Animal Brainrot | `static.animalbrainrot.com` |
 | `minecraft` | Minecraft | `public/minecraft/list.json`, gerado pelo `minecraft.mjs` a partir da Minecraft Wiki (mobs, sem variantes de cor) | imagem da página da wiki |
-| `monsterhunter` | Monster Hunter | `public/monsterhunter/list.json`, gerado pelo `monsterhunter.mjs` a partir da Monster Hunter Wiki (grandes e pequenos, só com render) | render da wiki (`monsterhunterwiki.org`) |
 | `kamenrider` | Kamen Rider | `public/kamenrider/list.json`, gerado pelo `kamenrider.mjs` a partir da lista oficial de Riders da Kamen Rider Wiki | render do traje, da wiki |
 | `sujimon` | Sujimon | `public/sujimon/list.json` (gerado pelo `sujimon.mjs`); sem ele, a Yakuza Wiki | `public/sujimon/*.webp` ou a wiki |
 
@@ -207,7 +206,7 @@ node node_modules/@playwright/test/cli.js test
 - `src/adivinha/`: o Adivinha (franquias e colunas, pistas, desafio do dia, pool, emojis, zoom da imagem, estatísticas,
   carga do catálogo e dos emojis); a tela fica em `src/modes/adivinha/` e a sala online em `src/online/adivinha.ts`.
 - `src/customs/`: franquias personalizadas.
-- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `monsterhunter/`, `kamenrider/`).
+- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`).
 
 ## Testes
 
@@ -238,10 +237,6 @@ Algumas fontes não podem ser lidas pelo navegador (sem CORS) ou dão trabalho d
   Respeita o `noindex` e para em 403, 429 ou 503.
 - `node minecraft.mjs`: junta os mobs hostis, neutros e passivos da Minecraft Wiki em `public/minecraft/list.json`. Tira
   jockeys, mobs de 1º de abril e os do Education.
-- `node monsterhunter.mjs`: junta os monstros grandes e pequenos da Monster Hunter Wiki em
-  `public/monsterhunter/list.json`. Fica só quem tem render; o resto do Catálogo vem do monster-hunter-DB, pelo nome. Os
-  jogos de cada monstro (Catálogo e filtro "Jogos") juntam as categorias da Monster Hunter Wiki da Fandom, a sigla do
-  render e o banco.
 - `node kamenrider.mjs`: lê a tabela "Confirmed List" da Kamen Rider Wiki e grava `public/kamenrider/list.json`, com o
   render do traje de cada Rider. A tabela para no Gotchard: `RECENTES` acrescenta os novos à mão. `IMAGEM` corrige os
   casos em que o texto da página não aponta pro render certo; confira os avisos.

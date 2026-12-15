@@ -176,7 +176,7 @@ describe('textoFiltros', () => {
 const real = (fr: string) => parseCatalogo(JSON.parse(fs.readFileSync(new URL(`../../public/catalogo/${fr}.json`, import.meta.url), 'utf8'))) as Catalogo;
 
 /** Franquias com lista salva no repositório: carrega com a própria fonte, lendo o arquivo de public/. */
-const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'monsterhunter', 'kamenrider'];
+const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider'];
 async function listaDoSite(fr: string): Promise<string[]> {
   vi.stubGlobal('fetch', (u: string) => Promise.resolve(new Response(fs.readFileSync(new URL(`../../public/${u}`, import.meta.url)))));
   const s = SOURCES.find(x => x.key === fr)!;
@@ -210,8 +210,6 @@ const COMECO: Record<string, string[]> = {
   'ff.categoria': ['Inimigo', 'Chefe'],
   'zelda.jogo': ['The Legend of Zelda', 'The Adventure of Link', 'A Link to the Past', "Link's Awakening", 'Ocarina of Time'],
   'minecraft.comportamento': ['Passivo', 'Neutro', 'Hostil'],
-  'monsterhunter.jogo': ['MH 1 / Freedom', 'MH 2 / Freedom Unite', 'MH Frontier', 'MH 3 / 3 Ultimate', 'MH 4 / 4 Ultimate'],
-  'monsterhunter.tamanho': ['Grande', 'Pequeno'],
   'kamenrider.era': ['Showa', 'Heisei', 'Reiwa'],
   'kamenrider.serie': ['Kamen Rider (1971)', 'Kamen Rider V3', 'Kamen Rider X'],
 };
@@ -220,7 +218,6 @@ const FIM: Record<string, string[]> = {
   'ff.jogo': ['FF XV', 'FF XVI'],
   'zelda.jogo': ['Tears of the Kingdom', 'Echoes of Wisdom', 'Age of Imprisonment'],
   'lol.regiao': ['Zaun', 'Sem região'],
-  'monsterhunter.jogo': ['MH Wilds', 'MH Outlanders', 'MH Stories 3'],
   'kamenrider.serie': ['Kamen Rider Gavv', 'Kamen Rider Zeztz'],
 };
 
@@ -286,18 +283,11 @@ describe('facetas de cada franquia, com os catálogos reais', () => {
     expect(texto('digimon', { epoca: ['2000–2004'] })).toBe('época 2000–2004');
     expect(texto('overwatch', { funcao: ['Tanque', 'Suporte'] })).toBe('funções Tanque e Suporte');
     expect(texto('lol', { regiao: ['Ionia'] })).toBe('região Ionia');
-    expect(texto('monsterhunter', { jogo: ['MH World / Iceborne'], tamanho: ['Grande'] })).toBe('jogo MH World / Iceborne; tamanho Grande');
+    expect(texto('ff', { jogo: ['FF VII'], categoria: ['Chefe'] })).toBe('jogo FF VII; categoria Chefe');
     expect(texto('ygo', { carta: ['Fusion', 'Synchro'] })).toBe('tipos de carta Fusão e Sincro');
   });
 
-  it('filtro de verdade: Monster Hunter World, só os grandes; Zelda, só chefes do Ocarina', () => {
-    const mh = real('monsterhunter');
-    const nomes = [...mh.itens.keys()];
-    const world = filtrarLista('monsterhunter', lista(...nomes), { monsterhunter: { jogo: ['MH World / Iceborne'], tamanho: ['Grande'] } }, mh).map(x => x.name);
-    expect(world).toContain('Rathalos');
-    expect(world).toContain('Nergigante');
-    expect(world).not.toContain('Kelbi');
-    expect(world).not.toContain('Arkveld');
+  it('filtro de verdade: Zelda, só chefes do Ocarina', () => {
     const zelda = real('zelda');
     const oot = filtrarLista('zelda', lista(...zelda.itens.keys()), { zelda: { jogo: ['Ocarina of Time'], tipo: ['Chefe'] } }, zelda).map(x => x.name);
     expect(oot).toContain('Ganondorf');

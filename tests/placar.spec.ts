@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { prepare, abrir, aba, nomes, lerStorage, LABEL, type Franquia, type Stats } from './helpers';
 
 // Ordem fixa das franquias no placar.
-const ORDEM: Franquia[] = ['pokemon', 'digimon', 'smt', 'persona', 'jojo', 'ygo', 'bakugan', 'lol', 'overwatch', 'deadlock', 'ff', 'zelda', 'brainrot', 'minecraft', 'monsterhunter', 'kamenrider', 'sujimon'];
+const ORDEM: Franquia[] = ['pokemon', 'digimon', 'smt', 'persona', 'jojo', 'ygo', 'bakugan', 'lol', 'overwatch', 'deadlock', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider', 'sujimon'];
 const VAZIO = { w: {}, n: {}, hist: [], best: null };
 
 const lerStats = (page: Page) => lerStorage<Stats>(page, 'pdx-stats');
@@ -195,7 +195,6 @@ test.describe('placar', () => {
       { rotulo: 'Zelda', texto: '0% · 0/0', largura: '0%' },
       { rotulo: 'Brainrot', texto: '0% · 0/0', largura: '0%' },
       { rotulo: 'Minecraft', texto: '0% · 0/0', largura: '0%' },
-      { rotulo: 'Monster Hunter', texto: '0% · 0/0', largura: '0%' },
       { rotulo: 'Kamen Rider', texto: '0% · 0/0', largura: '0%' },
       { rotulo: 'Sujimon', texto: '0% · 0/0', largura: '0%' },
     ]);
