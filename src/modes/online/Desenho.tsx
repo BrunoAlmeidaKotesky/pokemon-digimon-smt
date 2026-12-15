@@ -18,6 +18,8 @@ import { AvisoEnvio, BotaoEnvio } from './Envio';
 import { TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
 import { avSettings } from '../../online/aovivo';
 import { ptSettings } from '../../online/partes';
+import { FiltroFranquias, resumoDoFiltro } from '../../components/FiltroFranquias';
+import { comFiltros } from '../../filtros/listas';
 import './desenho.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -47,7 +49,8 @@ export function DesenhoConfig({ c, isHost, set, frs, parte }: {
               onChange={on => mudar({ frs: on ? frs.filter(x => x === k || d.frs.includes(x)) : d.frs.filter(x => x !== k) })} />
           ))}
         </div>
-        <p className="mute" style={{ margin: 0, fontSize: 13 }}>De onde sai o personagem a desenhar. Com várias, cada partida sorteia uma.</p>
+        <FiltroFranquias id="onDesFiltro" frs={d.frs} filtros={d.filtros} disabled={!isHost} onMudar={f => set({ desenho: comFiltros(d, f) })} />
+        <p className="mute" style={{ margin: 0, fontSize: 13 }}>De onde sai o personagem a desenhar. Com várias, cada partida sorteia uma. O filtro vale pra todos os tipos.</p>
       </div>
     );
   }
@@ -108,12 +111,12 @@ export function DesenhoConfig({ c, isHost, set, frs, parte }: {
   );
 }
 
-/** Resumo do lobby: "Desenho · Tema + Memória · Pokémon · 2 rodadas (4 partidas) · 90 s pra desenhar". */
+/** Resumo do lobby: "Desenho · Tema + Memória · Pokémon · 2 rodadas (4 partidas) · 90 s pra desenhar · Pokémon: geração I". */
 export function resumoDesenho(c: OnlineConfig): string {
   const d = desSettings(c.desenho);
   const frs = d.frs.length ? d.frs.map(label).join(' + ') : 'marque uma franquia';
   const partidas = d.tipos.length > 1 ? ` (${desPartidas(d)} partidas)` : '';
-  return `Desenho · ${tiposTxt(d.tipos)} · ${frs} · ${rodadasTxt(d.rodadas)}${partidas} · ${d.tempo > 0 ? `${d.tempo} s pra desenhar` : 'sem limite de tempo'}`;
+  return `Desenho · ${tiposTxt(d.tipos)} · ${frs} · ${rodadasTxt(d.rodadas)}${partidas} · ${d.tempo > 0 ? `${d.tempo} s pra desenhar` : 'sem limite de tempo'}${resumoDoFiltro(d.frs, d.filtros)}`;
 }
 
 /** Quanto falta (ms) no relógio do passo, contado a partir da última visão que chegou do host; null = sem relógio. */

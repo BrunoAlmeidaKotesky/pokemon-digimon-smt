@@ -8,6 +8,7 @@ import type { Submodo } from '../adivinha/grupos';
 import type { AdvItem, EmojiMapa } from '../adivinha/pool';
 import type { Skin, SkinsMapa } from '../adivinha/skins';
 import type { OpQuadro } from './ops';
+import type { Filtros } from '../filtros/facetas';
 
 // ---------- configuração ----------
 export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes';
@@ -26,13 +27,14 @@ export interface OnlineConfig {
   duel: [FranchiseKey, FranchiseKey];
   trio: [FranchiseKey, FranchiseKey, FranchiseKey];
   quartet: [FranchiseKey, FranchiseKey, FranchiseKey, FranchiseKey];
-  cup: { size: number; frs: FranchiseKey[]; even: boolean; mix: boolean };
+  /** `filtros` (em Campeonato, Draft, Ranking e Desenho): filtro por franquia (gerações, partes...); sem o campo = sem filtro */
+  cup: { size: number; frs: FranchiseKey[]; even: boolean; mix: boolean; filtros?: Filtros };
   /** os jogadores podem adicionar imagens e mudar rótulos das franquias customizadas do host (padrão: desligado) */
   customEdit: boolean;
   /** Draft (etapa 6): franquias na ordem, opções por franquia e nº de rodadas */
-  draft: { frs: FranchiseKey[]; x: number; rounds: number };
+  draft: { frs: FranchiseKey[]; x: number; rounds: number; filtros?: Filtros };
   /** Ranking às cegas: tamanho do top, franquias (na ordem dos tops separados) e se mistura tudo num top só */
-  rank: { size: number; frs: FranchiseKey[]; mix: boolean };
+  rank: { size: number; frs: FranchiseKey[]; mix: boolean; filtros?: Filtros };
   /**
    * Adivinha, vez de cada um: franquias (grupos da aba Adivinha), submodos, nº de rodadas e segundos por vez
    * (0 = sem limite). `grupo`, `submodo` e `recorte` são os primeiros de `grupos`, `submodos` e `recortes`: ficam
@@ -55,7 +57,7 @@ export interface OnlineConfig {
    * Desenho: franquias do sorteio, tipos (cada rodada passa por todos, na ordem), rodadas, segundos pra desenhar
    * (0 = sem limite) e segundos que a imagem fica na tela na Memória
    */
-  desenho: { frs: FranchiseKey[]; tipos: TipoDesenho[]; rodadas: number; tempo: number; olhar: number };
+  desenho: { frs: FranchiseKey[]; tipos: TipoDesenho[]; rodadas: number; tempo: number; olhar: number; filtros?: Filtros };
   /** Ao vivo: franquias, rodadas (cada um desenha uma vez por rodada), segundos por desenho e dicas (letras aparecem com o tempo) */
   aovivo: { frs: FranchiseKey[]; rodadas: number; tempo: number; dicas: boolean };
   /** Telefone sem fio: franquias e segundos pra desenhar e pra escrever (0 = sem limite) */
@@ -525,6 +527,8 @@ export interface Ctx {
   lists: Record<string, Item[] | null>;
   /** rótulos das franquias customizadas do host (pros avisos) */
   labels?: Record<string, string>;
+  /** catálogos que o host já carregou, por franquia (filtro por franquia); sem a franquia = ainda não carregou */
+  catalogos?: Record<string, Catalogo | null | undefined>;
   /** Adivinha: catálogos e emojis que o host já carregou, por franquia */
   adivinha?: {
     catalogos: Record<string, Catalogo | null | undefined>;

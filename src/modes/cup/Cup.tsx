@@ -5,6 +5,8 @@ import { Arena } from '../../components/Arena';
 import { Card } from '../../components/Card';
 import { SpinButton } from '../../components/SpinButton';
 import { Bracket } from '../../components/Bracket';
+import { FiltroFranquias } from '../../components/FiltroFranquias';
+import { avisoCampeonato } from '../../filtros/listas';
 
 const SIZES = [8, 16, 32, 64, 128];
 const line = (it: Entry | undefined) => it ? <>{it.name} <span className="mute">({label(it.fr)})</span></> : null;
@@ -26,6 +28,8 @@ export function Cup() {
             <label key={k}><input type="checkbox" id={'cup_' + k} checked={!!app.cupCfg.frs[k]} onChange={e => setCupFr(k, e.target.checked)} /> {label(k)}</label>
           ))}
         </div>
+        <FiltroFranquias id="cupFiltro" frs={app.avail.filter(k => app.cupCfg.frs[k])} filtros={app.cupCfg.filtros} onMudar={filtros => setCupCfg({ filtros })}
+          aviso={n => avisoCampeonato(app.cupCfg.size, app.avail.filter(k => app.cupCfg.frs[k]), n)} />
         <label><input type="checkbox" id="cupEven" checked={app.cupCfg.even} onChange={e => setCupCfg({ even: e.target.checked })} /> Dividir as vagas igualmente entre as franquias</label>
         <label><input type="checkbox" id="cupMix" checked={app.cupCfg.mix} onChange={e => setCupCfg({ mix: e.target.checked })} /> Evitar confronto entre a mesma franquia (os pares são refeitos a cada rodada)</label>
         <div><button className="btn main" id="cupStart" onClick={cupStart}>{app.cupStartLabel}</button></div>

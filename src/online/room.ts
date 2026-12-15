@@ -1,5 +1,6 @@
 // Sala do modo online: o estado vive no navegador do host e só muda por reduce(estado, ação, ctx).
 // Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now, personagens só de ctx.lists (nada de Math.random, Date ou DOM).
+// Filtro por franquia (Campeonato, Draft, Ranking e Desenho): o reduce troca ctx.lists pelas listas filtradas (filtros.ts).
 // Cada escolha vira uma votação: quando todos da sala votam (ou o host encerra) ela é apurada; empate vira roleta entre os empatados.
 // No Ranking a votação é da posição do personagem da vez (Vote.pos), não de uma carta.
 import { buildEntrants, cupChoose, cupPair, startCup } from '../core/cup';
@@ -14,6 +15,7 @@ import { TEL_PADRAO, startTelefone, telEnviar, telMudou, telNext, telPular, telT
 import { PT_PADRAO, ptMudou, ptNext, ptPronto, ptPular, ptTempo, startPartes } from './partes';
 import { DES_PADRAO, type DesIO, desChat, desDelegar, desDesenho, desFechar, desMudou, desNext, desPular, desTempo, desVoto, startDesenho } from './desenho';
 import { BAT_PADRAO, type BatIO, batFechar, batGirar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
+import { avisoDoFiltro, ctxComFiltro } from './filtros';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
 /** Máximo de jogadores na sala (host incluído). */
@@ -116,14 +118,15 @@ export function reduce(s: RoomState, a: Action, ctx: Ctx): RoomState {
   const t = structuredClone(s);
   extraLabels = ctx.labels ?? {};
   try {
-    return apply(t, a, ctx) ? t : s;
+    // os sorteios do modo já saem das listas com o filtro por franquia; `ctx` (sem filtro) vai junto pra conferir o filtro
+    return apply(t, a, ctxComFiltro(ctx, s.cfg), ctx) ? t : s;
   } finally {
     extraLabels = {};
   }
 }
 
-/** Muda `s` (já clonado); false = ação ignorada. */
-function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
+/** Muda `s` (já clonado); false = ação ignorada. `ctx`: listas com o filtro do modo; `cru`: sem o filtro. */
+function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
   switch (a.type) {
     case 'join': {
       const id = join(s, a.id, a.name);
@@ -153,8 +156,11 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       return remove(s, a.id, ctx);
     case 'config':
       return config(s, a.patch);
-    case 'start':
-      return start(s, ctx);
+    case 'start': {
+      // filtro por franquia sem catálogo, ou que não deixou ninguém: nem começa
+      const aviso = s.phase === 'lobby' ? avisoDoFiltro(s.cfg, cru, frLabel) : '';
+      return aviso ? notice(s, aviso) : start(s, ctx);
+    }
     case 'lobby':
       if (s.phase === 'lobby' && !s.game && !s.vote && !s.notice) return false;
       s.phase = 'lobby';

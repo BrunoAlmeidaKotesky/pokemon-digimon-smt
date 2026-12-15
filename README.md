@@ -34,7 +34,8 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   as rodadas (até 99), o tempo pra desenhar (ou sem limite) e, na Memória, quantos segundos a imagem fica na tela.
   Tipos: Tema, Narração e Memória (abaixo) e Ao vivo, Telefone sem fio e Monstro em partes (seção seguinte), que correm
   como uma partida com as regras deles dentro do Desenho; as opções deles (dicas, tempo de escrever, ver os outros) ficam
-  nas regras do Desenho quando o tipo está marcado.
+  nas regras do Desenho quando o tipo está marcado. O filtro por franquia (gerações do Pokémon, partes do JoJo...;
+  seção [Filtro por franquia](#filtro-por-franquia-desenho-campeonato-draft-e-ranking)) vale pra todos os tipos.
   - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
     pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
@@ -85,6 +86,28 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   objetos de desenho conhecidos, imagem só embutida, nada de padrão nem filtro) e repassa, sem guardar no estado da
   sala; cada aparelho junta as do canal em `src/online/tracos.ts` e o quadro aplica (`src/modes/online/quadroVivo.ts`).
   Quem entra no meio recebe o quadro inteiro.
+
+### Filtro por franquia (Desenho, Campeonato, Draft e Ranking)
+
+- Na configuração do Desenho, do Campeonato, do Draft e do Ranking (na sala online e, no Campeonato e no Ranking,
+  sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do Pokémon, partes do JoJo e o
+  que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da franquia (`public/catalogo/`, o
+  mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
+- Uma linha pequena, "Filtrar: Pokémon: geração I ▾", com um botão por franquia escolhida que tem filtro (com mais de
+  4, as sem filtro ficam atrás de "escolher entre N franquias"). O botão abre um chip por valor, com quantos personagens
+  têm cada um, "Todas" pra voltar ao padrão, pelo menos um ligado e quantos personagens entram. Com mais da metade
+  ligada, o texto diz o que ficou de fora ("menos Parte 3"). Na sala, só o host muda; os outros veem.
+- Quando o filtro deixa menos personagens que o modo pede, aparece um aviso na configuração: o campeonato fica com a
+  chave que cabe (12 personagens num de 16 = 8), o top do Ranking fica do tamanho do que sobrou, e no Draft cada um vê
+  menos opções daquela franquia. O resumo da barra de começar cita o filtro.
+- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `desenho`; sem o
+  campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os catálogos das franquias
+  filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo (`src/online/filtros.ts`),
+  inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o catálogo não carregou ou se ninguém
+  passa no filtro. Quem recebe a configuração limpa o filtro com `limparFiltros` (`src/online/protocol.ts`).
+- Sozinho, o filtro do Campeonato e do Ranking fica só na memória, como o resto da configuração deles. O Ranking com
+  filtro sorteia com um saco só na memória, pra não mexer no saco salvo da franquia (`pdx-bags`).
+- Código: `src/filtros/` (facetas, listas filtradas e avisos) e `src/components/FiltroFranquias.tsx` (tela).
 
 ### Adivinha
 

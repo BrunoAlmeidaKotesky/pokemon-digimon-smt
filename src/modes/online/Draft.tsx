@@ -7,13 +7,15 @@ import { Card } from '../../components/Card';
 import { Bracket } from '../../components/Bracket';
 import { VoteBox } from './Play';
 import { Segmented } from '../../components/Controls';
+import { FiltroFranquias } from '../../components/FiltroFranquias';
+import { avisoDraft, comFiltros } from '../../filtros/listas';
 
 const X_OPTS = [2, 3, 4, 5, 6];
 const ROUND_OPTS = [1, 2, 3, 4, 5];
 const lista = (ns: string[]) => ns.length <= 1 ? ns.join('') : ns.slice(0, -1).join(', ') + ' e ' + ns.at(-1);
 const quem = (e: Entry) => { const q = e as Partial<Qualified>; return q.byName ? `de ${q.byName} · R${q.round}` : undefined; };
 
-/** Configuração do Draft no lobby: franquias na ordem, opções por franquia e nº de rodadas. */
+/** Configuração do Draft no lobby: franquias na ordem, filtro por franquia, opções por franquia e nº de rodadas. */
 export function DraftConfig({ c, isHost, set, frs }: { c: OnlineConfig; isHost: boolean; set: (p: Partial<OnlineConfig>) => void; frs: string[] }) {
   const d = c.draft;
   const mudar = (patch: Partial<OnlineConfig['draft']>) => set({ draft: { ...d, ...patch } });
@@ -39,6 +41,8 @@ export function DraftConfig({ c, isHost, set, frs }: { c: OnlineConfig; isHost: 
           {fora.map(k => <button key={k} className="fr-add" data-add={k} style={{ ['--c' as string]: frColor(k) }} onClick={() => mudar({ frs: [...d.frs, k] })}>+ {label(k)}</button>)}
         </div>
       )}
+      <FiltroFranquias id="onDraftFiltro" frs={d.frs} filtros={d.filtros} disabled={!isHost} onMudar={f => set({ draft: comFiltros(d, f) })}
+        aviso={(n, fs) => avisoDraft(d.x, d.frs, n, fs, label)} />
       <div className="row-label"><span>Opções por franquia</span>
         <Segmented id="onDraftX" ariaLabel="Opções por franquia" value={d.x} disabled={!isHost} options={X_OPTS.map(n => ({ value: n, label: n }))} onChange={n => mudar({ x: n })} />
       </div>
