@@ -3,6 +3,7 @@ import type { ClientMsg, HostMsg, RoomView } from './types';
 import type { CustomOp } from '../customs/types';
 import { CUSTOM_LIMITS } from '../customs/types';
 import { validateCustoms, isCustomKey } from '../customs/model';
+import { isDataImg } from './artes';
 
 /** tamanho máximo do nome de um jogador depois de cleanName */
 export const MAX_NAME = 16;
@@ -45,6 +46,12 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
         return isNat(x.rodada) && isStr(x.nome, MAX_CHUTE) && x.nome.trim() ? { t: 'chute', rodada: x.rodada, nome: x.nome } : null;
       case 'nome':
         return isNat(x.rodada) && isStr(x.nome, MAX_CHUTE) && x.nome.trim() ? { t: 'nome', rodada: x.rodada, nome: x.nome } : null;
+      case 'desenho':
+        return isNat(x.partida) && isDataImg(x.data) ? { t: 'desenho', partida: x.partida, data: x.data } : null;
+      case 'votoDesenho':
+        return isNat(x.partida) && isStr(x.chave, 8) ? { t: 'votoDesenho', partida: x.partida, chave: x.chave } : null;
+      case 'chat':
+        return isStr(x.texto, 600) && x.texto.trim() ? { t: 'chat', texto: x.texto } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -95,7 +102,10 @@ function isCfg(c: unknown): boolean {
       (c.adivinha.submodos === undefined || isArr(c.adivinha.submodos, isText)) &&
       (c.adivinha.recortes === undefined || (isRec(c.adivinha.recortes) && Object.values(c.adivinha.recortes).every(r => isArr(r, isText)))))) &&
     // host de versão anterior ao Batizado não manda `batizado`
-    (c.batizado === undefined || (isRec(c.batizado) && isArr(c.batizado.frs, isText) && isNat(c.batizado.rodadas) && isNat(c.batizado.tempo)));
+    (c.batizado === undefined || (isRec(c.batizado) && isArr(c.batizado.frs, isText) && isNat(c.batizado.rodadas) && isNat(c.batizado.tempo))) &&
+    // host de versão anterior ao Desenho não manda `desenho`
+    (c.desenho === undefined || (isRec(c.desenho) && isArr(c.desenho.frs, isText) && isArr(c.desenho.tipos, isText) &&
+      isNat(c.desenho.rodadas) && isNat(c.desenho.tempo) && isNat(c.desenho.olhar)));
 }
 
 /** Pedido de mudança nas franquias customizadas (o host ainda confere tudo de novo ao aplicar). */
@@ -156,7 +166,8 @@ function isGame(g: unknown): boolean {
       const par = (x: unknown, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length === 2 && x.every(ok);
       const lado = (x: unknown) => x === 0 || x === 1;
       const dOk = d === null || (isRec(d) && isNat(d.seq) && isText(d.titulo) && par(d.nomes, isText) &&
-        (d.autores === null || par(d.autores, isText)) && isBool(d.souAutor) && (d.mine === null || lado(d.mine)) &&
+        (d.autores === null || par(d.autores, isText)) && isBool(d.souAutor) && (d.possoVotar === undefined || isBool(d.possoVotar)) &&
+        (d.bichos === undefined || par(d.bichos, isEntry)) && (d.mine === null || lado(d.mine)) &&
         isNat(d.podem) && isNat(d.votaram) &&
         (d.resultado === null || (isRec(d.resultado) && lado(d.resultado.w) && par(d.resultado.votos, isNat) &&
           ['votos', 'empate', 'sorteio', 'roleta'].includes(d.resultado.como as string) &&
@@ -166,14 +177,34 @@ function isGame(g: unknown): boolean {
           (d.resultado.quem === null || par(d.resultado.quem, q => isArr(q, isText))))));
       const nomeAutor = (x: unknown) => isRec(x) && isText(x.nome) && isText(x.autor);
       return dOk && isArr(g.frs, isText) && isNat(g.rodadas) && isNat(g.tempo) && isNat(g.rodada) &&
-        ['nomear', 'duelo', 'resultado', 'fim'].includes(g.passo as string) && isText(g.img) && isText(g.fr) &&
+        ['nomear', 'duelo', 'resultado', 'final', 'fim'].includes(g.passo as string) && isText(g.img) && isText(g.fr) &&
         isNum(g.restante) && isNat(g.prontos) && isNat(g.total) && isArr(g.quemMandou, isText) && (g.meu === null || isText(g.meu)) &&
         (g.atual === undefined || isNat(g.atual)) &&
         isArr(g.chave, e => isRec(e) && isText(e.titulo) && (e.folga === null || isText(e.folga)) &&
           isArr(e.duelos, x => isRec(x) && isText(x.a) && isText(x.b) && (x.w === null || lado(x.w)))) &&
         isEntryOrNull(g.real) && (g.campeao === null || nomeAutor(g.campeao)) && (g.todos === null || isArr(g.todos, nomeAutor)) &&
+        (g.campeaoFinal === undefined || g.campeaoFinal === null ||
+          (nomeAutor(g.campeaoFinal) && isRec(g.campeaoFinal) && isNat(g.campeaoFinal.rodada) && isEntry(g.campeaoFinal.bicho))) &&
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
         isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.bicho) && isText(h.nome) && isText(h.autor));
+    }
+    case 'desenho': {
+      const giroOk = (x: unknown) => x === null || (isRec(x) && isNat(x.id) && isArr(x.among, isNat) && (x.among as unknown[]).length > 0 &&
+        isNat(x.start) && isNat(x.total) && isNum(x.age));
+      const r = g.resultado;
+      return isArr(g.tipos, isText) && ['tema', 'narracao', 'memoria'].includes(g.tipo as string) &&
+        ['olhar', 'desenhar', 'votar', 'resultado', 'fim'].includes(g.passo as string) &&
+        isNat(g.rodadas) && isNat(g.partidas) && isNat(g.partida) && isNat(g.tempo) && isNat(g.olhar) && isNum(g.restante) &&
+        isBool(g.encerrando) && isEntryOrNull(g.alvo) && (g.tema === null || (isRec(g.tema) && isText(g.tema.name) && isText(g.tema.fr))) &&
+        (g.narrador === null || isText(g.narrador)) && isBool(g.souNarrador) && isBool(g.desenho) && isArr(g.enviados, isText) &&
+        isNat(g.desenhistas) && isBool(g.enviei) &&
+        isArr(g.quadros, q => isRec(q) && isText(q.chave) && isBool(q.meu) && (q.autor === null || isText(q.autor)) &&
+          (q.votos === null || isNat(q.votos)) && (q.quem === null || isArr(q.quem, isText))) &&
+        (g.meuVoto === null || isText(g.meuVoto)) && isBool(g.possoVotar) && isNat(g.podem) && isNat(g.votaram) &&
+        (r === null || (isRec(r) && (r.vencedor === null || isText(r.vencedor)) && ['votos', 'empate', 'unico', 'nenhum'].includes(r.como as string) && giroOk(r.giro))) &&
+        isArr(g.chat, m => isRec(m) && isNat(m.n) && isText(m.de) && isText(m.nome) && isText(m.texto) && isBool(m.narrador)) &&
+        isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
+        isArr(g.historico, h => isRec(h) && isNat(h.partida) && isText(h.tipo) && isEntry(h.alvo) && isText(h.autor) && (h.chave === null || isText(h.chave)));
     }
     default:
       return false;
@@ -236,6 +267,11 @@ export function parseHostMsg(x: unknown): HostMsg | null {
         const list = validateCustoms(x.list);
         return list ? { t: 'customs', list } : null;
       }
+      case 'desenhos':
+        return isNat(x.partida) && Array.isArray(x.lista) && x.lista.length <= 32 &&
+          x.lista.every(d => isRec(d) && isStr(d.chave, 8) && isDataImg(d.data))
+          ? { t: 'desenhos', partida: x.partida, lista: (x.lista as { chave: string; data: string }[]).map(d => ({ chave: d.chave, data: d.data })) }
+          : null;
       case 'ping':
         return { t: 'ping' };
       default:

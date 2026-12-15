@@ -14,6 +14,8 @@ import { applyOp } from '../customs/model';
 import type { CustomOp } from '../customs/types';
 import { fontesCarregadas, pedirGrupo } from '../adivinha/dados';
 import { grupoDe } from '../adivinha/grupos';
+import { DES_GRACA_MS } from './desenho';
+import { guardarArtes, limparArtes } from './artes';
 
 // ---------- parâmetros da página ----------
 const params = new URLSearchParams(location.search);
@@ -110,8 +112,36 @@ function loadCfg(): OnlineConfig {
   return { ...DEFAULT_CONFIG, ...saved, secret: false, roulette: false, customEdit: false };
 }
 function send(link: Link, msg: HostMsg) { try { link.send(msg); } catch { /* conexão já caiu */ } }
+// ---------- Desenho: as imagens ficam aqui (fora do estado da sala) e vão uma vez por partida ----------
+/** imagem de cada desenho recebido: "partida:id do autor" -> data URL */
+const artesHost = new Map<string, string>();
+/** pacotes já mandados (partida -> imagens pela chave anônima), pra quem entrar ou voltar depois */
+const pacotes = new Map<number, { chave: string; data: string }[]>();
+/** Recebe o desenho de um jogador: a sala só conta; a imagem fica aqui se a sala aceitou. */
+function receberDesenho(pid: string, partida: number, data: string) {
+  if (!room) return;
+  const antes = room;
+  room = reduce(room, { type: 'desenho', id: pid, partida }, ctx());
+  if (room === antes) return;
+  artesHost.set(`${partida}:${pid}`, data);
+  broadcast();
+}
+/** Quando a votação (ou o resultado direto) de uma partida abre, as imagens vão pra todos, uma vez. */
+function mandarDesenhos() {
+  const g = room?.game;
+  if (g?.mode !== 'desenho' || (g.passo !== 'votar' && g.passo !== 'resultado') || pacotes.has(g.partida)) return;
+  const lista = Object.entries(g.chaves).flatMap(([id, chave]) => {
+    const data = artesHost.get(`${g.partida}:${id}`);
+    return data ? [{ chave, data }] : [];
+  });
+  pacotes.set(g.partida, lista);
+  guardarArtes(g.partida, lista);
+  for (const link of links.values()) send(link, { t: 'desenhos', partida: g.partida, lista });
+}
+
 function broadcast() {
   if (!room) return;
+  mandarDesenhos();
   const now = Date.now();
   for (const [pid, link] of links) send(link, { t: 'state', view: viewFor(room, pid, now) });
   online.view = viewFor(room, room.hostId, now);
@@ -146,6 +176,8 @@ function acceptLink(link: Link) {
       lastSeen.set(pid, Date.now());
       send(link, { t: 'welcome', id: pid });
       send(link, { t: 'customs', list: customs.getMine() });
+      // Desenho: quem entra ou volta recebe as imagens das partidas que já foram pra votação
+      for (const [partida, lista] of pacotes) send(link, { t: 'desenhos', partida, lista });
       dispatch({ type: 'join', id: pid, name });
       return;
     }
@@ -154,6 +186,9 @@ function acceptLink(link: Link) {
     else if (msg.t === 'pick') dispatch({ type: 'pick', id: pid, round: msg.round, att: msg.att, idx: msg.idx });
     else if (msg.t === 'chute') dispatch({ type: 'chute', id: pid, rodada: msg.rodada, nome: msg.nome });
     else if (msg.t === 'nome') dispatch({ type: 'nome', id: pid, rodada: msg.rodada, nome: msg.nome });
+    else if (msg.t === 'desenho') receberDesenho(pid, msg.partida, msg.data);
+    else if (msg.t === 'votoDesenho') dispatch({ type: 'votoDesenho', id: pid, partida: msg.partida, chave: msg.chave });
+    else if (msg.t === 'chat') dispatch({ type: 'chat', id: pid, texto: msg.texto });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -207,6 +242,11 @@ export async function hostRoom(name: string) {
     const g = room?.game;
     if (g?.mode === 'adivinha' && g.passo === 'chute' && g.vez && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'batizado' && g.passo === 'nomear' && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
+    if (g?.mode === 'desenho') {
+      const agora = Date.now();
+      if ((g.passo === 'olhar' && agora >= g.prazo) ||
+        (g.passo === 'desenhar' && (g.tempo > 0 || g.encerrando) && agora >= g.prazo + DES_GRACA_MS)) dispatch({ type: 'tempo' });
+    }
   }, 250);
   broadcast();
 }
@@ -221,6 +261,8 @@ export const host = {
   start: async () => {
     const g = room?.cfg.mode === 'adivinha' ? grupoDe(room.cfg.adivinha?.grupo ?? '') : undefined;
     if (g) await pedirGrupo(g);
+    // Desenho: as imagens do jogo anterior não valem mais
+    if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); }
     dispatch({ type: 'start' });
   },
   lobby: () => dispatch({ type: 'lobby' }),
@@ -241,6 +283,7 @@ function endHost() {
   const ep = endpoint;
   setTimeout(() => { ep?.close(); }, 150);
   links.clear(); lastSeen.clear(); tokens.clear();
+  artesHost.clear(); pacotes.clear(); limparArtes();
   if (hostTimer) clearInterval(hostTimer);
   if (advTimer) clearInterval(advTimer);
   hostTimer = null; advTimer = null; endpoint = null; room = null;
@@ -266,6 +309,7 @@ async function connect(code: string): Promise<void> {
     switch (msg.t) {
       case 'welcome': break;
       case 'customs': customs.setRoom(msg.list); break;
+      case 'desenhos': guardarArtes(msg.partida, msg.lista); break;
       case 'state': online.view = msg.view; online.recebido = Date.now(); online.stage = 'jogador'; online.banner = ''; emit(); break;
       case 'reject': finish('', msg.reason); break;
       case 'kicked': finish('O host removeu você da sala.'); break;
@@ -288,6 +332,7 @@ function finish(ended: string, error = '') {
   online.ended = ended; online.error = error; online.banner = '';
   if (!ended) { online.stage = 'fora'; online.view = null; }
   customs.setRoom(null);
+  limparArtes();
   setUrlRoom(null);
   emit();
 }
@@ -351,6 +396,21 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'chute', id: room.hostId, rodada, nome });
     else clientSend({ t: 'chute', rodada, nome });
   },
+  /** Desenho: o meu desenho da partida (imagem em data URL) */
+  desenho: (partida: number, data: string) => {
+    if (online.stage === 'host' && room) receberDesenho(room.hostId, partida, data);
+    else clientSend({ t: 'desenho', partida, data });
+  },
+  /** Desenho: voto num desenho, pela chave anônima */
+  votoDesenho: (partida: number, chave: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'votoDesenho', id: room.hostId, partida, chave });
+    else clientSend({ t: 'votoDesenho', partida, chave });
+  },
+  /** Desenho: mensagem no chat */
+  chat: (texto: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'chat', id: room.hostId, texto });
+    else clientSend({ t: 'chat', texto });
+  },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
@@ -387,12 +447,12 @@ export const IS_LOCAL = LOCAL;
 setOnlineKey(e => {
   const v = online.view;
   const g = v?.game;
-  // Adivinha: o teclado é do campo de chute
-  if (g?.mode === 'adivinha') return;
+  // Adivinha e Desenho: o teclado é do campo de chute, do quadro e do chat
+  if (g?.mode === 'adivinha' || g?.mode === 'desenho') return;
   // Batizado: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do campo do nome
   if (g?.mode === 'batizado') {
     const d = g.duelo;
-    if (d && !d.resultado && !d.souAutor && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
+    if (d && !d.resultado && (d.possoVotar ?? !d.souAutor) && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
     if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();
     return;
   }

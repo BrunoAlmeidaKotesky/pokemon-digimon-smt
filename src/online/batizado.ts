@@ -1,8 +1,9 @@
 // Batizado (só online): o host sorteia um bicho das franquias escolhidas e todos veem a mesma imagem, sem o nome de
 // verdade. Cada jogador escreve o nome que daria pra ele; quando todos mandam (ou o tempo acaba, ou o host encerra),
-// os nomes entram num mata-mata sorteado. Cada duelo é anônimo e votado pela sala; os dois autores do duelo não votam.
-// Empate, ou duelo sem ninguém pra votar (com 2 jogadores, sempre), vai pra roleta; com a roleta nas rodadas ligada, o
-// host também pode girar em vez de esperar. Cada voto recebido vale 1 ponto; o nome campeão da rodada, mais 2.
+// os nomes entram num mata-mata sorteado. Cada duelo é anônimo e todo mundo vota, inclusive no próprio nome. Empate
+// vai pra roleta; com a roleta nas rodadas ligada, o host também pode girar em vez de esperar. Cada voto recebido vale 1 ponto; o nome campeão da rodada, mais 2.
+// Depois da última rodada, os campeões de cada rodada (bicho + nome) se enfrentam na final dos campeões, no mesmo
+// esquema de mata-mata; o campeão dos campeões ganha mais 3.
 // Tudo puro, como o resto da sala: sorteio só com ctx.rand, relógio só com ctx.now.
 import { shuffle } from '../core/random';
 import { planSpin } from '../core/spin';
@@ -12,12 +13,14 @@ import type { BatDuelo, BatEtapa, BatizadoGame, BatizadoView, Ctx, OnlineConfig,
 /** Segundos pra escrever o nome (0 = sem limite). */
 export const BAT_TEMPOS = [30, 45, 60, 90, 120, 0] as const;
 export const BAT_RODADAS = { min: 1, max: 10, def: 3 } as const;
-/** Com 2, ninguém vota nos duelos (os dois são autores): a roleta decide. */
+/** Com 2 dá: votam os dois, e empate vai pra roleta. */
 export const BAT_MIN_JOGADORES = 2;
 /** Tamanho máximo do nome dado ao bicho (em caracteres). */
 export const MAX_BATIZADO = 40;
 /** Bônus do nome campeão da rodada. */
 export const BAT_BONUS = 2;
+/** Bônus do campeão dos campeões (final entre os campeões de cada rodada). */
+export const BAT_BONUS_FINAL = 3;
 export const BAT_PADRAO: OnlineConfig['batizado'] = { frs: ['pokemon', 'digimon'], rodadas: BAT_RODADAS.def, tempo: 60 };
 
 /** O que o Batizado usa da sala (room.ts): o saco de sorteio e os rótulos das franquias. */
@@ -71,7 +74,7 @@ export function startBatizado(s: RoomState, ctx: Ctx, io: BatIO): boolean {
   }
   const g: BatizadoGame = {
     mode: 'batizado', frs: cfg.frs, rodadas: cfg.rodadas, tempo: cfg.tempo, rodada: 1, passo: 'nomear',
-    bicho: null as unknown as Entry, prazo: 0, nomes: {}, etapas: [], atual: 0, campeao: null,
+    bicho: null as unknown as Entry, prazo: 0, nomes: {}, etapas: [], atual: 0, campeao: null, grande: false, campeaoFinal: null,
     placar: Object.fromEntries(s.players.map(p => [p.id, 0])),
     apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])),
     historico: [],
@@ -144,34 +147,43 @@ function abrirEtapa(s: RoomState, g: BatizadoGame, ids: string[], ctx: Ctx) {
   }
   const etapa: BatEtapa = { ids, duelos, folga: ids.length % 2 ? (ids[ids.length - 1] as string) : null };
   g.etapas.push(etapa);
-  g.passo = 'duelo';
+  g.passo = g.grande ? 'final' : 'duelo';
   g.atual = 0;
   abrirDuelo(s, g, ctx);
 }
 
 /** Duelo da vez (o último aberto ou o que acabou de decidir, esperando o host seguir). */
 export function dueloAtual(g: BatizadoGame): BatDuelo | null {
-  if (g.passo !== 'duelo') return null;
+  if (g.passo !== 'duelo' && g.passo !== 'final') return null;
   return g.etapas[g.etapas.length - 1]?.duelos[g.atual] ?? null;
 }
 
-/** Quem pode votar no duelo: quem está na sala e no ar, menos os dois autores. */
-const podemVotar = (s: RoomState, d: BatDuelo) => online(s).filter(p => p.id !== d.a && p.id !== d.b).map(p => p.id);
+/** Final dos campeões: a rodada `k` (em texto) no histórico. */
+const campeaoDa = (g: BatizadoGame, k: string) => g.historico.find(h => String(h.rodada) === k);
+/** Autor do lado `k` de um duelo: nas rodadas, o próprio id; na final dos campeões, o autor do nome campeão daquela rodada. */
+const autorDe = (g: BatizadoGame, k: string): string | null => (g.grande ? (campeaoDa(g, k)?.autor ?? null) : k);
+/** Nome do lado `k`: o que o autor escreveu (rodadas) ou o nome campeão da rodada (final). */
+const nomeDe = (g: BatizadoGame, k: string): string => (g.grande ? (campeaoDa(g, k)?.nome ?? '?') : (g.nomes[k] ?? '?'));
+
+/** Quem pode votar no duelo: todo mundo que está na sala e no ar, inclusive os autores (pedido do usuário). */
+function podemVotar(s: RoomState, _g: BatizadoGame, _d: BatDuelo): string[] {
+  return online(s).map(p => p.id);
+}
 
 function abrirDuelo(s: RoomState, g: BatizadoGame, ctx: Ctx) {
   const d = dueloAtual(g);
   if (!d) return;
   d.seq = s.nextSeq++;
-  // ninguém pra votar (todo mundo que sobrou é autor): a roleta decide
-  if (!podemVotar(s, d).length) apurar(s, g, d, ctx);
+  // ninguém no ar pra votar: a roleta decide
+  if (!podemVotar(s, g, d).length) apurar(s, g, d, ctx);
 }
 
-/** Voto num dos dois nomes (dá pra trocar até a votação fechar). Autor do duelo não vota. */
+/** Voto num dos dois nomes (dá pra trocar até a votação fechar). Vale votar no próprio. */
 export function batVoto(s: RoomState, a: { id: string; seq: number; idx: number }, ctx: Ctx): boolean {
   const g = jogo(s);
   const d = g && dueloAtual(g);
   if (!g || !d || d.w || a.seq !== d.seq || (a.idx !== 0 && a.idx !== 1)) return false;
-  if (!s.players.some(p => p.id === a.id) || a.id === d.a || a.id === d.b || d.votos[a.id] === a.idx) return false;
+  if (!podemVotar(s, g, d).includes(a.id) || d.votos[a.id] === a.idx) return false;
   d.votos[a.id] = a.idx;
   conferir(s, g, ctx);
   return true;
@@ -201,8 +213,9 @@ export function batGirar(s: RoomState, ctx: Ctx): boolean {
 function pontuar(g: BatizadoGame, d: BatDuelo): [number, number] {
   const votos = Object.values(d.votos);
   const va = votos.filter(v => v === 0).length, vb = votos.length - va;
-  somar(g, d.a, va);
-  somar(g, d.b, vb);
+  const aa = autorDe(g, d.a), ab = autorDe(g, d.b);
+  if (aa) somar(g, aa, va);
+  if (ab) somar(g, ab, vb);
   return [va, vb];
 }
 
@@ -233,11 +246,28 @@ function coroar(g: BatizadoGame, id: string | null) {
   g.historico.push({ rodada: g.rodada, bicho: { ...g.bicho }, nome: id ? (g.nomes[id] ?? '') : '', autor: id });
 }
 
-/** O host segue: próximo duelo, próxima fase, campeão, próxima rodada ou placar final. */
+/**
+ * Depois da última rodada: os campeões de cada rodada vão pra final dos campeões. Com menos de 2 campeões não tem
+ * final: o único (se houver) já é o campeão dos campeões, sem bônus.
+ */
+function abrirFinal(s: RoomState, g: BatizadoGame, ctx: Ctx) {
+  const ks = g.historico.filter(h => h.autor && h.nome).map(h => String(h.rodada));
+  g.grande = true;
+  g.etapas = [];
+  g.atual = 0;
+  if (ks.length < 2) {
+    g.campeaoFinal = ks[0] ?? null;
+    g.passo = 'fim';
+    return;
+  }
+  abrirEtapa(s, g, shuffle(ks, ctx.rand), ctx);
+}
+
+/** O host segue: próximo duelo, próxima fase, campeão, próxima rodada, final dos campeões ou placar final. */
 export function batNext(s: RoomState, ctx: Ctx, io: BatIO): boolean {
   const g = jogo(s);
   if (!g) return false;
-  if (g.passo === 'duelo') {
+  if (g.passo === 'duelo' || g.passo === 'final') {
     const d = dueloAtual(g);
     if (!d || !d.w) return false;
     const etapa = g.etapas[g.etapas.length - 1] as BatEtapa;
@@ -247,13 +277,21 @@ export function batNext(s: RoomState, ctx: Ctx, io: BatIO): boolean {
       return true;
     }
     const vivos = [...etapa.duelos.map(x => x.w as string), ...(etapa.folga ? [etapa.folga] : [])];
-    if (vivos.length === 1) coroar(g, vivos[0] as string);
-    else abrirEtapa(s, g, vivos, ctx);
+    if (vivos.length > 1) abrirEtapa(s, g, vivos, ctx);
+    else if (!g.grande) coroar(g, vivos[0] as string);
+    else {
+      // campeão dos campeões
+      const k = vivos[0] as string;
+      g.campeaoFinal = k;
+      const autor = autorDe(g, k);
+      if (autor) somar(g, autor, BAT_BONUS_FINAL);
+      g.passo = 'fim';
+    }
     return true;
   }
   if (g.passo === 'resultado') {
     if (g.rodada >= g.rodadas) {
-      g.passo = 'fim';
+      abrirFinal(s, g, ctx);
       return true;
     }
     g.rodada++;
@@ -271,7 +309,7 @@ function conferir(s: RoomState, g: BatizadoGame, ctx: Ctx) {
     return;
   }
   const d = dueloAtual(g);
-  if (d && !d.w && podemVotar(s, d).every(id => Object.hasOwn(d.votos, id))) apurar(s, g, d, ctx);
+  if (d && !d.w && podemVotar(s, g, d).every(id => Object.hasOwn(d.votos, id))) apurar(s, g, d, ctx);
 }
 
 /** Alguém entrou, voltou, caiu ou saiu: entra no placar e a fase pode fechar (quem faltava saiu ou caiu). */
@@ -282,7 +320,7 @@ export function batMudou(s: RoomState, ctx: Ctx): void {
     g.placar[p.id] ??= 0;
     g.apelidos[p.id] = p.name;
   }
-  if (g.passo === 'nomear' || g.passo === 'duelo') conferir(s, g, ctx);
+  if (g.passo === 'nomear' || g.passo === 'duelo' || g.passo === 'final') conferir(s, g, ctx);
 }
 
 // ---------- visão ----------
@@ -290,13 +328,16 @@ export function batMudou(s: RoomState, ctx: Ctx): void {
 /** O que cada jogador vê: os nomes dos outros só nos duelos, sem autor; o bicho de verdade só no resultado. */
 export function batView(s: RoomState, g: BatizadoGame, pid: string, now: number): BatizadoView {
   const apelido = (id: string | null) => (id ? (s.players.find(p => p.id === id)?.name ?? g.apelidos[id] ?? '?') : '');
-  const nome = (id: string) => g.nomes[id] ?? '?';
+  const nome = (k: string) => nomeDe(g, k);
+  const autor = (k: string) => apelido(autorDe(g, k));
+  const bicho = (k: string): Entry => ({ ...(campeaoDa(g, k)?.bicho ?? g.bicho) });
   const on = online(s);
   const naSala = new Set(s.players.map(p => p.id));
   const d = dueloAtual(g);
   const etapa = g.etapas[g.etapas.length - 1];
   const fim = g.passo === 'resultado' || g.passo === 'fim';
-  const lado = (id: string | null): 0 | 1 | null => (id === null || !d ? null : id === d.a ? 0 : id === d.b ? 1 : null);
+  const lado = (k: string | null): 0 | 1 | null => (k === null || !d ? null : k === d.a ? 0 : k === d.b ? 1 : null);
+  const podem = d ? podemVotar(s, g, d) : [];
   const votos = d ? Object.values(d.votos) : [];
   const quem = (i: 0 | 1) => (d ? Object.keys(d.votos).filter(id => d.votos[id] === i).map(apelido) : []);
   return {
@@ -318,11 +359,14 @@ export function batView(s: RoomState, g: BatizadoGame, pid: string, now: number)
           seq: d.seq,
           titulo: `${nomeEtapa(etapa.ids.length)}${etapa.duelos.length > 1 ? ` · duelo ${g.atual + 1} de ${etapa.duelos.length}` : ''}`,
           nomes: [nome(d.a), nome(d.b)],
-          autores: d.w ? [apelido(d.a), apelido(d.b)] : null,
-          souAutor: pid === d.a || pid === d.b,
+          // na final dos campeões os autores já são conhecidos (apareceram no fim de cada rodada)
+          autores: d.w || g.grande ? [autor(d.a), autor(d.b)] : null,
+          souAutor: pid === autorDe(g, d.a) || pid === autorDe(g, d.b),
+          possoVotar: podem.includes(pid),
+          ...(g.grande ? { bichos: [bicho(d.a), bicho(d.b)] as [Entry, Entry] } : {}),
           mine: Object.hasOwn(d.votos, pid) ? (d.votos[pid] as 0 | 1) : null,
-          podem: podemVotar(s, d).length,
-          votaram: podemVotar(s, d).filter(id => Object.hasOwn(d.votos, id)).length,
+          podem: podem.length,
+          votaram: podem.filter(id => Object.hasOwn(d.votos, id)).length,
           resultado: d.w && d.como
             ? {
                 w: lado(d.w) as 0 | 1,
@@ -341,8 +385,11 @@ export function batView(s: RoomState, g: BatizadoGame, pid: string, now: number)
       folga: e.folga ? nome(e.folga) : null,
     })),
     real: fim ? { ...g.bicho } : null,
-    campeao: g.passo === 'resultado' && g.campeao ? { nome: nome(g.campeao), autor: apelido(g.campeao) } : null,
-    todos: g.passo === 'resultado' ? Object.keys(g.nomes).map(id => ({ nome: nome(id), autor: apelido(id) })) : null,
+    campeao: g.passo === 'resultado' && g.campeao ? { nome: g.nomes[g.campeao] ?? '?', autor: apelido(g.campeao) } : null,
+    todos: g.passo === 'resultado' ? Object.keys(g.nomes).map(id => ({ nome: g.nomes[id] ?? '?', autor: apelido(id) })) : null,
+    campeaoFinal: g.passo === 'fim' && g.campeaoFinal
+      ? { rodada: Number(g.campeaoFinal), bicho: bicho(g.campeaoFinal), nome: nome(g.campeaoFinal), autor: autor(g.campeaoFinal) }
+      : null,
     // quem está na sala, mais quem saiu com ponto; mais pontos primeiro (empate: ordem da sala)
     placar: Object.keys(g.placar)
       .filter(id => naSala.has(id) || (g.placar[id] ?? 0) > 0)

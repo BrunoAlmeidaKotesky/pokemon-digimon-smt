@@ -8,7 +8,7 @@ vai pra uma posição do top e fica travado lá), Placar, franquias personalizad
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Adivinha e Batizado, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -18,12 +18,32 @@ Campeonato, Draft, Ranking, Adivinha e Batizado, via PeerJS). O passo a passo pr
   2 jogadores.
 - Todo mundo vê a mesma imagem, sem o nome de verdade, e escreve o nome que daria pro bicho (até 40 caracteres; dá pra
   trocar até a fase fechar). A fase fecha quando todos no ar mandam, quando o tempo acaba ou quando o host encerra.
-- Os nomes entram num mata-mata sorteado (número ímpar: um passa direto). Cada duelo aparece sem os autores; votam todos
-  menos os dois autores. Empate, ou duelo sem ninguém pra votar (com 2 jogadores, sempre), vai pra roleta, a mesma dos
-  outros modos; com a roleta nos duelos ligada, o host pode girar em vez de esperar. Cada voto vale 1 ponto e o nome
-  campeão da rodada ganha mais 2. No fim da rodada aparecem os autores e quem era o bicho; no fim do jogo, o placar e os campeões.
+- Os nomes entram num mata-mata sorteado (número ímpar: um passa direto). Cada duelo aparece sem os autores; todo mundo
+  vota, inclusive no próprio nome. Empate, ou duelo sem ninguém no ar pra votar, vai pra roleta, a mesma dos outros modos; com a roleta nos duelos ligada, o host pode girar
+  em vez de esperar. Cada voto vale 1 ponto e o nome campeão da rodada ganha mais 2. No fim da rodada aparecem os
+  autores e quem era o bicho.
+- Depois da última rodada, os campeões de cada rodada (bicho + nome) se enfrentam na final dos campeões, no mesmo
+  mata-mata, com todo mundo votando. O campeão dos campeões
+  ganha mais 3. No fim: o campeão dos campeões, o placar e os campeões de cada rodada.
 - Código: `src/online/batizado.ts` (regras, puro) e `src/modes/online/Batizado.tsx` (tela). Os nomes dos outros não
   saem do host antes dos duelos.
+
+### Desenho (só online)
+
+- Aba Online, modo Desenho. O host marca as franquias, os tipos (um ou vários; cada rodada passa por todos, na ordem),
+  as rodadas, o tempo pra desenhar (ou sem limite) e, na Memória, quantos segundos a imagem fica na tela.
+  - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça.
+  - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
+    narrador escrever some do chat.
+  - Memória: a imagem aparece por uns segundos e some; depois todo mundo desenha o que lembrar.
+- Quadro de desenho em `src/components/desenho/` (traço suave com perfect-freehand, cores com react-colorful): pincel,
+  borracha, balde, conta-gotas, 5 espessuras, paleta + seletor de cor, desfazer/refazer e limpar; funciona no dedo.
+- Quem não apertou "Enviar" não perde o desenho: ele vai sozinho quando o tempo acaba (ou quando o host encerra, com 3
+  segundos de aviso). Depois todo mundo vota no melhor desenho (anônimo; vale votar no seu); empate vai pra roleta.
+  Cada voto vale 1 ponto e o vencedor ganha mais 2. Tem chat o tempo todo.
+- As imagens não vão no estado da sala (que é mandado a cada ação): o host guarda à parte e manda uma vez por partida,
+  quando a votação abre (mensagem `desenhos`; só webp, png ou jpeg em base64). Código: `src/online/desenho.ts` (regras,
+  puro), `src/online/artes.ts` (imagens em cada aparelho) e `src/modes/online/Desenho.tsx` (tela).
 
 ### Adivinha
 

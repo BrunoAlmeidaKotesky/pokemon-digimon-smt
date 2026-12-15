@@ -1,0 +1,111 @@
+/* Quadro de desenho (src/components/desenho/Quadro.tsx). A folha é sempre branca (papel), nos dois temas.
+   Largo: ferramentas | espessura + cor | desfazer/limpar em cima, a folha, a paleta numa linha de 16.
+   Estreito (container < 540px, ex.: celular): ferramentas + desfazer em cima, a folha, espessura + cor, paleta 8×2. */
+.quadro{container:quadro / inline-size;width:100%;max-width:560px;margin:0 auto}
+.qd-corpo{
+  --qd-bt:36px;
+  display:grid;gap:8px;align-items:center;
+  /* mínimo 0: se as barras não couberem, a folha continua com a largura do quadro */
+  grid-template-columns:minmax(0,auto) minmax(0,1fr) minmax(0,auto);
+  grid-template-areas:"ferr tam acoes" "folha folha folha" "cores cores cores";
+}
+.qd-ferr{grid-area:ferr;justify-self:start}
+.qd-tam{grid-area:tam;justify-self:center}
+.qd-acoes{grid-area:acoes;justify-self:end}
+.qd-folha{grid-area:folha}
+.qd-cores{grid-area:cores}
+
+/* ---------- barras ---------- */
+.qd-grupo{display:inline-flex;align-items:center;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.qd-bt{
+  width:var(--qd-bt);height:var(--qd-bt);flex:none;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:0;border-radius:9px;background:none;color:var(--fg);cursor:pointer;
+  transition:background-color .12s,color .12s;
+}
+.qd-bt svg{width:21px;height:21px;flex:none}
+.qd-bt:hover:not(:disabled):not([aria-pressed=true]){background:color-mix(in srgb,var(--fg) 9%,transparent)}
+.qd-bt[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.qd-bt:disabled{opacity:.35;cursor:default}
+.qd-bt:focus-visible,.qd-atual:focus-visible,.qd-amostra:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.qd-ponto{display:block;flex:none;border-radius:50%;background:currentColor}
+.qd-sep{align-self:stretch;width:1px;margin:5px 3px;background:var(--line)}
+/* Limpar armado: fica vermelho e pede o segundo toque num balão por cima da folha (sem mudar o tamanho da barra) */
+.qd-limpar{position:relative}
+.qd-limpar.armado,.qd-limpar.armado:hover:not(:disabled){background:var(--bad);color:#fff;transition:none;animation:qd-pulsa .9s ease-in-out infinite alternate}
+@keyframes qd-pulsa{to{box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 35%,transparent)}}
+.qd-dica{
+  position:absolute;z-index:20;top:calc(100% + 10px);right:-4px;pointer-events:none;
+  padding:5px 9px;border-radius:7px;white-space:nowrap;background:var(--bad);color:#fff;
+  font:700 12px var(--display);text-transform:uppercase;letter-spacing:.4px;box-shadow:0 6px 16px -8px rgba(0,0,0,.6);
+}
+.qd-dica::before{content:"";position:absolute;top:-4px;right:18px;width:9px;height:9px;background:inherit;transform:rotate(45deg)}
+
+/* cor atual: aro arco-íris = "qualquer cor" */
+.qd-cor{position:relative;display:inline-flex}
+.qd-atual{
+  width:var(--qd-bt);height:var(--qd-bt);flex:none;padding:3px;border:0;border-radius:50%;cursor:pointer;
+  background:conic-gradient(#f44336,#ff9800,#ffeb3b,#4caf50,#00bcd4,#2196f3,#9c27b0,#f44336);
+}
+.qd-atual span{display:block;width:100%;height:100%;border-radius:50%;border:2px solid var(--panel);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.qd-atual:disabled{opacity:.35;cursor:default}
+
+/* seletor de cor (popover): abre por cima da folha */
+.qd-pop{
+  position:absolute;z-index:30;top:calc(100% + 10px);right:-6px;width:232px;padding:10px;
+  display:grid;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 16px 36px -14px rgba(0,0,0,.5);
+}
+.qd-pop .react-colorful{width:100%;height:170px}
+.qd-pop .react-colorful__saturation{border-radius:8px 8px 0 0}
+.qd-pop .react-colorful__last-control{border-radius:0 0 8px 8px}
+.qd-pop .react-colorful__pointer{width:24px;height:24px}
+.qd-pop-linha{display:flex;align-items:center;gap:6px}
+.qd-pop-amostra{width:30px;height:30px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.qd-hex{
+  flex:1;min-width:0;width:0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;
+  background:var(--bg);color:var(--fg);font:600 14px var(--display);letter-spacing:1px;text-transform:uppercase;
+}
+
+/* ---------- folha ---------- */
+.qd-folha{
+  position:relative;width:100%;aspect-ratio:1;overflow:hidden;
+  background:#fff;border-radius:12px;
+  box-shadow:0 0 0 1px var(--line),0 12px 28px -18px rgba(0,0,0,.55);
+}
+.qd-folha canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.qd-vivo{touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* pincel e borracha: o círculo do tamanho do traço (desenhado na camada de cima) faz de cursor */
+.qd-vivo[data-ferramenta=pincel],.qd-vivo[data-ferramenta=borracha]{cursor:none}
+.quadro[data-travado] .qd-vivo{cursor:default}
+.quadro[data-travado] .qd-folha{box-shadow:0 0 0 1px var(--line)}
+
+/* ---------- cores ---------- */
+.qd-cores{display:grid;gap:6px}
+.qd-paleta{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;align-items:center}
+.qd-amostra{
+  width:100%;aspect-ratio:1;min-width:0;padding:0;border:0;border-radius:7px;cursor:pointer;
+  background:var(--a);box-shadow:inset 0 0 0 1px rgba(0,0,0,.16);
+  transition:transform .1s;
+}
+.qd-amostra:hover:not(:disabled){transform:translateY(-1px)}
+.qd-amostra[aria-pressed=true]{box-shadow:inset 0 0 0 1px rgba(0,0,0,.16),0 0 0 2px var(--bg),0 0 0 4px var(--fg)}
+.qd-amostra:disabled{opacity:.45;cursor:default}
+.qd-rot{grid-column:span 2;font:600 11px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@container quadro (max-width:539px){
+  .qd-corpo{--qd-bt:40px;grid-template-columns:minmax(0,auto) minmax(0,auto);grid-template-areas:"ferr acoes" "folha folha" "tam tam" "cores cores"}
+  .qd-pop{top:auto;bottom:calc(100% + 10px)}
+  .qd-paleta{grid-template-columns:repeat(8,minmax(0,1fr))}
+}
+/* celular bem estreito (~320px): botões um pouco menores pra ferramentas + desfazer caberem numa linha */
+@container quadro (max-width:329px){
+  .qd-corpo{--qd-bt:35px}
+  .qd-bt svg{width:19px;height:19px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .qd-bt,.qd-amostra{transition:none}
+  .qd-amostra:hover:not(:disabled){transform:none}
+  .qd-limpar.armado{animation:none}
+}
