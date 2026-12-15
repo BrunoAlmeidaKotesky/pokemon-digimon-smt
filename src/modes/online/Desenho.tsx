@@ -225,11 +225,12 @@ function Votar({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
     <div className="stack" id="onDesVotar">
       <div className="panel des-pedido-box">
         <p className="des-pedido">
-          {g.tipo === 'tema' && g.tema ? <>Tema: <b>{g.tema.name}</b>. Vote no melhor desenho.</> : g.tipo === 'memoria' ? 'Vote em quem chegou mais perto.' : 'Vote no desenho que mais parece com o que foi narrado.'}
+          {g.tipo === 'tema' && g.tema ? <>Tema: <b>{g.tema.name}</b>. Vote em quem chegou mais perto.</> : g.tipo === 'memoria' ? 'Vote em quem chegou mais perto.' : 'Vote no desenho que mais parece com o que foi narrado.'}
         </p>
-        {g.alvo && g.tipo !== 'tema' && <figure className="des-original"><img src={resolveImg(g.alvo.img)} alt="" /><figcaption>o original</figcaption></figure>}
       </div>
       <div className="des-quadros" id="onDesQuadros">
+        {/* o personagem, do mesmo tamanho dos desenhos, pra comparar */}
+        {g.alvo && <div className="des-tile original" id="onDesOriginal"><img src={resolveImg(g.alvo.img)} alt="" /><span className="autor">o original</span></div>}
         {g.quadros.map(q => (
           <button key={q.chave} type="button" data-chave={q.chave} disabled={!g.possoVotar}
             className={'des-tile' + (g.meuVoto === q.chave ? ' mine' : '') + (q.meu ? ' meu' : '')} onClick={() => player.votoDesenho(g.partida, q.chave)}>
