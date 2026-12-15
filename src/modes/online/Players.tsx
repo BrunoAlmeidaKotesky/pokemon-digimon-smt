@@ -10,7 +10,8 @@ export function Players({ v }: { v: RoomView }) {
   const draft = v.game?.mode === 'draft' && v.game.step === 'pick' ? v.game : null;
   const estado = (id: string) => draft?.progress.find(p => p.id === id)?.state;
   const adv = v.game?.mode === 'adivinha' ? v.game : null;
-  const pontos = (id: string) => adv?.placar.find(p => p.id === id)?.pontos ?? 0;
+  const bat = v.game?.mode === 'batizado' ? v.game : null;
+  const pontos = (id: string) => (adv ?? bat)?.placar.find(p => p.id === id)?.pontos ?? 0;
   return (
     <ul className="chips" id="onPlayers" aria-label="Jogadores">
       {v.players.map(p => (
@@ -22,7 +23,9 @@ export function Players({ v }: { v: RoomView }) {
           {!p.online && <span className="tag off">fora do ar</span>}
           {voting && <span className="tag vt">{p.voted ? '✓ votou' : 'votando…'}</span>}
           {draft && estado(p.id) && <span className={'tag dr ' + estado(p.id)}>{estado(p.id) === 'pronto' ? '✓ pronto' : estado(p.id) === 'pulado' ? 'fora da rodada' : 'escolhendo…'}</span>}
-          {adv && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {(adv || bat) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {/* Batizado: só quem já mandou o nome (nos duelos, nada: diria quem são os autores) */}
+          {bat?.passo === 'nomear' && <span className={'tag dr ' + (bat.quemMandou.includes(p.id) ? 'pronto' : '')}>{bat.quemMandou.includes(p.id) ? '✓ pronto' : 'escrevendo…'}</span>}
           {adv?.passo === 'chute' && adv.vez === p.id && <span className="tag vez">na vez</span>}
           {isHost && !p.host && (
             <button className="x" title={`Remover ${p.name}`} aria-label={`Remover ${p.name}`}

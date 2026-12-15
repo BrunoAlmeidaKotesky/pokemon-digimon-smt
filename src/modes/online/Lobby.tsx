@@ -5,6 +5,8 @@ import { app, label } from '../../state/app';
 import { isCustomKey } from '../../customs/model';
 import { DraftConfig } from './Draft';
 import { AdivinhaConfig, resumoAdivinha } from './Adivinha';
+import { BatizadoConfig, resumoBatizado } from './Batizado';
+import { BAT_MIN_JOGADORES } from '../../online/batizado';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -23,6 +25,8 @@ function ModeIcon({ m }: { m: OnlineMode }) {
     rank: [card(4, 11, 9, 11), card(14.5, 4, 9, 18), card(25, 15, 9, 7)],
     // carta virada com um "?"
     adivinha: [card(13, 2, 13, 20), <path key="q" d="M16.5 8.5a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1-1.2 2v.8M19.5 17v.5" fill="none" stroke="var(--panel)" strokeWidth="1.8" strokeLinecap="round" />],
+    // carta com uma etiqueta de nome pendurada
+    batizado: [card(4, 2, 13, 20), <path key="t" d="M20 8h10l5 4-5 4H20z" />, <circle key="f" cx="31.5" cy="12" r="1.3" fill="var(--panel)" />],
   };
   return <svg className="mode-icon" viewBox="0 0 38 24" aria-hidden="true">{body[m]}</svg>;
 }
@@ -35,10 +39,11 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'draft', t: 'Draft', d: 'cada um monta um time em segredo' },
   { m: 'rank', t: 'Ranking', d: 'monte um top às cegas, um por vez' },
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
+  { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
 ];
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"). */
@@ -56,6 +61,7 @@ function resumo(c: OnlineConfig): string {
       return `Ranking · ${r.mix || n === 1 ? 'top' : n + ' tops'} de ${r.size}${r.mix && n > 1 ? ' misturado' : ''} · ${r.frs.map(label).join(', ')}`;
     }
     case 'adivinha': return resumoAdivinha(c);
+    case 'batizado': return resumoBatizado(c);
   }
 }
 
@@ -120,6 +126,7 @@ export function Lobby({ v }: { v: RoomView }) {
         )}
         {c.mode === 'draft' && <DraftConfig c={c} isHost={isHost} set={set} frs={frs} />}
         {c.mode === 'adivinha' && <AdivinhaConfig c={c} isHost={isHost} set={set} parte="franquia" />}
+        {c.mode === 'batizado' && <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>
@@ -142,7 +149,7 @@ export function Lobby({ v }: { v: RoomView }) {
 
       <section className="panel stack lobby-step">
         <h3 className="step"><span>3</span>Regras</h3>
-        {c.mode === 'adivinha' ? <AdivinhaConfig c={c} isHost={isHost} set={set} parte="regras" /> : <>
+        {c.mode === 'adivinha' ? <AdivinhaConfig c={c} isHost={isHost} set={set} parte="regras" /> : c.mode === 'batizado' ? <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
           <Switch id="onSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
             O resultado mostra só a contagem, sem quem votou em quem. Vale pra todas as votações, inclusive as do Draft.
           </Switch>
@@ -155,7 +162,7 @@ export function Lobby({ v }: { v: RoomView }) {
       <CustomsPanel v={v} />
 
       <div className="start-bar" id="onStartBar">
-        <span className="resumo"><b>{resumo(c)}</b><small className="mute">{v.players.length} {v.players.length === 1 ? 'jogador' : 'jogadores'}{v.players.length < 2 && isHost ? ' · mande o link pros amigos entrarem' : ''}</small></span>
+        <span className="resumo"><b>{resumo(c)}</b><small className="mute">{v.players.length} {v.players.length === 1 ? 'jogador' : 'jogadores'}{v.players.length < 2 && isHost ? ' · mande o link pros amigos entrarem' : ''}{c.mode === 'batizado' && v.players.length >= 2 && v.players.length < BAT_MIN_JOGADORES ? ` · o Batizado precisa de ${BAT_MIN_JOGADORES}` : ''}</small></span>
         {isHost && <button className="btn main big" id="onStart" onClick={host.start}>Começar</button>}
       </div>
     </div>
