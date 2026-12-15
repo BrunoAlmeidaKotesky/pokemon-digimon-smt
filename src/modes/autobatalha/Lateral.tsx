@@ -3,14 +3,12 @@
 // Traço: hexágono na forma do degrau (bronze, prata, ouro, prisma) com a cor do traço, os degraus com o atual em
 // destaque e a barra até o próximo. Passar o mouse destaca no tabuleiro as unidades do traço; o botão ao lado abre a
 // lista dos campeões dele (os seus destacados).
-// No celular as duas listas viram faixas compactas (autobatalha.css, data-tela): os traços, hexágono e nome (tocar abre
-// a dica do traço); os jogadores, avatar e vida, com a lista inteira e o dano da luta numa gaveta que abre pelo topo.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Jogador, Partida } from '../../autobatalha/tipos';
 import { acoes } from '../../autobatalha/sessao';
 import { unidadesNoTabuleiro } from '../../autobatalha/partida';
 import { TRACOS, contarTracos, type TracoAtivo } from '../../autobatalha/conteudo';
-import { fecharDica, focarTraco, propsDicaToque, useTracoEmFoco } from './interacao';
+import { fecharDica, focarTraco, propsDica, useTracoEmFoco } from './interacao';
 import { CampeoesDoTraco, type AbaInfo } from './Info';
 import { Foto, MarcaDegrau, avatarDe, corTraco } from './comum';
 
@@ -44,14 +42,11 @@ export function ListaTracos({ tracos, vazio, verCampeoes, aberto }: {
         const tr = TRACOS[t.id]!;
         const ativo = t.nivel >= 0;
         const prox = tr.degraus.find(d => d > t.n);
-        const pd = propsDicaToque({ tipo: 'traco', id: t.id, n: t.n, nivel: t.nivel });
+        const pd = propsDica({ tipo: 'traco', id: t.id, n: t.n, nivel: t.nivel });
         return (
           <li key={t.id} className={'ab-traco' + (ativo ? ' ativo' : '') + (foco === t.id ? ' foco' : '')} data-traco={t.id} style={corTraco(t.id)}
             onPointerEnter={e => { pd.onPointerEnter(e); focarTraco(t.id); }}
             onPointerLeave={() => { pd.onPointerLeave(); focarTraco(null); }}
-            onPointerDown={pd.onPointerDown}
-            // no toque, tocar no traço abre a dica dele (o botão da lista de campeões continua sendo só dele)
-            onClick={e => { if (!(e.target as Element).closest('button')) pd.onClick(e); }}
             onContextMenu={pd.onContextMenu}>
             <MarcaDegrau id={t.id} n={t.n} nivel={t.nivel} total={tr.degraus.length} />
             <span className="nm">{tr.nome}</span>
@@ -137,8 +132,7 @@ export function Tracos({ j, eu, abrirInfo }: { j: Jogador; eu: Jogador; abrirInf
   );
 }
 
-/** `fechar`: no celular a lista inteira é uma gaveta; aí ela ganha o botão de fechar e fecha ao escolher um jogador. */
-export function Jogadores({ partida, olhando, fechar, children }: { partida: Partida; olhando: string | null; fechar?: () => void; children?: ReactNode }) {
+export function Jogadores({ partida, olhando, children }: { partida: Partida; olhando: string | null; children?: ReactNode }) {
   const vivo = (j: Jogador) => (j.vida > 0 && j.colocacao == null) || j.colocacao === 1;
   const ordem = [...partida.jogadores].sort((a, b) => Number(vivo(b)) - Number(vivo(a)) || b.vida - a.vida || (a.colocacao ?? 9) - (b.colocacao ?? 9));
   const conf = partida.confrontos.find(c => c.includes(partida.voce));
@@ -149,7 +143,6 @@ export function Jogadores({ partida, olhando, fechar, children }: { partida: Par
   return (
     <aside id="abJogadores" className="ab-lado ab-jogadores" aria-label="Jogadores">
       <h3>Jogadores</h3>
-      {fechar && <button type="button" id="abJogFechar" className="ab-ico ab-gaveta-fechar" aria-label="Fechar a lista de jogadores" onClick={fechar}>×</button>}
       <ol>
         {ordem.map(j => {
           const eu = j.id === partida.voce;
@@ -159,7 +152,7 @@ export function Jogadores({ partida, olhando, fechar, children }: { partida: Par
             <li key={j.id}>
               <button type="button" className={'ab-jog' + (eu ? ' eu' : '') + (fora ? ' fora' : '') + (j.id === vendo ? ' vendo' : '') + (j.id === adv ? ' adv' : '') + (pronto ? ' pronto' : '') + (j.ausente && !fora ? ' ausente' : '')}
                 data-jogador={j.id} aria-pressed={j.id === vendo} title={(eu ? 'Seu tabuleiro' : `Ver o tabuleiro de ${j.nome}`) + (pronto ? ' (pronto pra luta)' : '')}
-                onClick={() => { acoes.olhar(eu ? null : j.id); fechar?.(); }}>
+                onClick={() => acoes.olhar(eu ? null : j.id)}>
                 {pronto && (
                   <span className="ab-jog-pronto" title="Votou pronto">
                     <span className="ab-sr">pronto</span>

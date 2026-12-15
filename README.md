@@ -236,8 +236,8 @@ node node_modules/@playwright/test/cli.js test
 - **Vitest** (`*.test.ts` ao lado do código): fontes, lógica pura e sala online. O `fetch` é falso
   (`src/sources/test-utils.ts`) e responde com `tests/fixtures/`.
 - **Playwright** (`tests/*.spec.ts`): o site buildado, sem internet. `tests/helpers.ts` intercepta todas as APIs com as
-  fixtures e troca toda imagem externa por um PNG cinza. Roda no tamanho de computador (1280px); o layout de celular
-  tem só o essencial em `tests/celular.spec.ts` (390×844 com toque: cabeçalho, abas, rolagem lateral, rodada na tela).
+  fixtures e troca toda imagem externa por um PNG cinza. Roda só no tamanho de computador (1280px): é um site pessoal,
+  o layout de celular não tem teste próprio.
 - **Fumaça no site publicado** (`tests/real/`): APIs de verdade, roda à parte com
   `node node_modules/@playwright/test/cli.js test -c playwright.real.config.ts`.
 

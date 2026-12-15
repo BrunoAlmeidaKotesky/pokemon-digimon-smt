@@ -12,43 +12,18 @@
   --pokemon:#ff5a4f; --digimon:#4f9bff; --smt:#b866e8; --persona:#e879d6; --jojo:#3fd39a; --ygo:#ff8a4c; --bakugan:#3cc8e6; --lol:#9a92ff; --overwatch:#9fb5d0; --deadlock:#c9cc5e; --ff:#86d95a; --zelda:#5eead4; --brainrot:#d4f02f; --minecraft:#c9a27a; --kamenrider:#eab0a9; --sujimon:#ff6fb5; --gold:#ffc23d;
 }}
 *{box-sizing:border-box}
-/* .stack, .panel e outros definem display: sem isto o atributo hidden não escondia (o painel do campeonato ficava na tela) */
-[hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--body)}
-.wrap{max-width:980px;margin:0 auto;padding:16px 16px 40px}
-header{margin-bottom:10px}
-h1{font:700 26px/1.1 var(--display);margin:0 0 6px;letter-spacing:.5px;text-transform:uppercase}
-/* faixa das franquias: nome na cor de cada uma e a contagem; no celular, uma linha que rola de lado (botão abre tudo) */
-.frs{display:flex;align-items:flex-start;gap:4px}
-#status{flex:1;min-width:0;font-size:12px;line-height:1.6;color:var(--mute)}
-.st-fr{--c:var(--mute);white-space:nowrap}
-.st-fr b{color:var(--c)}
-.st-fr .n{font-variant-numeric:tabular-nums}
-.st-fr .carregando{font-style:italic}
-.st-fr .falhou{color:var(--bad);font-weight:600}
-.frs-mais{display:none;flex:none;place-items:center;width:40px;height:40px;margin:-10px -10px -10px 0;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer}
-.frs-mais svg{width:14px;height:14px}
-.frs.aberta .frs-mais svg{transform:rotate(180deg)}
-.frs-mais:focus-visible{outline:2px solid var(--fg);outline-offset:-6px}
-/* abas numa linha só; se não couberem, a faixa rola de lado (a linha de baixo é sombra pra não ser cortada pela rolagem) */
-nav{position:relative;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;box-shadow:inset 0 -2px 0 var(--line);margin-bottom:16px}
-nav::-webkit-scrollbar{display:none}
-nav button{flex:none;font:600 13px var(--display);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;background:none;border:0;color:var(--mute);padding:10px;cursor:pointer;border-bottom:3px solid transparent}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;margin-bottom:14px}
+h1{font:700 26px/1.1 var(--display);margin:0;letter-spacing:.5px;text-transform:uppercase}
+h1 .p{color:var(--pokemon)} h1 .d{color:var(--digimon)} h1 .s{color:var(--smt)} h1 .pe{color:var(--persona)} h1 .j{color:var(--jojo)} h1 .y{color:var(--ygo)} h1 .b{color:var(--bakugan)} h1 .l{color:var(--lol)} h1 .o{color:var(--overwatch)} h1 .dl{color:var(--deadlock)} h1 .ff{color:var(--ff)} h1 .ze{color:var(--zelda)} h1 .br{color:var(--brainrot)} h1 .mc{color:var(--minecraft)} h1 .kr{color:var(--kamenrider)} h1 .sj{color:var(--sujimon)}
+#status{font-size:12px;color:var(--mute)}
+nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin-bottom:16px}
+nav button{font:600 14px var(--display);text-transform:uppercase;letter-spacing:.6px;background:none;border:0;color:var(--mute);padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
 nav button.on{color:var(--fg);border-bottom-color:var(--fg)}
-nav button:focus-visible{outline:2px solid var(--fg);outline-offset:-3px}
-@media (hover:hover){nav button:hover{color:var(--fg)}}
-nav.mais-dir{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
-nav.mais-esq{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent)}
-nav.mais-esq.mais-dir{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
 button,select{font:inherit;color:inherit}
-button{touch-action:manipulation}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer}
-@media (hover:hover){.btn:hover{border-color:var(--fg)}}
-.btn:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
-:where(.wrap>:not(#autobatalha)) .btn:disabled{opacity:.5;cursor:default}
-:where(.wrap>:not(#autobatalha)) .btn:disabled:hover{border-color:var(--line)}
-:where(.wrap>:not(#autobatalha)) .btn.main:disabled:hover{border-color:var(--fg)}
+.btn:hover{border-color:var(--fg)}
 .btn.main{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
 select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
 .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
@@ -56,8 +31,7 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
 .hint{font-size:12px;color:var(--mute);text-align:center}
 .spinbar{display:flex;justify-content:center;margin:2px 0 6px}
 .spin{display:inline-flex;align-items:center;gap:10px;background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:6px 18px 6px 6px;font:700 15px var(--display);text-transform:uppercase;letter-spacing:.6px;cursor:pointer}
-.spin:focus-visible{border-color:var(--gold);outline:none}
-@media (hover:hover){.spin:hover{border-color:var(--gold)}}
+.spin:hover,.spin:focus-visible{border-color:var(--gold);outline:none}
 .spin svg{width:38px;height:38px;flex:none}
 .spin:disabled{cursor:default;opacity:.85}
 body.spinning .spin svg .wheel{animation:rot .5s linear infinite;transform-origin:20px 20px}
@@ -70,10 +44,7 @@ body.spinning .card{cursor:default}
 .vs{align-self:center;font:700 22px var(--display);color:var(--mute);flex:none}
 .card{--c:var(--line);position:relative;flex:1 1 0;min-width:0;max-width:400px;background:var(--panel);border:2px solid var(--line);border-top:5px solid var(--c);border-radius:10px;padding:6px 6px 10px;cursor:pointer;text-align:center;transition:transform .12s, box-shadow .12s, border-color .12s}
 .card[data-fr=pokemon]{--c:var(--pokemon)} .card[data-fr=digimon]{--c:var(--digimon)} .card[data-fr=smt]{--c:var(--smt)} .card[data-fr=persona]{--c:var(--persona)} .card[data-fr=jojo]{--c:var(--jojo)} .card[data-fr=ygo]{--c:var(--ygo)} .card[data-fr=bakugan]{--c:var(--bakugan)} .card[data-fr=lol]{--c:var(--lol)} .card[data-fr=overwatch]{--c:var(--overwatch)} .card[data-fr=deadlock]{--c:var(--deadlock)} .card[data-fr=ff]{--c:var(--ff)} .card[data-fr=zelda]{--c:var(--zelda)} .card[data-fr=brainrot]{--c:var(--brainrot)} .card[data-fr=minecraft]{--c:var(--minecraft)} .card[data-fr=kamenrider]{--c:var(--kamenrider)} .card[data-fr=sujimon]{--c:var(--sujimon)}
-.card:focus-visible{transform:translateY(-3px);border-color:var(--c);box-shadow:0 8px 20px -10px var(--c);outline:none}
-@media (hover:hover){.card:hover{transform:translateY(-3px);border-color:var(--c);box-shadow:0 8px 20px -10px var(--c)}}
-.card{-webkit-tap-highlight-color:transparent}
-.arena>p{grid-column:1/-1}
+.card:hover,.card:focus-visible{transform:translateY(-3px);border-color:var(--c);box-shadow:0 8px 20px -10px var(--c);outline:none}
 .card .img{aspect-ratio:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px;border-radius:6px;background:radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--c) 14%, transparent), transparent 75%)}
 .card img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
 .card .name{display:block;margin-top:4px;font:700 18px/1.2 var(--display);overflow-wrap:anywhere}
@@ -97,7 +68,7 @@ body.spinning .card{cursor:default}
 .match.champ{border-color:var(--gold)}
 .slot{--c:var(--line);display:flex;align-items:center;gap:6px;height:26px;padding-right:6px;border-left:4px solid var(--c);font-size:12px}
 .slot+.slot{border-top:1px solid var(--line)}
-.slot[data-fr=pokemon]{--c:var(--pokemon)}.slot[data-fr=digimon]{--c:var(--digimon)}.slot[data-fr=smt]{--c:var(--smt)}.slot[data-fr=persona]{--c:var(--persona)}.slot[data-fr=jojo]{--c:var(--jojo)}.slot[data-fr=ygo]{--c:var(--ygo)}.slot[data-fr=bakugan]{--c:var(--bakugan)}.slot[data-fr=lol]{--c:var(--lol)}.slot[data-fr=overwatch]{--c:var(--overwatch)}.slot[data-fr=deadlock]{--c:var(--deadlock)}.slot[data-fr=ff]{--c:var(--ff)}.slot[data-fr=zelda]{--c:var(--zelda)}.slot[data-fr=brainrot]{--c:var(--brainrot)}.slot[data-fr=minecraft]{--c:var(--minecraft)}.slot[data-fr=kamenrider]{--c:var(--kamenrider)}.slot[data-fr=sujimon]{--c:var(--sujimon)}
+.slot[data-fr=pokemon]{--c:var(--pokemon)}.slot[data-fr=digimon]{--c:var(--digimon)}.slot[data-fr=smt]{--c:var(--smt)}.slot[data-fr=jojo]{--c:var(--jojo)}.slot[data-fr=ygo]{--c:var(--ygo)}.slot[data-fr=bakugan]{--c:var(--bakugan)}.slot[data-fr=sujimon]{--c:var(--sujimon)}
 .slot .th{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center}
 .slot .th img{width:24px;height:24px;object-fit:contain}
 .slot .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -108,51 +79,14 @@ h2,h3{font-family:var(--display);margin:0 0 6px}
 ol,ul{padding-left:20px;margin:0}
 .mute{color:var(--mute)}
 .records{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
-@media (max-width:640px),(orientation:landscape) and (max-height:520px){
-  /* franquias numa linha que rola de lado; o botão da ponta abre a lista inteira */
-  .frs-mais{display:grid}
-  .frs:not(.aberta) #status{white-space:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
-  .frs:not(.aberta) #status::-webkit-scrollbar{display:none}
-}
 @media (max-width:560px){
-  .wrap{padding:12px 12px 32px}
-  h1{font-size:22px}
-  nav{margin-bottom:12px}
-  :where(.wrap>:not(#autobatalha)) .panel{padding:12px}
-  .arena{margin:8px 0}
-  .arena.two{gap:6px}.arena.two .vs{font-size:13px}
+  .arena.two{gap:8px}.arena.two .vs{font-size:14px}
   .card{padding:4px 4px 8px}.card .name{font-size:15px}
-  /* Trio no celular: as três lado a lado, sem VS, pra rodada caber na tela */
-  .arena.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.arena.three .vs{display:none}
-  .arena.three .card{max-width:none;padding:3px 3px 6px}
-  .arena.three .card .name{font-size:13px;line-height:1.15}
-  .arena.three .card .fr{font-size:10px;letter-spacing:.4px}
-  .arena.three .card .top{font-size:11px;padding:0 2px 2px}
-  .arena.three .card .img{font-size:11px}
+  .arena.three{flex-direction:column;align-items:center}.arena.three .card{width:100%;max-width:340px}.arena.three .vs{display:none}
   /* Quarteto no celular: grade 2×2, sem VS, cartas menores */
   .arena.four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.arena.four .vs{display:none}
   .arena.four .card{max-width:none}.arena.four .card .name{font-size:14px}
-  /* seletores dos lados em duas colunas, sem o "VS" solto no fim da linha */
-  .bar.lados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .bar.lados .vsx{display:none}
-  .bar.lados select{width:100%;min-width:0}
-  .bar.lados.n2 .btn,.bar.lados.n4 .btn{grid-column:1/-1;justify-self:start}
-  .spinbar{margin:0 0 4px}
-  /* segmentado: os botões dividem a linha (sem sobrar um botão sozinho na linha de baixo com um vazio do lado) */
-  :where(.wrap>:not(#autobatalha)) .seg button{flex:1 1 auto}
-  .cat-grupo .seg{display:flex;width:100%}
   .meter{grid-template-columns:80px 1fr 80px}
-  .bk-inner{gap:20px}.bk-col{width:150px}
-  /* carta do campeão: sozinha na linha, não precisa da largura toda */
-  #champRow .card,#onCupEnd .card{max-width:260px}
-}
-/* celular deitado: a carta não pode ficar mais alta que a tela */
-@media (orientation:landscape) and (max-height:520px){
-  .wrap{padding-top:10px}
-  h1{font-size:20px;margin-bottom:4px}
-  nav{margin-bottom:10px}
-  .arena .card,.rank-now .card,.adv-fim .card{max-width:max(150px,calc(100vh - 130px));max-width:max(150px,calc(100dvh - 130px))}
-  .arena.four .card{max-width:max(130px,calc(100dvh - 150px))}
 }
 @media (prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}body.spinning .spin svg .wheel,.card.picked{animation:none}}
 
@@ -553,29 +487,3 @@ body.spinning-online #online button.rank-slot{cursor:default}
   #catCount{flex-basis:100%}
 }
 @media (prefers-reduced-motion:reduce){.cat-row,.lin-card{transition:none}}
-
-/* ---------- telas de toque ---------- */
-/* toque: alvos de pelo menos 40px e campos com letra de 16px (menor que isso o iPhone dá zoom ao focar).
-   A Autobatalha cuida do próprio tamanho. */
-@media (pointer:coarse){
-  nav button{padding:13px 12px;font-size:14px}
-  :where(.wrap>:not(#autobatalha)) :is(.btn,select){min-height:40px}
-  :where(.wrap>:not(#autobatalha)) .btn.mini{min-height:40px;padding:4px 12px}
-  #catalog .btn.mini{min-height:36px}
-  :where(.wrap>:not(#autobatalha)) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=file],.code-input,.name-field *,.adv-campo *,.stepper *)){font-size:16px!important}
-  :where(.wrap>:not(#autobatalha)) input:not([type=checkbox],[type=radio],[type=file],[type=number]){min-height:40px}
-  :where(.wrap>:not(#autobatalha)) .seg button{min-height:40px}
-  :where(.wrap>:not(#autobatalha)) .stepper button{min-width:44px;min-height:40px}
-  .fr-toggle,.fr-add,.chip{min-height:40px}
-  .chip .x{min-width:32px;min-height:32px;margin-right:-6px}
-  .draft-frs .btn.mini{min-width:40px;min-height:40px}
-  .custom-items .x{width:32px;height:32px}
-  /* Catálogo: controles do planejamento, que são muitos por linha, com 36px */
-  .cat-fr,.cat-aba-cls{min-height:40px}
-  .custo-b{width:36px;height:36px;font-size:14px}
-  .cls-add,.lin-nova-row,.ult-add,.lin-selo,.ult-selo,.cls-opt,.cls-fr-btn,.lin-ok,.lin-de{min-height:36px}
-  .cls-chip button{width:32px;height:32px}
-  .cat-custo{gap:4px}
-  .cat-tags{gap:6px}
-  :where(.wrap>:not(#autobatalha)) summary{padding:8px 0}
-}

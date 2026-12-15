@@ -142,14 +142,9 @@ export interface LinhaClassico {
 export function TabelaClassico({ grupo, linhas }: { grupo: Grupo; linhas: LinhaClassico[] }) {
   if (!linhas.length) return null;
   const n = grupo.colunas.length + 1;
-  // no celular cada chute vira um bloco com as pistas em grade (sem rolar de lado): até 5 por linha, em 1 ou 2 linhas;
-  // em tela bem estreita (menos de 360px), até 4 por linha
-  const k = n - 1;
-  const porLinha = k <= 5 ? k : Math.ceil(k / 2);
-  const porLinhaEstreita = k <= 4 ? k : k <= 8 ? Math.ceil(k / 2) : Math.ceil(k / 3);
   return (
     <div className="adv-tabela-wrap">
-      <table className={'adv-tabela' + (n > 8 ? ' muitas' : '')} id="advTabela" style={{ ['--n' as string]: n, ['--por-linha' as string]: porLinha, ['--por-linha-estreita' as string]: porLinhaEstreita } as CSSProperties}>
+      <table className={'adv-tabela' + (n > 8 ? ' muitas' : '')} id="advTabela" style={{ ['--n' as string]: n } as CSSProperties}>
         <thead><tr><th>Personagem</th>{grupo.colunas.map(c => <th key={c.id} data-col={c.id}>{c.rotulo}</th>)}</tr></thead>
         <tbody>
           {linhas.map(l => l.it && l.pistas ? (
@@ -161,7 +156,7 @@ export function TabelaClassico({ grupo, linhas }: { grupo: Grupo; linhas: LinhaC
                 </div>
               </td>
               {l.pistas.map((p, i) => (
-                <td key={i} className={'adv-c ' + p.c + (p.s ? ' seta ' + p.s : '')} data-cor={p.c} data-seta={p.s} data-rotulo={grupo.colunas[i]?.rotulo} title={explicar(p)}>
+                <td key={i} className={'adv-c ' + p.c + (p.s ? ' seta ' + p.s : '')} data-cor={p.c} data-seta={p.s} title={explicar(p)}>
                   {p.s && <Seta dir={p.s} />}
                   <span className="adv-v">{p.t}</span>
                   {p.s && <span className="sr">{p.s === 'cima' ? ' (mais alto)' : ' (mais baixo)'}</span>}

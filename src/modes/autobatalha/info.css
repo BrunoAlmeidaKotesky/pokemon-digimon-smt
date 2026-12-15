@@ -87,27 +87,3 @@
 .ab-info-regras section{min-width:0}
 .ab-info-regras ul{margin:0;padding-left:calc(18px * var(--k, 1));display:grid;gap:calc(4px * var(--k, 1))}
 .ab-info-regras .ab-info-venda{margin-top:calc(6px * var(--k, 1))}
-
-/* >>> celular */
-/* ---------- celular (data-tela no #autobatalha, ver autobatalha.css): tela cheia, uma coluna, alvos maiores ---------- */
-.ab-info{height:min(88dvh, calc(860px * var(--k, 1)))}
-#autobatalha[data-tela] .ab-info{width:100%;height:100dvh}
-#autobatalha[data-tela] .ab-info-cab{gap:6px 10px;padding:6px 10px}
-#autobatalha[data-tela] .ab-info h2{font-size:17px}
-#autobatalha[data-tela] .ab-info-abas{flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none}
-#autobatalha[data-tela] .ab-info-aba{flex:none;min-height:38px;padding:0 12px;white-space:nowrap}
-#autobatalha[data-tela="pe"] .ab-info-cab .btn{order:1}
-#autobatalha[data-tela="pe"] .ab-info-abas{order:2;flex:1 0 100%}
-#autobatalha[data-tela] .ab-info-corpo{padding:4px 10px 16px}
-#autobatalha[data-tela] .ab-info-busca{gap:4px 10px;padding:8px 0}
-#autobatalha[data-tela] .ab-info-busca input{flex:1 1 100%;font-size:16px}
-#autobatalha[data-tela] :is(.ab-info-tracos,.ab-info-regras,.ab-info-comp){grid-template-columns:minmax(0,1fr)}
-#autobatalha[data-tela="deitado"] :is(.ab-info-tracos,.ab-info-regras){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
-#autobatalha[data-tela] .ab-ct{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
-#autobatalha[data-tela] .ab-ct-c .onde{font-size:10px}
-#autobatalha[data-tela] .ab-info-receitas th,#autobatalha[data-tela] .ab-info-receitas td{width:70px;min-width:70px;padding:4px 2px}
-#autobatalha[data-tela] .ab-info-receitas .ab-item{width:38px;height:38px}
-#autobatalha[data-tela] .ab-info-receitas th .ab-item{width:28px;height:28px}
-#autobatalha[data-tela] .ab-info-tabela th,#autobatalha[data-tela] .ab-info-tabela td{padding:6px 8px}
-#autobatalha[data-tela] .ab-info-rolar{touch-action:pan-x pan-y;overscroll-behavior-x:contain}
-/* <<< celular */
