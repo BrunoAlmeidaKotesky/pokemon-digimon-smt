@@ -86,6 +86,9 @@ test('Draft de 2 rodadas e 3 franquias, do começo ao fim, com repetido refeito 
         await expect(p.locator('#onNotice')).not.toContainText(repetido!);
         for (const nome of ['Ana', 'Beto', 'Caio']) await expect(p.locator('#onNotice')).not.toContainText(nome);
         await expect(p.locator('#onDraftAsk')).toContainText(fr);
+        // a explicação também aparece junto das cartas, sem entregar o personagem nem quem escolheu
+        await expect(p.locator('#onDraftRedo')).toContainText(`Escolha de novo: ${fr}.`);
+        await expect(p.locator('#onDraftRedo')).not.toContainText(repetido!);
       }
       // todo mundo refaz aquela franquia com opções novas, sem o repetido
       const ops = await Promise.all(todos.map(opcoes));
