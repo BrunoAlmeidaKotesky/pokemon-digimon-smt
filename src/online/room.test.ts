@@ -95,6 +95,7 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       rank: { size: 10, frs: ['pokemon', 'digimon'], mix: false },
       adivinha: { grupo: 'lol', submodo: 'classico', rodadas: 5, tempo: 40 },
       batizado: { frs: ['pokemon', 'digimon'], rodadas: 3, tempo: 60 },
+      desenho: { frs: ['pokemon', 'digimon'], tipos: ['tema'], rodadas: 2, tempo: 90, olhar: 5 },
     });
   });
 

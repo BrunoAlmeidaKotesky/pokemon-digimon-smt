@@ -1,0 +1,364 @@
+import { useEffect, useRef, useState } from 'react';
+import type { DesenhoView, OnlineConfig, RoomView, TipoDesenho } from '../../online/types';
+import { host, online, player } from '../../online/runtime';
+import { DES_BONUS, DES_MIN_JOGADORES, DES_OLHAR, DES_RODADAS, DES_TEMPOS, DES_TIPOS, MAX_CHAT, desPartidas, desSettings, rotuloTipo } from '../../online/desenho';
+import { arte, useArtes } from '../../online/artes';
+import { frColor, label } from '../../state/app';
+import { resolveImg } from '../../customs/store';
+import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Controls';
+import { Card } from '../../components/Card';
+import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
+import { useAgora } from '../adivinha/relogio';
+import { useSpinAnim } from './useSpinAnim';
+import './desenho.css';
+
+const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
+const pontosTxt = (n: number) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
+const votosTxt = (n: number) => `${n} ${n === 1 ? 'voto' : 'votos'}`;
+const tempoTxt = (n: number) => (n > 0 ? `${n} s` : 'Sem limite');
+const tiposTxt = (ts: readonly TipoDesenho[]) => ts.map(rotuloTipo).join(' + ');
+
+/** Liga ou desliga um tipo, na ordem da tela; o último ligado não sai. */
+function alternarTipo(lista: readonly TipoDesenho[], t: TipoDesenho): TipoDesenho[] {
+  const novo = lista.includes(t) ? lista.filter(x => x !== t) : [...lista, t];
+  return novo.length ? DES_TIPOS.map(x => x.id).filter(id => novo.includes(id)) : [...lista];
+}
+
+/** Lobby do Desenho: franquias, tipos (dá pra marcar vários), rodadas, tempo, tempo de olhar (Memória) e voto secreto. */
+export function DesenhoConfig({ c, isHost, set, frs, parte }: {
+  c: OnlineConfig; isHost: boolean; set: (p: Partial<OnlineConfig>) => void; frs: string[]; parte: 'franquia' | 'regras';
+}) {
+  const d = desSettings(c.desenho);
+  const mudar = (p: Partial<OnlineConfig['desenho']>) => set({ desenho: { ...d, ...p } });
+  if (parte === 'franquia') {
+    return (
+      <div className="stack" id="onDesCfg">
+        <div className="fr-toggles" id="onDesFr">
+          {frs.map(k => (
+            <FranchiseToggle key={k} k={k} id={'onDes_' + k} disabled={!isHost} checked={d.frs.includes(k)}
+              onChange={on => mudar({ frs: on ? frs.filter(x => x === k || d.frs.includes(x)) : d.frs.filter(x => x !== k) })} />
+          ))}
+        </div>
+        <p className="mute" style={{ margin: 0, fontSize: 13 }}>De onde sai o personagem a desenhar. Com várias, cada partida sorteia uma.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="stack" id="onDesRegras">
+      <div className="des-tipos" id="onDesTipos" role="group" aria-label="Tipos">
+        {DES_TIPOS.map(x => {
+          const on = d.tipos.includes(x.id);
+          const ultimo = on && d.tipos.length === 1;
+          return (
+            <button key={x.id} type="button" role="checkbox" aria-checked={on} data-tipo={x.id} className={'des-tipo' + (on ? ' on' : '')}
+              disabled={!isHost || ultimo} title={isHost && ultimo ? 'Pelo menos um tipo fica ligado' : undefined}
+              onClick={() => mudar({ tipos: alternarTipo(d.tipos, x.id) })}>
+              <span className="ck" aria-hidden="true">{on ? '✓' : ''}</span>
+              <b>{x.rotulo}</b>
+              <small>{x.desc}</small>
+            </button>
+          );
+        })}
+      </div>
+      <div className="row-label"><span>Rodadas</span>
+        <Stepper id="onDesRodadas" ariaLabel="Rodadas" value={d.rodadas} min={DES_RODADAS.min} max={DES_RODADAS.max} disabled={!isHost} onChange={rodadas => mudar({ rodadas })} />
+      </div>
+      <div className="row-label"><span>Tempo pra desenhar</span>
+        <Segmented id="onDesTempo" ariaLabel="Tempo pra desenhar" value={d.tempo} disabled={!isHost} options={DES_TEMPOS.map(n => ({ value: n, label: tempoTxt(n) }))} onChange={tempo => mudar({ tempo })} />
+      </div>
+      {d.tipos.includes('memoria') && (
+        <div className="row-label"><span>Memória: a imagem fica</span>
+          <Segmented id="onDesOlhar" ariaLabel="Segundos que a imagem fica na tela" value={d.olhar} disabled={!isHost} options={DES_OLHAR.map(n => ({ value: n, label: `${n} s` }))} onChange={olhar => mudar({ olhar })} />
+        </div>
+      )}
+      <Switch id="onDesSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
+        O resultado mostra só quantos votos cada desenho teve, sem quem votou em quem.
+      </Switch>
+      <p className="mute" style={{ margin: 0, fontSize: 13 }}>
+        Todo mundo desenha o mesmo personagem; depois todos votam no melhor desenho, sem saber de quem é cada um (vale votar no seu).
+        Empate vai pra roleta. Cada voto vale 1 ponto e o desenho vencedor ganha mais {DES_BONUS}. Com vários tipos, cada rodada passa por todos eles.
+        Tem chat o tempo todo. Precisa de pelo menos {DES_MIN_JOGADORES} jogadores.
+      </p>
+    </div>
+  );
+}
+
+/** Resumo do lobby: "Desenho · Tema + Memória · Pokémon · 2 rodadas (4 partidas) · 90 s pra desenhar". */
+export function resumoDesenho(c: OnlineConfig): string {
+  const d = desSettings(c.desenho);
+  const frs = d.frs.length ? d.frs.map(label).join(' + ') : 'marque uma franquia';
+  const partidas = d.tipos.length > 1 ? ` (${desPartidas(d)} partidas)` : '';
+  return `Desenho · ${tiposTxt(d.tipos)} · ${frs} · ${rodadasTxt(d.rodadas)}${partidas} · ${d.tempo > 0 ? `${d.tempo} s pra desenhar` : 'sem limite de tempo'}`;
+}
+
+/** Quanto falta (ms) no relógio do passo, contado a partir da última visão que chegou do host; null = sem relógio. */
+function useResta(g: DesenhoView): number | null {
+  const agora = useAgora();
+  const tem = g.passo === 'olhar' || (g.passo === 'desenhar' && (g.tempo > 0 || g.encerrando));
+  return tem ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
+}
+
+function Relogio({ ms, id }: { ms: number; id: string }) {
+  const seg = Math.ceil(ms / 1000);
+  return <span className={'des-seg' + (seg <= 10 ? ' pouco' : '')} id={id}>{seg} s</span>;
+}
+
+/** Partida: o que desenhar, o quadro, a votação, o resultado, o chat e o placar. */
+export function DesenhoPlay({ v }: { v: RoomView }) {
+  useArtes();
+  const g = v.game as DesenhoView;
+  const isHost = v.me === v.hostId;
+  // empate: a roleta anima igual em todos os aparelhos; o vencedor só aparece quando ela para
+  const anim = useSpinAnim(g.resultado?.giro ?? null, v.code);
+  const nome = (id: string | null) => (id ? v.players.find(p => p.id === id)?.name ?? '?' : '');
+  return (
+    <div className="stack" id="onDes" data-passo={g.passo} data-partida={g.partida} data-tipo={g.tipo}>
+      <p className="draft-round" id="onDesPartida">
+        {g.passo === 'fim' ? 'Placar final' : <>Partida {g.partida} de {g.partidas} · <span className="mute" id="onDesTipo">{rotuloTipo(g.tipo)}</span></>}
+      </p>
+      <div className="des-grade">
+        <div className="stack des-principal">
+          {g.passo === 'olhar' && <Olhar g={g} isHost={isHost} />}
+          {g.passo === 'desenhar' && <Desenhar key={g.partida} g={g} isHost={isHost} narrador={nome(g.narrador)} />}
+          {g.passo === 'votar' && <Votar g={g} isHost={isHost} />}
+          {g.passo === 'resultado' && <Resultado g={g} anim={anim} isHost={isHost} host={nome(v.hostId)} />}
+          {g.passo === 'fim' && <Fim g={g} isHost={isHost} />}
+        </div>
+        <Chat g={g} me={v.me} />
+      </div>
+      <Placar g={g} me={v.me} />
+    </div>
+  );
+}
+
+/** Memória: a imagem por uns segundos. */
+function Olhar({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
+  const resta = useResta(g);
+  return (
+    <div className="panel stack des-olhar" id="onDesOlhar">
+      <p className="des-pedido"><b>Memorize!</b> A imagem some em {resta !== null && <Relogio ms={resta} id="onDesTempoResta" />}</p>
+      {g.alvo && <img className="des-alvo-grande" src={resolveImg(g.alvo.img)} alt="" draggable={false} />}
+      {isHost && <div className="bar host-ctl"><button className="btn" id="onDesPular" onClick={host.skip}>Esconder agora</button></div>}
+    </div>
+  );
+}
+
+function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; narrador: string }) {
+  const quadro = useRef<QuadroHandle>(null);
+  const [vazio, setVazio] = useState(true);
+  // mudou depois do último envio: no fim do tempo, manda de novo sozinho
+  const sujo = useRef(true);
+  const auto = useRef(false);
+  const resta = useResta(g);
+  const acabou = resta !== null && resta <= 0;
+  const enviar = () => {
+    const q = quadro.current;
+    if (!q || q.vazio()) return;
+    sujo.current = false;
+    player.desenho(g.partida, q.exportar());
+  };
+  // o tempo está acabando: manda o que tiver (quem não apertou "Enviar" não perde o desenho)
+  useEffect(() => {
+    if (resta === null || resta > 900 || auto.current || !g.desenho) return;
+    auto.current = true;
+    if (sujo.current) enviar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resta]);
+  return (
+    <div className="stack" id="onDesDesenhar">
+      <div className="panel des-pedido-box">
+        <Pedido g={g} narrador={narrador} />
+        <span className="grow" />
+        {g.encerrando && <span className="des-aviso">O host encerrou: mande o que fez!</span>}
+        {resta !== null && <Relogio ms={resta} id="onDesTempoResta" />}
+      </div>
+      {g.desenho
+        ? <>
+            <Quadro id="onDesQuadro" ref={quadro} disabled={acabou} onMudou={() => { sujo.current = true; setVazio(!!quadro.current?.vazio()); }} />
+            <div className="bar des-enviar">
+              <button className="btn main big" id="onDesEnviar" disabled={vazio || acabou} onClick={enviar}>{g.enviei ? 'Mandar de novo' : 'Enviar desenho'}</button>
+              <span className="mute" id="onDesStatus">
+                {g.enviei ? '✓ Enviado. Dá pra mexer e mandar de novo até o tempo acabar. ' : ''}Mandaram {g.enviados.length} de {g.desenhistas}.
+              </span>
+            </div>
+          </>
+        : <p className="mute" id="onDesStatus" style={{ margin: 0 }}>Mandaram {g.enviados.length} de {g.desenhistas}.</p>}
+      {isHost && (
+        <div className="bar host-ctl">
+          <button className="btn" id="onDesEncerrar" disabled={g.encerrando} title="Todo mundo tem 3 segundos pra mandar o que fez" onClick={host.skip}>
+            {g.encerrando ? 'Encerrando…' : 'Encerrar desenho'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** O que desenhar, por tipo (e o personagem pro narrador). */
+function Pedido({ g, narrador }: { g: DesenhoView; narrador: string }) {
+  if (g.tipo === 'tema' && g.tema) {
+    return <p className="des-pedido" id="onDesPedido">Desenhe: <b>{g.tema.name}</b> <span className="des-fr" style={{ ['--c' as string]: frColor(g.tema.fr) }}>{label(g.tema.fr)}</span></p>;
+  }
+  if (g.tipo === 'narracao') {
+    if (g.souNarrador && g.alvo) {
+      return (
+        <div className="des-narrador" id="onDesPedido">
+          <img src={resolveImg(g.alvo.img)} alt="" draggable={false} />
+          <p className="des-pedido">Você narra: <b>{g.alvo.name}</b> <span className="des-fr" style={{ ['--c' as string]: frColor(g.alvo.fr) }}>{label(g.alvo.fr)}</span><br />
+            <span className="mute">Descreva no chat pros outros desenharem, sem dizer o nome (se escrever, ele some).</span></p>
+        </div>
+      );
+    }
+    return <p className="des-pedido" id="onDesPedido">Desenhe o que <b>{narrador || 'o narrador'}</b> descrever no chat.</p>;
+  }
+  return <p className="des-pedido" id="onDesPedido">Desenhe o que você viu!</p>;
+}
+
+/** Imagem de um desenho (chega à parte); enquanto não chega, um quadro vazio. */
+function Arte({ partida, chave }: { partida: number; chave: string }) {
+  const src = arte(partida, chave);
+  return src ? <img src={src} alt="" draggable={false} /> : <span className="des-carregando">carregando…</span>;
+}
+
+function Votar({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
+  return (
+    <div className="stack" id="onDesVotar">
+      <div className="panel des-pedido-box">
+        <p className="des-pedido">
+          {g.tipo === 'tema' && g.tema ? <>Tema: <b>{g.tema.name}</b>. Vote no melhor desenho.</> : g.tipo === 'memoria' ? 'Vote em quem chegou mais perto.' : 'Vote no desenho que mais parece com o que foi narrado.'}
+        </p>
+        {g.alvo && g.tipo !== 'tema' && <figure className="des-original"><img src={resolveImg(g.alvo.img)} alt="" /><figcaption>o original</figcaption></figure>}
+      </div>
+      <div className="des-quadros" id="onDesQuadros">
+        {g.quadros.map(q => (
+          <button key={q.chave} type="button" data-chave={q.chave} disabled={!g.possoVotar}
+            className={'des-tile' + (g.meuVoto === q.chave ? ' mine' : '') + (q.meu ? ' meu' : '')} onClick={() => player.votoDesenho(g.partida, q.chave)}>
+            <Arte partida={g.partida} chave={q.chave} />
+            {q.meu && <span className="tag">seu desenho</span>}
+            {g.meuVoto === q.chave && <span className="tag voto">seu voto</span>}
+          </button>
+        ))}
+      </div>
+      <p className="vote-info" id="onDesVoto" role="status" style={{ margin: 0 }}>
+        {!g.possoVotar ? 'Você entrou no meio da votação: vota na próxima.' : g.meuVoto ? 'Voto registrado (dá pra trocar até todos votarem).' : 'Clique no desenho que você escolhe.'}{' '}
+        <span className="mute">Votaram {g.votaram} de {g.podem}.</span>
+      </p>
+      {isHost && <div className="bar host-ctl"><button className="btn" id="onDesFechar" title="Fecha a votação com os votos que já tem" onClick={host.close}>Encerrar votação</button></div>}
+    </div>
+  );
+}
+
+function Resultado({ g, anim, isHost, host: hostNome }: { g: DesenhoView; anim: ReturnType<typeof useSpinAnim>; isHost: boolean; host: string }) {
+  const r = g.resultado;
+  const show = !!r && anim.done;
+  const venc = g.quadros.find(q => q.chave === r?.vencedor);
+  const ultima = g.partida >= g.partidas;
+  return (
+    <div className="stack" id="onDesResultado">
+      <div className="panel stack">
+        {!show && <p className="des-pedido" id="onDesGirando"><b>Empate! A roleta decide…</b></p>}
+        {show && r && <p className="des-pedido" id="onDesVencedor">
+          {r.como === 'nenhum' && 'Ninguém desenhou nesta partida.'}
+          {r.como === 'unico' && <>Só <b>{venc?.autor}</b> desenhou: venceu direto (+{DES_BONUS}).</>}
+          {r.como === 'votos' && <>O desenho de <b>{venc?.autor}</b> venceu com {votosTxt(venc?.votos ?? 0)} (+{DES_BONUS}).</>}
+          {r.como === 'empate' && <>O desenho de <b>{venc?.autor}</b> venceu na roleta, depois de um empate (+{DES_BONUS}).</>}
+        </p>}
+        {g.alvo && <p className="mute" style={{ margin: 0 }} id="onDesEra">Era <b>{g.alvo.name}</b> ({label(g.alvo.fr)}).</p>}
+      </div>
+      <div className="des-quadros com-original" id="onDesQuadros">
+        {g.alvo && <div className="des-tile original"><img src={resolveImg(g.alvo.img)} alt="" /><span className="autor">o original</span></div>}
+        {g.quadros.map((q, i) => (
+          <div key={q.chave} data-chave={q.chave}
+            className={'des-tile' + (anim.lit === i ? ' lit' : '') + (anim.picked === i ? ' picked' : '') + (show ? (q.chave === r?.vencedor ? ' win' : ' lose') : '')}>
+            <Arte partida={g.partida} chave={q.chave} />
+            {show && <span className="autor">{q.chave === r?.vencedor && '♛ '}{q.autor}{q.meu ? ' (você)' : ''}</span>}
+            {show && q.votos !== null && <span className="info"><b>{votosTxt(q.votos)}</b>{q.quem && q.quem.length > 0 && <span className="who">{q.quem.join(', ')}</span>}</span>}
+          </div>
+        ))}
+      </div>
+      {isHost
+        ? show && <div className="bar host-ctl"><button className="btn main big" id="onDesProxima" onClick={host.next}>{ultima ? 'Ver o placar final' : 'Próxima partida'}</button></div>
+        : show && <p className="mute" style={{ margin: 0 }}>Esperando {hostNome} (host) continuar…</p>}
+    </div>
+  );
+}
+
+function Fim({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
+  const max = Math.max(0, ...g.placar.map(p => p.pontos));
+  const lideres = g.placar.filter(p => p.pontos === max && max > 0).map(p => p.nome);
+  return (
+    <div className="stack">
+      <div className="panel stack" id="onDesFinal">
+        <h3 style={{ margin: 0 }}>
+          {lideres.length === 0 ? 'Ninguém fez ponto.' : lideres.length === 1 ? `${lideres[0]} venceu com ${pontosTxt(max)}!` : `Empate entre ${lideres.join(' e ')}, com ${pontosTxt(max)}!`}
+        </h3>
+        {isHost && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+      </div>
+      {g.historico.length > 0 && (
+        <div className="panel stack" id="onDesGaleria">
+          <h3 style={{ margin: 0 }}>Os vencedores de cada partida</h3>
+          <div className="des-galeria">
+            {g.historico.map(h => (
+              <figure key={h.partida} className="des-par">
+                <div className="des-tile win">{h.chave ? <Arte partida={h.partida} chave={h.chave} /> : <span className="des-carregando">ninguém desenhou</span>}</div>
+                <Card it={h.alvo} index={0} isStatic hideKey />
+                <figcaption>{rotuloTipo(h.tipo)} · {h.autor ? <>de <b>{h.autor}</b></> : 'sem vencedor'}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Chat da sala (o tempo todo). Na Narração, as mensagens do narrador aparecem em destaque. */
+function Chat({ g, me }: { g: DesenhoView; me: string }) {
+  const [txt, setTxt] = useState('');
+  const lista = useRef<HTMLOListElement>(null);
+  const ultimo = g.chat[g.chat.length - 1]?.n ?? 0;
+  useEffect(() => {
+    const el = lista.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [ultimo]);
+  const mandar = () => {
+    const t = txt.trim();
+    if (!t) return;
+    player.chat(t);
+    setTxt('');
+  };
+  return (
+    <aside className="panel des-chat" id="onDesChat" aria-label="Chat">
+      <h3 style={{ margin: 0 }}>Chat {g.tipo === 'narracao' && g.passo === 'desenhar' && <small className="mute">· o narrador descreve aqui</small>}</h3>
+      <ol ref={lista} className="des-msgs" aria-live="polite">
+        {g.chat.length === 0 && <li className="mute">Ninguém falou nada ainda.</li>}
+        {g.chat.map(m => (
+          <li key={m.n} className={(m.narrador ? 'narrador' : '') + (m.de === me ? ' eu' : '')}>
+            <b>{m.nome}{m.narrador && <span className="tag">narrador</span>}</b> <span>{m.texto}</span>
+          </li>
+        ))}
+      </ol>
+      <form className="des-chat-campo" onSubmit={e => { e.preventDefault(); mandar(); }}>
+        <input type="text" id="onDesChatCampo" value={txt} maxLength={MAX_CHAT} autoComplete="off"
+          placeholder={g.souNarrador && g.passo === 'desenhar' ? 'Descreva o personagem…' : 'Mensagem'} aria-label="Mensagem" onChange={e => setTxt(e.target.value)} />
+        <button type="submit" className="btn" id="onDesChatEnviar" disabled={!txt.trim()}>Enviar</button>
+      </form>
+    </aside>
+  );
+}
+
+function Placar({ g, me }: { g: DesenhoView; me: string }) {
+  const max = Math.max(0, ...g.placar.map(p => p.pontos));
+  return (
+    <div className="panel stack" id="onDesPlacar">
+      <h3 style={{ margin: 0 }}>Placar</h3>
+      <ol className="des-placar">
+        {g.placar.map((p, i) => (
+          <li key={p.id} data-nome={p.nome} className={max > 0 && p.pontos === max ? 'lider' : undefined}>
+            <span className="pos">{i + 1}º</span><span className="nm">{p.nome}{p.id === me && <span className="mute"> (você)</span>}</span><b>{p.pontos}</b>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}

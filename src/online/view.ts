@@ -6,6 +6,7 @@ import { roundName } from '../core/cup';
 import { emojisVisiveis } from '../adivinha/emoji';
 import { advPartidas } from './adivinha';
 import { batView } from './batizado';
+import { desView } from './desenho';
 import { isBye } from './draft';
 import type { AdivinhaGame, AdivinhaView, DraftGame, DraftView, GameView, RankGame, RankView, RoomState, RoomView, Vote, VoteView } from './types';
 
@@ -47,6 +48,7 @@ function gameView(s: RoomState, pid: string, now: number): GameView | null {
   if (g.mode === 'rank') return rankView(g);
   if (g.mode === 'adivinha') return adivinhaView(s, g, now);
   if (g.mode === 'batizado') return batView(s, g, pid, now);
+  if (g.mode === 'desenho') return desView(s, g, pid, now);
   return { mode: g.mode, frs: [...g.frs], streak: [...g.streak] };
 }
 

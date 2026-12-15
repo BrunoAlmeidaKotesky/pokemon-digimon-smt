@@ -6,6 +6,7 @@ import { isCustomKey } from '../../customs/model';
 import { DraftConfig } from './Draft';
 import { AdivinhaConfig, resumoAdivinha } from './Adivinha';
 import { BatizadoConfig, resumoBatizado } from './Batizado';
+import { DesenhoConfig, resumoDesenho } from './Desenho';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -26,6 +27,9 @@ function ModeIcon({ m }: { m: OnlineMode }) {
     adivinha: [card(13, 2, 13, 20), <path key="q" d="M16.5 8.5a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1-1.2 2v.8M19.5 17v.5" fill="none" stroke="var(--panel)" strokeWidth="1.8" strokeLinecap="round" />],
     // carta com uma etiqueta de nome pendurada
     batizado: [card(4, 2, 13, 20), <path key="t" d="M20 8h10l5 4-5 4H20z" />, <circle key="f" cx="31.5" cy="12" r="1.3" fill="var(--panel)" />],
+    // folha com um rabisco e um lápis
+    desenho: [card(4, 2, 18, 20), <path key="r" d="M7.5 16c2-4 4-6 6-3s3 1 5-3" fill="none" stroke="var(--panel)" strokeWidth="1.6" strokeLinecap="round" />,
+      <path key="l" d="M25 20l2-6 7-9 3 2.3-7 9z" />],
   };
   return <svg className="mode-icon" viewBox="0 0 38 24" aria-hidden="true">{body[m]}</svg>;
 }
@@ -39,10 +43,11 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'rank', t: 'Ranking', d: 'monte um top às cegas, um por vez' },
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
+  { m: 'desenho', t: 'Desenho', d: 'desenhe o sorteado (tema, narração ou memória) e vote' },
 ];
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"). */
@@ -61,6 +66,7 @@ function resumo(c: OnlineConfig): string {
     }
     case 'adivinha': return resumoAdivinha(c);
     case 'batizado': return resumoBatizado(c);
+    case 'desenho': return resumoDesenho(c);
   }
 }
 
@@ -126,6 +132,7 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'draft' && <DraftConfig c={c} isHost={isHost} set={set} frs={frs} />}
         {c.mode === 'adivinha' && <AdivinhaConfig c={c} isHost={isHost} set={set} parte="franquia" />}
         {c.mode === 'batizado' && <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'desenho' && <DesenhoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>
@@ -148,7 +155,7 @@ export function Lobby({ v }: { v: RoomView }) {
 
       <section className="panel stack lobby-step">
         <h3 className="step"><span>3</span>Regras</h3>
-        {c.mode === 'adivinha' ? <AdivinhaConfig c={c} isHost={isHost} set={set} parte="regras" /> : c.mode === 'batizado' ? <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
+        {c.mode === 'adivinha' ? <AdivinhaConfig c={c} isHost={isHost} set={set} parte="regras" /> : c.mode === 'batizado' ? <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : c.mode === 'desenho' ? <DesenhoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
           <Switch id="onSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
             O resultado mostra só a contagem, sem quem votou em quem. Vale pra todas as votações, inclusive as do Draft.
           </Switch>
