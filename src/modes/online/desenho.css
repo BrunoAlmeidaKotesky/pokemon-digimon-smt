@@ -21,9 +21,8 @@
 .des-seg.pouco{color:var(--bad)}
 .des-aviso{color:var(--bad);font-weight:600}
 .des-narrador{display:flex;gap:12px;align-items:center}
-.des-narrador img{width:96px;height:96px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line);flex:none}
 .des-olhar{align-items:center;text-align:center}
-.des-alvo-grande{width:100%;max-width:420px;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px;border:2px solid var(--line)}
+.des-alvo-grande{display:block;margin:0 auto;width:100%;max-width:520px;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px;border:2px solid var(--line)}
 .des-enviar{align-items:center}
 
 .des-quadros{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}

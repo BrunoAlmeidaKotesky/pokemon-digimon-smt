@@ -182,7 +182,11 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
               </span>
             </div>
           </>
-        : <p className="mute" id="onDesStatus" style={{ margin: 0 }}>Mandaram {g.enviados.length} de {g.desenhistas}.</p>}
+        : <>
+            {/* o narrador não desenha: o personagem fica grande no lugar do quadro, pra ele descrever bem */}
+            {g.souNarrador && g.alvo && <img className="des-alvo-grande" id="onDesNarrado" src={resolveImg(g.alvo.img)} alt="" draggable={false} />}
+            <p className="mute" id="onDesStatus" style={{ margin: 0 }}>Mandaram {g.enviados.length} de {g.desenhistas}.</p>
+          </>}
       {isHost && (
         <div className="bar host-ctl">
           <button className="btn" id="onDesEncerrar" disabled={g.encerrando} title="Todo mundo tem 3 segundos pra mandar o que fez" onClick={host.skip}>
@@ -203,7 +207,6 @@ function Pedido({ g, narrador }: { g: DesenhoView; narrador: string }) {
     if (g.souNarrador && g.alvo) {
       return (
         <div className="des-narrador" id="onDesPedido">
-          <img src={resolveImg(g.alvo.img)} alt="" draggable={false} />
           <p className="des-pedido">Você narra: <b>{g.alvo.name}</b> <span className="des-fr" style={{ ['--c' as string]: frColor(g.alvo.fr) }}>{label(g.alvo.fr)}</span><br />
             <span className="mute">Descreva no chat pros outros desenharem, sem dizer o nome (se escrever, ele some).</span></p>
         </div>
