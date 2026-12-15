@@ -37,8 +37,13 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
     narrador escrever some do chat.
   - Memória: a imagem aparece por uns segundos e some; depois todo mundo desenha o que lembrar.
-- Quadro de desenho em `src/components/desenho/` (traço suave com perfect-freehand, cores com react-colorful): pincel,
-  borracha, balde, conta-gotas, 5 espessuras, paleta + seletor de cor, desfazer/refazer e limpar; funciona no dedo.
+- Quadro de desenho em `src/components/desenho/`: editor em cima do Fabric.js (carregado só quando um modo de desenho
+  abre, num pedaço separado do site), com a borracha do @erase2d/fabric e cores com react-colorful. Tem 9 pincéis
+  (caneta com pressão, lápis, marcador, marca-texto, caligrafia, spray, giz, pontilhado, neon), borracha, balde,
+  conta-gotas, formas (linha, seta, retângulo, elipse, triângulo), texto, seleção (mover, girar, redimensionar,
+  recortar/copiar/colar/duplicar só dentro do quadro, espelhar, ordem), zoom e mão, cor 1 e 2, opacidade, desfazer e
+  refazer, e atalhos de teclado (a lista abre com "?"). Funciona no dedo (pinça pra zoom). Pros modos ao vivo, cada ação
+  vira uma operação (`OpQuadro`) que o quadro dos outros aplica.
 - Quem não apertou "Enviar" não perde o desenho: ele vai sozinho quando o tempo acaba (ou quando o host encerra, com 3
   segundos de aviso). Depois todo mundo vota no melhor desenho (anônimo; vale votar no seu); empate vai pra roleta.
   Cada voto vale 1 ponto e o vencedor ganha mais 2. Tem chat o tempo todo.
