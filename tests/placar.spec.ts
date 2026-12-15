@@ -202,7 +202,7 @@ test.describe('placar', () => {
     // a barra ocupa de fato essa fração do trilho
     const fracoes = await page.locator('#statsList .meter').evaluateAll(ms => ms.map(m =>
       m.querySelector('.fill')!.getBoundingClientRect().width / m.querySelector('.track')!.getBoundingClientRect().width));
-    [0.6, 0.13, 0.67, 0.2, 0, 1, 0, 0.25, 0, 1, 0.75, 0, 0, 0, 0, 0, 0].forEach((p, i) => expect(fracoes[i]).toBeCloseTo(p, 2));
+    [0.6, 0.13, 0.67, 0.2, 0, 1, 0, 0.25, 0, 1, 0.75, 0, 0, 0, 0, 0].forEach((p, i) => expect(fracoes[i]).toBeCloseTo(p, 2));
 
     // cor: a mesma de var(--franquia)
     const cores = await page.locator('#statsList .meter .fill').evaluateAll((fills, ks) => fills.map((f, i) => {

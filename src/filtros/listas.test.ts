@@ -27,7 +27,7 @@ describe('listaComFiltro / listasComFiltro', () => {
     expect(listaComFiltro('pokemon', POKEMON, SO_I, null)).toBe(POKEMON);
     expect(listaComFiltro('pokemon', POKEMON, SO_I, undefined)).toBe(POKEMON);
     // franquia sem facetas não filtra
-    expect(listaComFiltro('digimon', DIGIMON, { digimon: { x: ['y'] } }, CAT_P)).toBe(DIGIMON);
+    expect(listaComFiltro('sujimon', DIGIMON, { sujimon: { x: ['y'] } }, CAT_P)).toBe(DIGIMON);
   });
 
   it('guarda a lista filtrada enquanto lista, filtro e catálogo forem os mesmos', () => {

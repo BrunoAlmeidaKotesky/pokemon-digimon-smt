@@ -31,11 +31,14 @@ test.describe('filtro por franquia, sozinho', () => {
     await pokemonDeVariasGeracoes(page);
     await abrir(page);
     // o Duelo já sorteou Pokémon: o saco salvo da franquia inteira não pode mudar com o filtro
+    // o lado A do Duelo sorteia Pokémon (o padrão depende do sorteio); espera o saco ser gravado
+    await page.selectOption('#duelA', 'pokemon');
+    await expect.poll(async () => (await lerStorage<Record<string, string[]>>(page, 'pdx-bags'))?.pokemon?.length ?? 0).toBeGreaterThan(4);
     const sacoAntes = (await lerStorage<Record<string, string[]>>(page, 'pdx-bags'))?.pokemon;
     expect(sacoAntes?.length).toBeGreaterThan(4);
     await aba(page, 'Ranking');
     await page.locator('#rank_digimon').setChecked(false);
-    // franquia sem filtro (Digimon, por enquanto) não aparece; Pokémon, sim, sem filtro
+    // só o Pokémon está marcado: um botão de filtro, sem filtro ainda
     await expect(page.locator('#rankFiltro .fr-filtro-pill')).toHaveCount(1);
     await expect(page.locator('#rankFiltroAviso')).toHaveCount(0);
     await filtrarPokemon(page, 'rankFiltro', ['II', 'III']);
@@ -138,7 +141,7 @@ test('online: Campeonato só com Pokémon da geração I; o filtro é do host e 
   // quem não é host vê as opções, mas não muda
   await beto.locator('#onCupFiltro_pokemon').click();
   await expect(beto.locator('#onCupFiltroPainel [data-valor="II"]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(beto.locator('#onCupFiltroPainel [data-valor]')).toHaveCount(3);
+  await expect(beto.locator('#onCupFiltroPainel [data-faceta="geracao"] [data-valor]')).toHaveCount(3);
   for (const g of ['I', 'II', 'III']) await expect(beto.locator(`#onCupFiltroPainel [data-valor="${g}"]`)).toBeDisabled();
   await expect(beto.locator('#onCupFiltroAviso')).toHaveText('Com o filtro, só 4 personagens entram: o campeonato fica com 4 em vez de 8.');
 

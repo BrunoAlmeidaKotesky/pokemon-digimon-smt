@@ -325,6 +325,6 @@ export function textoFiltros(fr: string, filtros: Filtros | null | undefined, fa
     if (!ns.length) return [];
     const lista = ns.length === 1 ? ns[0]! : ns.slice(0, -1).join(', ') + ' e ' + ns.at(-1);
     const um = fa.rotulo.replace(/s$/, '').replace(/õe$/, 'ão');
-    return [ns.every(n => n.startsWith(um)) ? lista : `${(ns.length === 1 ? um : fa.rotulo).toLowerCase()} ${lista}`];
+    return [fa.valores.some(v => v.rotulo.startsWith(um)) ? lista : `${(ns.length === 1 ? um : fa.rotulo).toLowerCase()} ${lista}`];
   }).join('; ');
 }

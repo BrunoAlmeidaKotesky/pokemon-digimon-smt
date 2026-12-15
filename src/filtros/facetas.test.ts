@@ -166,6 +166,8 @@ describe('textoFiltros', () => {
     expect(textoFiltros('pokemon', { pokemon: { geracao: ['I', 'II', 'III'], tipo: ['Grass'] } }, fac)).toBe('gerações I, II e III; tipo Planta');
     const jojo = facetasDe('jojo', cat({ A: { parte: 'Part 4' }, B: { parte: 'Part 5' } }));
     expect(textoFiltros('jojo', { jojo: { parte: ['Part 4', 'Part 5'] } }, jojo)).toBe('Parte 4 e Parte 5');
+    // valor que não começa com "Parte" não faz repetir a palavra ("partes Parte 4 e Kishibe Rohan")
+    expect(textoFiltros('jojo', { jojo: { parte: ['Part 4', 'Thus Spoke Kishibe Rohan'] } }, facetasDe('jojo', cat({ A: { parte: 'Part 4' }, B: { parte: 'Part 5' }, C: { parte: 'Thus Spoke Kishibe Rohan' } })))).toBe('Parte 4 e Kishibe Rohan');
     expect(textoFiltros('pokemon', null, fac)).toBe('');
     expect(textoFiltros('pokemon', { ff: { jogo: ['FF X'] } }, fac)).toBe('');
   });
