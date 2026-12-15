@@ -82,8 +82,16 @@ function DraftPick({ v, g }: { v: RoomView; g: DraftView }) {
   const F = g.frs.length;
   const escolhendo = g.progress.filter(p => p.state === 'escolhendo');
   const prontos = g.progress.filter(p => p.state === 'pronto');
+  // refação: duas ou mais pessoas escolheram o mesmo personagem; todos refazem essas franquias com opções novas
+  const refazendo = g.redo && g.redo.length ? lista(g.redo.map(label)) : '';
   return (
     <>
+      {refazendo && me && !me.skipped && (
+        <p className="note" id="onDraftRedo" role="status">
+          <b>Escolha de novo: {refazendo}.</b> Duas ou mais pessoas escolheram o mesmo personagem, então ninguém fica com ele: ele sai da
+          lista e todo mundo escolhe de novo {(g.redo?.length ?? 0) > 1 ? 'nessas franquias' : 'nessa franquia'}, entre opções novas. As outras escolhas continuam valendo.
+        </p>
+      )}
       {!me && <p className="note" id="onDraftWait">Você entrou no meio da rodada: monta o time na próxima. Enquanto isso, os outros escolhem.</p>}
       {me?.skipped && <p className="note" id="onDraftWait">O host seguiu sem você nesta rodada. Você volta na próxima.</p>}
       {me && !me.skipped && me.fi != null && (
@@ -97,7 +105,7 @@ function DraftPick({ v, g }: { v: RoomView; g: DraftView }) {
         </>
       )}
       {me && !me.skipped && me.fi == null && (
-        <p className="note" id="onDraftDone">Seu time está pronto!{escolhendo.length > 0 && ` Esperando: ${lista(escolhendo.map(p => p.name))}.`}</p>
+        <p className="note" id="onDraftDone">Seu time está pronto!{escolhendo.length > 0 && ` Esperando: ${lista(escolhendo.map(p => p.name))}${refazendo ? ` (refazendo ${refazendo})` : ''}.`}</p>
       )}
       {me && me.picks.some(Boolean) && (
         <div id="onMyTeam">
