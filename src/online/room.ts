@@ -9,6 +9,9 @@ import { planSpin } from '../core/spin';
 import type { Entry, FranchiseKey, Item } from '../types';
 import { draftDrop, type DraftIO, draftNext, draftPick, draftSkip, startDraft } from './draft';
 import { ADV_PADRAO, advCaiu, advChute, advEntrou, advNext, advRevelar, advTempo, startAdivinha } from './adivinha';
+import { AV_PADRAO, avMudou, avPalpite, avPular, avTempo, startAoVivo } from './aovivo';
+import { TEL_PADRAO, startTelefone, telEnviar, telMudou, telNext, telPular, telTempo } from './telefone';
+import { PT_PADRAO, ptMudou, ptNext, ptPronto, ptPular, ptTempo, startPartes } from './partes';
 import { DES_PADRAO, type DesIO, desChat, desDesenho, desFechar, desMudou, desNext, desPular, desTempo, desVoto, startDesenho } from './desenho';
 import { BAT_PADRAO, type BatIO, batFechar, batGirar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
@@ -32,6 +35,9 @@ export const DEFAULT_CONFIG: OnlineConfig = {
   adivinha: { ...ADV_PADRAO },
   batizado: structuredClone(BAT_PADRAO),
   desenho: structuredClone(DES_PADRAO),
+  aovivo: structuredClone(AV_PADRAO),
+  telefone: structuredClone(TEL_PADRAO),
+  partes: structuredClone(PT_PADRAO),
 };
 
 const LABELS: Record<string, string> = {
@@ -126,6 +132,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
         advEntrou(s, id, ctx);
         batMudou(s, ctx);
         desMudou(s, ctx);
+        mudouDesenhos(s, ctx);
       }
       return id !== null;
     }
@@ -139,6 +146,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       // Batizado e Desenho: quem caiu não segura mais a fase de escrever (desenhar) nem a votação
       batMudou(s, ctx);
       desMudou(s, ctx);
+      mudouDesenhos(s, ctx);
       return true;
     }
     case 'leave':
@@ -173,11 +181,17 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
     case 'skip':
       if (s.game?.mode === 'batizado') return batPular(s, ctx);
       if (s.game?.mode === 'desenho') return desPular(s, ctx);
+      if (s.game?.mode === 'aovivo') return avPular(s, ctx, DES_IO);
+      if (s.game?.mode === 'telefone') return telPular(s, ctx);
+      if (s.game?.mode === 'partes') return ptPular(s, ctx);
       return s.game?.mode === 'adivinha' ? advRevelar(s) : draftSkip(s, ctx, DRAFT_IO);
     case 'chute':
       return advChute(s, a, ctx);
     case 'tempo':
       if (s.game?.mode === 'desenho') return desTempo(s, ctx);
+      if (s.game?.mode === 'aovivo') return avTempo(s, ctx, DES_IO);
+      if (s.game?.mode === 'telefone') return telTempo(s, ctx);
+      if (s.game?.mode === 'partes') return ptTempo(s, ctx);
       return s.game?.mode === 'batizado' ? batTempo(s, ctx) : advTempo(s, ctx);
     case 'nome':
       return batNome(s, a, ctx);
@@ -187,6 +201,12 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       return desVoto(s, a, ctx);
     case 'chat':
       return desChat(s, a);
+    case 'palpite':
+      return avPalpite(s, a, ctx);
+    case 'telefone':
+      return telEnviar(s, a, ctx);
+    case 'pronto':
+      return ptPronto(s, a);
     default:
       return false;
   }
@@ -223,7 +243,15 @@ function remove(s: RoomState, id: string, ctx: Ctx): boolean {
   // Batizado e Desenho: se só faltava ele mandar o nome (o desenho) ou votar, a fase fecha
   batMudou(s, ctx);
   desMudou(s, ctx);
+  mudouDesenhos(s, ctx);
   return true;
+}
+
+/** Ao vivo, Telefone e Monstro em partes: alguém entrou, voltou, caiu ou saiu. */
+function mudouDesenhos(s: RoomState, ctx: Ctx) {
+  avMudou(s, ctx);
+  telMudou(s, ctx);
+  ptMudou(s);
 }
 
 function config(s: RoomState, patch: Partial<OnlineConfig> | null | undefined): boolean {
@@ -279,6 +307,9 @@ function start(s: RoomState, ctx: Ctx): boolean {
   if (cfg.mode === 'adivinha') return startAdivinha(s, ctx, frLabel);
   if (cfg.mode === 'batizado') return startBatizado(s, ctx, BAT_IO);
   if (cfg.mode === 'desenho') return startDesenho(s, ctx, DES_IO);
+  if (cfg.mode === 'aovivo') return startAoVivo(s, ctx, DES_IO);
+  if (cfg.mode === 'telefone') return startTelefone(s, ctx, DES_IO);
+  if (cfg.mode === 'partes') return startPartes(s, ctx, DES_IO);
   if (cfg.mode === 'draft') {
     const frs: unknown[] = Array.isArray(cfg.draft?.frs) ? cfg.draft.frs : [];
     if (!frs.length) return notice(s, 'Escolha pelo menos uma franquia.');
@@ -346,6 +377,9 @@ function next(s: RoomState, ctx: Ctx): boolean {
   if (g?.mode === 'adivinha') return advNext(s, ctx);
   if (g?.mode === 'batizado') return batNext(s, ctx, BAT_IO);
   if (g?.mode === 'desenho') return desNext(s, ctx, DES_IO);
+  if (g?.mode === 'aovivo') return avPular(s, ctx, DES_IO);
+  if (g?.mode === 'telefone') return telNext(s);
+  if (g?.mode === 'partes') return ptNext(s, ctx, DES_IO);
   const v = s.vote;
   if (s.phase !== 'play' || !g || !v || !v.result) return false;
   if (g.mode === 'draft') return draftNext(s, ctx, DRAFT_IO);

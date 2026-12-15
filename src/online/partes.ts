@@ -1,0 +1,177 @@
+// Monstro em partes (só online): o host sorteia um personagem e divide a imagem em tantas áreas quanto jogadores no
+// ar, sem sobrar pedaço (2: metades; 3: faixas; 4: 2×2; 5: 2 + 3; 6: 3 + 3...). Cada um vê só o recorte da sua área e
+// desenha nela, num quadro compartilhado: os traços vão pelo canal de operações (fora do estado da sala), ao vivo pra
+// todos ou, com "ao vivo" desligado, só na revelação. Quando todos marcam "pronto" (ou o tempo acaba), aparece o
+// desenho montado ao lado do original. Sem pontos: é pra ver o monstro que saiu.
+// Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now.
+import { shuffle } from '../core/random';
+import type { Entry, FranchiseKey, Item } from '../types';
+import type { Ctx, OnlineConfig, PartesGame, PartesView, RoomState } from './types';
+
+export const PT_TEMPOS = [60, 90, 120, 180, 0] as const;
+export const PT_RODADAS = { min: 1, max: 10, def: 3 } as const;
+export const PT_MIN_JOGADORES = 2;
+export const PT_MAX_AREAS = 16;
+export const PT_GRACA_MS = 2000;
+export const PT_ENCERRAR_MS = 3000;
+export const PT_PADRAO: OnlineConfig['partes'] = { frs: ['pokemon', 'digimon'], rodadas: PT_RODADAS.def, tempo: 120, aoVivo: true };
+
+export interface PtIO {
+  sortear: (s: RoomState, ctx: Ctx, k: FranchiseKey, list: Item[]) => Entry;
+  label: (k: FranchiseKey) => string;
+}
+
+export function ptSettings(c: Partial<OnlineConfig['partes']> | null | undefined): OnlineConfig['partes'] {
+  const frs = Array.isArray(c?.frs) ? [...new Set(c.frs.filter((k): k is string => typeof k === 'string'))] : [...PT_PADRAO.frs];
+  const r = c?.rodadas;
+  return {
+    frs,
+    rodadas: typeof r === 'number' && Number.isFinite(r) ? Math.min(PT_RODADAS.max, Math.max(PT_RODADAS.min, Math.round(r))) : PT_RODADAS.def,
+    tempo: (PT_TEMPOS as readonly number[]).includes(c?.tempo as number) ? (c?.tempo as number) : PT_PADRAO.tempo,
+    aoVivo: typeof c?.aoVivo === 'boolean' ? c.aoVivo : PT_PADRAO.aoVivo,
+  };
+}
+
+export type Area = { x: number; y: number; w: number; h: number };
+
+/**
+ * Divide a folha (0..1) em n áreas que cobrem tudo, sem buraco nem sobra: até 3, faixas de cima pra baixo (cabeça,
+ * corpo, pernas); acima disso, linhas (≈ raiz de n) com as colunas repartidas, as linhas de cima com menos colunas.
+ */
+export function dividir(n: number): Area[] {
+  const total = Math.max(1, Math.min(PT_MAX_AREAS, Math.floor(n)));
+  if (total <= 3) return Array.from({ length: total }, (_, i) => ({ x: 0, y: i / total, w: 1, h: 1 / total }));
+  const linhas = Math.round(Math.sqrt(total));
+  const base = Math.floor(total / linhas);
+  const extra = total % linhas;
+  const out: Area[] = [];
+  for (let l = 0; l < linhas; l++) {
+    // as últimas `extra` linhas ganham uma coluna a mais
+    const cols = base + (l >= linhas - extra ? 1 : 0);
+    for (let c = 0; c < cols; c++) out.push({ x: c / cols, y: l / linhas, w: 1 / cols, h: 1 / linhas });
+  }
+  return out;
+}
+
+export const canalPartes = (rodada: number) => `pt:${rodada}`;
+const jogo = (s: RoomState): PartesGame | null => (s.game?.mode === 'partes' ? s.game : null);
+const online = (s: RoomState) => s.players.filter(p => p.online);
+
+export function startPartes(s: RoomState, ctx: Ctx, io: PtIO): boolean {
+  const cfg = ptSettings(s.cfg.partes);
+  const aviso = (m: string) => { s.notice = m; return true; };
+  if (!cfg.frs.length) return aviso('Escolha pelo menos uma franquia.');
+  const falta = cfg.frs.find(k => !ctx.lists[k]?.length);
+  if (falta !== undefined) return aviso(`Lista de ${io.label(falta)} ainda não carregou.`);
+  if (online(s).length < PT_MIN_JOGADORES) return aviso(`O Monstro em partes precisa de pelo menos ${PT_MIN_JOGADORES} jogadores no ar.`);
+  const g: PartesGame = {
+    mode: 'partes', frs: cfg.frs, rodadas: cfg.rodadas, tempo: cfg.tempo, aoVivo: cfg.aoVivo,
+    rodada: 0, passo: 'desenhar', alvo: null as unknown as Entry, areas: {}, prazo: 0, encerrando: false, prontos: {},
+    apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])), historico: [],
+  };
+  s.game = g;
+  s.phase = 'play';
+  s.vote = null;
+  s.notice = '';
+  abrirRodada(s, g, ctx, io);
+  return true;
+}
+
+/** Sorteia o personagem e reparte as áreas (em ordem sorteada) entre quem está no ar. */
+function abrirRodada(s: RoomState, g: PartesGame, ctx: Ctx, io: PtIO) {
+  const frs = g.frs.filter(k => ctx.lists[k]?.length);
+  const k = frs[Math.floor(ctx.rand() * frs.length)] ?? (g.frs[0] as string);
+  const list = ctx.lists[k] ?? [];
+  if (list.length) g.alvo = io.sortear(s, ctx, k, list);
+  g.rodada++;
+  const ids = shuffle(online(s).map(p => p.id), ctx.rand).slice(0, PT_MAX_AREAS);
+  const areas = dividir(ids.length);
+  g.areas = Object.fromEntries(ids.map((id, i) => [id, areas[i] as Area]));
+  g.prontos = {};
+  g.passo = 'desenhar';
+  g.prazo = g.tempo > 0 ? ctx.now + g.tempo * 1000 : 0;
+  g.encerrando = false;
+}
+
+function revelar(g: PartesGame) {
+  g.passo = 'revelar';
+  g.prazo = 0;
+  g.encerrando = false;
+  g.historico.push({ rodada: g.rodada, alvo: { ...g.alvo } });
+}
+
+/** "Terminei a minha parte" (ou "voltei a mexer"). Todos prontos: revela. */
+export function ptPronto(s: RoomState, a: { id: string; rodada: number; pronto: boolean }): boolean {
+  const g = jogo(s);
+  if (!g || g.passo !== 'desenhar' || a.rodada !== g.rodada || !g.areas[a.id] || !!g.prontos[a.id] === !!a.pronto) return false;
+  if (a.pronto) g.prontos[a.id] = true;
+  else delete g.prontos[a.id];
+  conferir(s, g);
+  return true;
+}
+
+function conferir(s: RoomState, g: PartesGame) {
+  if (g.passo !== 'desenhar') return;
+  const comArea = online(s).filter(p => g.areas[p.id]);
+  if (comArea.length && comArea.every(p => g.prontos[p.id])) revelar(g);
+}
+
+export function ptTempo(s: RoomState, ctx: Ctx): boolean {
+  const g = jogo(s);
+  if (!g || g.passo !== 'desenhar' || g.prazo <= 0 || ctx.now < g.prazo + PT_GRACA_MS) return false;
+  revelar(g);
+  return true;
+}
+
+/** O host encerra o desenho: todos têm uns segundos pra terminar o traço (na revelação, quem segue é o next). */
+export function ptPular(s: RoomState, ctx: Ctx): boolean {
+  const g = jogo(s);
+  if (!g || g.passo !== 'desenhar' || g.encerrando) return false;
+  g.encerrando = true;
+  g.prazo = ctx.now + PT_ENCERRAR_MS;
+  return true;
+}
+
+export function ptNext(s: RoomState, ctx: Ctx, io: PtIO): boolean {
+  const g = jogo(s);
+  if (!g || g.passo !== 'revelar') return false;
+  if (g.rodada >= g.rodadas) {
+    g.passo = 'fim';
+    return true;
+  }
+  abrirRodada(s, g, ctx, io);
+  return true;
+}
+
+export function ptMudou(s: RoomState): void {
+  const g = jogo(s);
+  if (!g) return;
+  for (const p of s.players) g.apelidos[p.id] = p.name;
+  conferir(s, g);
+}
+
+/** Pro runtime: pode mandar traços pra este canal agora (tem área nesta rodada e ainda está desenhando)? */
+export function ptPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
+  const g = jogo(s);
+  return !!g && g.passo === 'desenhar' && !!g.areas[pid] && canal === canalPartes(g.rodada);
+}
+/** Pro runtime: os traços dos outros vão pra todos agora (ao vivo, ou depois da revelação)? */
+export const ptMostraTracos = (g: PartesGame) => g.aoVivo || g.passo !== 'desenhar';
+
+export function ptView(s: RoomState, g: PartesGame, pid: string, now: number): PartesView {
+  const apelido = (id: string) => s.players.find(p => p.id === id)?.name ?? g.apelidos[id] ?? '?';
+  return {
+    mode: 'partes',
+    rodadas: g.rodadas,
+    rodada: g.rodada,
+    passo: g.passo,
+    tempo: g.tempo,
+    restante: g.passo === 'desenhar' && g.prazo > 0 ? Math.max(0, g.prazo - now) : 0,
+    encerrando: g.encerrando,
+    aoVivo: g.aoVivo,
+    alvo: { ...g.alvo },
+    minhaArea: g.areas[pid] ? { ...g.areas[pid] } : null,
+    areas: Object.entries(g.areas).map(([id, a]) => ({ id, nome: apelido(id), ...a, pronto: !!g.prontos[id] })),
+    historico: g.historico.map(h => ({ rodada: h.rodada, alvo: { ...h.alvo } })),
+  };
+}

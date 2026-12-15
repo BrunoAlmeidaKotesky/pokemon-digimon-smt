@@ -7,6 +7,9 @@ import { DraftConfig } from './Draft';
 import { AdivinhaConfig, resumoAdivinha } from './Adivinha';
 import { BatizadoConfig, resumoBatizado } from './Batizado';
 import { DesenhoConfig, resumoDesenho } from './Desenho';
+import { AoVivoConfig, resumoAoVivo } from './AoVivo';
+import { TelefoneConfig, resumoTelefone } from './Telefone';
+import { PartesConfig, resumoPartes } from './Partes';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -30,6 +33,13 @@ function ModeIcon({ m }: { m: OnlineMode }) {
     // folha com um rabisco e um lápis
     desenho: [card(4, 2, 18, 20), <path key="r" d="M7.5 16c2-4 4-6 6-3s3 1 5-3" fill="none" stroke="var(--panel)" strokeWidth="1.6" strokeLinecap="round" />,
       <path key="l" d="M25 20l2-6 7-9 3 2.3-7 9z" />],
+    // folha com um rabisco e um balão de chute
+    aovivo: [card(3, 4, 17, 18), <path key="r" d="M6 17c2-5 4-7 6-4s3 0 5-4" fill="none" stroke="var(--panel)" strokeWidth="1.6" strokeLinecap="round" />,
+      <path key="b" d="M23 3h12v8h-7l-3 3v-3h-2z" />],
+    // três quadrinhos em fila, ligados
+    telefone: [card(1, 7, 10, 10), card(14, 7, 10, 10), card(27, 7, 10, 10), <path key="s" d="M11 12h3M24 12h3" fill="none" strokeWidth="1.6" />],
+    // folha dividida em três faixas
+    partes: [<rect key="a" x="10" y="1" width="18" height="7" rx="1.5" />, <rect key="b" x="10" y="9" width="18" height="7" rx="1.5" />, <rect key="c" x="10" y="17" width="18" height="6" rx="1.5" />],
   };
   return <svg className="mode-icon" viewBox="0 0 38 24" aria-hidden="true">{body[m]}</svg>;
 }
@@ -44,10 +54,13 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
   { m: 'desenho', t: 'Desenho', d: 'desenhe o sorteado (tema, narração ou memória) e vote' },
+  { m: 'aovivo', t: 'Ao vivo', d: 'um desenha, os outros veem ao vivo e chutam' },
+  { m: 'telefone', t: 'Telefone sem fio', d: 'desenha, descreve, desenha… e ri no fim' },
+  { m: 'partes', t: 'Monstro em partes', d: 'cada um desenha um pedaço da mesma imagem' },
 ];
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho', 'aovivo', 'telefone', 'partes'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"). */
@@ -67,6 +80,9 @@ function resumo(c: OnlineConfig): string {
     case 'adivinha': return resumoAdivinha(c);
     case 'batizado': return resumoBatizado(c);
     case 'desenho': return resumoDesenho(c);
+    case 'aovivo': return resumoAoVivo(c);
+    case 'telefone': return resumoTelefone(c);
+    case 'partes': return resumoPartes(c);
   }
 }
 
@@ -133,6 +149,9 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'adivinha' && <AdivinhaConfig c={c} isHost={isHost} set={set} parte="franquia" />}
         {c.mode === 'batizado' && <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'desenho' && <DesenhoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'aovivo' && <AoVivoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'telefone' && <TelefoneConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'partes' && <PartesConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>
@@ -155,7 +174,10 @@ export function Lobby({ v }: { v: RoomView }) {
 
       <section className="panel stack lobby-step">
         <h3 className="step"><span>3</span>Regras</h3>
-        {c.mode === 'adivinha' ? <AdivinhaConfig c={c} isHost={isHost} set={set} parte="regras" /> : c.mode === 'batizado' ? <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : c.mode === 'desenho' ? <DesenhoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
+        {c.mode === 'adivinha' ? <AdivinhaConfig c={c} isHost={isHost} set={set} parte="regras" /> : c.mode === 'batizado' ? <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : c.mode === 'desenho' ? <DesenhoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'aovivo' ? <AoVivoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'telefone' ? <TelefoneConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'partes' ? <PartesConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
           <Switch id="onSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
             O resultado mostra só a contagem, sem quem votou em quem. Vale pra todas as votações, inclusive as do Draft.
           </Switch>

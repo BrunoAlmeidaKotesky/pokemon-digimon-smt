@@ -1,0 +1,71 @@
+/* Ao vivo, Telefone sem fio e Monstro em partes (online): faixa do pedido, quadro, chat de chutes, correntes, recorte. */
+.vv-grade{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+@media (max-width:900px){.vv-grade{grid-template-columns:minmax(0,1fr)}}
+.vv-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.vv-faixa .grow{flex:1}
+.vv-pedido{margin:0;font-size:16px}
+.vv-pedido b{font-family:var(--display);font-size:18px}
+.vv-fr{margin-left:8px;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.6px;color:var(--c,var(--mute))}
+.vv-dica{font:700 22px var(--display);letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.vv-seg{font:700 20px var(--display);font-variant-numeric:tabular-nums}
+.vv-seg.pouco{color:var(--bad)}
+.vv-aviso{color:var(--bad);font-weight:600}
+.vv-quadro-linha{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.vv-quadro{flex:1 1 420px;min-width:0}
+.vv-ref{width:160px;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px;border:1px solid var(--line);flex:none}
+.vv-ref.grande{width:min(100%,260px)}
+.vv-lado{flex:0 1 260px;min-width:160px}
+@media (max-width:560px){.vv-ref{width:110px}.vv-lado{flex-basis:100%}}
+.vv-carregando{display:flex;align-items:center;justify-content:center;aspect-ratio:1;width:100%;background:#fff;color:#8a8f98;border-radius:8px;font-size:13px}
+
+.vv-chat{display:flex;flex-direction:column;gap:8px;max-height:620px}
+.vv-msgs{list-style:none;margin:0;padding:0;display:grid;gap:4px;overflow-y:auto;min-height:160px;max-height:480px;font-size:14px;align-content:start}
+.vv-msgs li{padding:4px 8px;border-radius:8px;background:var(--bg);overflow-wrap:anywhere}
+.vv-msgs li.acerto{background:color-mix(in srgb,var(--ok) 18%,var(--bg));color:var(--ok);font-weight:600}
+.vv-msgs li.quase{background:color-mix(in srgb,var(--gold) 18%,var(--bg))}
+.vv-msgs li.sabe{opacity:.85;border-left:3px solid var(--ok)}
+.vv-msgs li.chat{color:var(--mute);font-style:italic}
+.vv-msgs li.eu{outline:1px solid var(--line)}
+.vv-msgs .tag{margin-left:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--gold)}
+.vv-chat-campo{display:flex;gap:6px}
+#online .vv-chat-campo input{flex:1}
+@media (max-width:900px){.vv-chat{max-height:none}.vv-msgs{max-height:240px}}
+
+.vv-placar{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.vv-placar li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--bg)}
+.vv-placar .pos{color:var(--mute);min-width:24px}
+.vv-placar .nm{flex:1}
+.vv-placar .tag{margin-left:8px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.vv-placar .tag.ok{color:var(--ok)}
+.vv-placar li.lider{border-color:var(--gold)}
+.vv-placar li.acertou{border-color:var(--ok)}
+.vv-hist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.vv-hist .card{max-width:none}
+
+/* Telefone */
+.vv-base{display:flex;gap:12px;align-items:center}
+.vv-base img{width:110px;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line);flex:none}
+.vv-base.grande{flex-direction:column;align-items:stretch;width:100%}
+.vv-base.grande img,.vv-base.grande .vv-carregando{width:100%;max-width:520px;margin:0 auto}
+.vv-texto{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#online .vv-texto input{flex:1;min-width:200px;font-size:17px;padding:10px 12px}
+.vv-corrente{gap:10px}
+.vv-inicio{display:flex;gap:10px;align-items:center}
+.vv-inicio img{width:72px;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line)}
+.vv-passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;counter-reset:passo}
+.vv-passos li{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)}
+.vv-passos li img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px}
+.vv-passos li.texto{justify-content:center}
+.vv-fala{margin:0;font:700 18px/1.3 var(--display);overflow-wrap:anywhere}
+
+/* Monstro em partes */
+.vv-recorte{position:relative;margin:0;width:100%;overflow:hidden;border:2px solid var(--gold);border-radius:10px;background:#fff}
+.vv-recorte > div{position:absolute}
+.vv-recorte img{display:block;width:100%;height:100%;object-fit:contain}
+.vv-recorte figcaption{position:absolute;left:6px;bottom:4px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;background:var(--panel);border-radius:999px;padding:1px 8px}
+.vv-prontos{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px}
+.vv-prontos li.ok{color:var(--ok)}
+.vv-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.vv-par{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vv-par img,.vv-par .vv-carregando{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line)}
+.vv-par figcaption{grid-column:1 / -1;font-size:13px;color:var(--mute)}

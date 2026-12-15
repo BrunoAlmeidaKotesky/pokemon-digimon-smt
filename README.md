@@ -8,7 +8,7 @@ vai pra uma posição do top e fica travado lá), Placar, franquias personalizad
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho, Ao vivo, Telefone sem fio e Monstro em partes, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -50,6 +50,28 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - As imagens não vão no estado da sala (que é mandado a cada ação): o host guarda à parte e manda uma vez por partida,
   quando a votação abre (mensagem `desenhos`; só webp, png ou jpeg em base64). Código: `src/online/desenho.ts` (regras,
   puro), `src/online/artes.ts` (imagens em cada aparelho) e `src/modes/online/Desenho.tsx` (tela).
+
+### Ao vivo, Telefone sem fio e Monstro em partes (só online)
+
+- **Ao vivo** (`src/online/aovivo.ts`, `src/modes/online/AoVivo.tsx`): na vez de cada um (cada rodada, todo mundo
+  desenha uma vez), o host sorteia um personagem; quem desenha vê o nome e a imagem, os outros veem os traços chegando
+  ao vivo e chutam o nome. Acerto vale 10, 8, 6... até 4 (quanto antes, mais) e o desenhista ganha 2 por acerto. Chute
+  errado aparece pra todos, o certo aparece sem o nome, "quase" (1 ou 2 letras de diferença) só pra quem chutou, e frase
+  com o nome inteiro conta como acerto. Quem já sabe conversa só com quem também sabe. Dicas: letras aparecem com o
+  tempo (opcional). Acaba a vez quando todos acertam ou o tempo acaba; mostra quem era por 5 s e segue sozinho.
+- **Telefone sem fio** (`src/online/telefone.ts`, `src/modes/online/Telefone.tsx`): cada jogador começa uma corrente
+  desenhando um personagem sorteado; o desenho vai pro próximo, que escreve o que acha que é; o seguinte desenha esse
+  texto; e assim até a corrente passar por todo mundo. No fim, o host mostra cada corrente passo a passo. Cada desenho
+  vai só pra quem vai descrevê-lo (e pra todos na apresentação, em lotes de até 30 imagens por mensagem).
+- **Monstro em partes** (`src/online/partes.ts`, `src/modes/online/Partes.tsx`): a imagem do sorteado é dividida em
+  tantas áreas quanto jogadores no ar, sem sobrar pedaço (2: metades; 3: faixas; 4: 2×2; 5: 2 + 3...); cada um vê só o
+  recorte dele e desenha na sua área de um quadro compartilhado (fora da área não pinta). Com "ao vivo", os traços dos
+  outros aparecem na hora; sem, só na revelação. Quando todos terminam (ou o tempo acaba), o monstro montado aparece ao
+  lado do original; no fim, a galeria de todas as rodadas.
+- Os traços ao vivo (Ao vivo e Monstro) viajam como operações do quadro (`src/online/ops.ts`): o host confere (só
+  objetos de desenho conhecidos, imagem só embutida, nada de padrão nem filtro) e repassa, sem guardar no estado da
+  sala; cada aparelho junta as do canal em `src/online/tracos.ts` e o quadro aplica (`src/modes/online/quadroVivo.ts`).
+  Quem entra no meio recebe o quadro inteiro.
 
 ### Adivinha
 

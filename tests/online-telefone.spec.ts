@@ -1,0 +1,107 @@
+// Telefone sem fio online (transporte local), com 3 jogadores: cada um começa uma corrente desenhando um personagem
+// sorteado; o desenho vai pro próximo, que escreve o que acha que é; o seguinte desenha o texto. No fim, o host mostra
+// cada corrente passo a passo. A corrente c, na etapa k, é de jogadores[(c + k) % 3] (Ana, Beto, Caio).
+import { test, expect, type Page } from '@playwright/test';
+import { rabiscar, sala } from './online-quadro';
+
+const Q = '#onTelQuadro';
+const tel = (p: Page) => p.locator('#onTel');
+
+test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresentação de cada corrente até o fim', async ({ context }) => {
+  test.setTimeout(180_000);
+  const todos = await sala(context, ['Ana', 'Beto', 'Caio'], 'telefone');
+  const [ana, beto, caio] = todos as [Page, Page, Page];
+  await ana.locator('#onTelTempoDesenho button[data-n="0"]').click();
+  await ana.locator('#onTelTempoTexto button[data-n="0"]').click();
+  await expect(caio.locator('#onStartBar .resumo b')).toHaveText('Telefone sem fio · Pokémon + Digimon · desenho sem limite · texto sem limite');
+  await expect(caio.locator('#onTelTempoTexto button[data-n="0"]')).toBeDisabled();
+  await ana.locator('#onStart').click();
+
+  // ---- etapa 1 (desenho): cada um vê o seu personagem (nome e imagem), um diferente pra cada corrente
+  const alvos: string[] = [];
+  for (const p of todos) {
+    await expect(tel(p)).toHaveAttribute('data-etapa', '0');
+    await expect(p.locator('#onTelEtapa')).toHaveText('Etapa 1 de 3 · desenhe');
+    await expect(p.locator('#onTelBase img')).toBeVisible();
+    await expect(p.locator('#onTelBase .vv-pedido')).toContainText('Desenhe:');
+    alvos.push((await p.locator('#onTelBase b').textContent())!.trim());
+  }
+  expect(new Set(alvos).size).toBe(3);
+  for (const [i, p] of todos.entries()) {
+    await rabiscar(p, Q, { cx: 0.4 + 0.1 * i, r: 0.15 + 0.05 * i });
+    await p.locator('#onTelEnviar').click();
+    if (i < 2) await expect(caio.locator('#onTelStatus')).toHaveText(`Mandaram ${i + 1} de 3.`);
+  }
+
+  // ---- etapa 2 (texto): cada um vê o desenho de quem estava antes na corrente (a imagem chega) e escreve
+  const textos = { Ana: 'um sapo de chapéu', Beto: 'uma nuvem brava', Caio: 'um dragão de meia' };
+  for (const p of todos) {
+    await expect(tel(p)).toHaveAttribute('data-etapa', '1');
+    await expect(p.locator('#onTelEtapa')).toHaveText('Etapa 2 de 3 · escreva o que é');
+    await expect(p.locator('#onTelBase img')).toHaveAttribute('src', /^data:image\//);
+    await expect(p.locator('#onTelBase')).toContainText('O que é isso? Escreva embaixo.');
+    await expect(p.locator(Q)).toHaveCount(0);
+  }
+  // cada um recebe um desenho diferente (o de quem estava antes na corrente)
+  const srcs = await Promise.all(todos.map(p => p.locator('#onTelBase img').getAttribute('src')));
+  expect(new Set(srcs).size).toBe(3);
+  for (const [nome, p] of [['Ana', ana], ['Beto', beto], ['Caio', caio]] as const) {
+    await p.locator('#onTelTexto').fill(textos[nome]);
+    await p.locator('#onTelTexto').press('Enter');
+  }
+
+  // ---- etapa 3 (desenho): cada um desenha o texto de quem estava antes na corrente
+  for (const [p, de] of [[ana, 'Caio'], [beto, 'Ana'], [caio, 'Beto']] as const) {
+    await expect(tel(p)).toHaveAttribute('data-etapa', '2');
+    await expect(p.locator('#onTelBase')).toHaveText(`Desenhe isto: “${textos[de]}”`);
+  }
+  for (const p of todos) {
+    await rabiscar(p, Q);
+    await p.locator('#onTelEnviar').click();
+  }
+
+  // ---- apresentação: o host mostra passo a passo; os outros acompanham
+  for (const p of todos) await expect(tel(p)).toHaveAttribute('data-passo', 'mostrar');
+  await expect(beto.locator('#onTel')).toContainText('O host vai mostrando cada passo…');
+  await expect(beto.locator('#onTelProximo')).toHaveCount(0);
+  const ordem = ['Ana', 'Beto', 'Caio'];
+  for (let c = 0; c < 3; c++) {
+    for (let k = 0; k < 3; k++) {
+      for (const p of [ana, caio]) {
+        await expect(p.locator('#onTel .draft-round')).toHaveText(`Corrente ${c + 1} de 3`);
+        await expect(p.locator('.vv-corrente')).toHaveCount(1);
+        await expect(p.locator('.vv-corrente .vv-passos li')).toHaveCount(k + 1);
+      }
+      const autor = ordem[(c + k) % 3]!;
+      const passo = caio.locator('.vv-corrente .vv-passos li').nth(k);
+      if (k === 1) {
+        await expect(passo).toHaveClass('texto');
+        await expect(passo.locator('.vv-fala')).toHaveText(`“${textos[autor as keyof typeof textos]}”`);
+        await expect(passo).toContainText(`texto de ${autor}`);
+      } else {
+        await expect(passo).toHaveClass('desenho');
+        await expect(passo.locator('img')).toHaveAttribute('src', /^data:image\//);
+        await expect(passo).toContainText(`desenho de ${autor}`);
+      }
+      const ultimo = c === 2 && k === 2;
+      await expect(ana.locator('#onTelProximo')).toHaveText(k < 2 ? 'Mostrar o próximo' : ultimo ? 'Ver todas' : 'Próxima corrente');
+      await ana.locator('#onTelProximo').click();
+    }
+  }
+
+  // fim: todas as correntes, cada uma com os 3 passos
+  for (const p of todos) {
+    await expect(tel(p)).toHaveAttribute('data-passo', 'fim');
+    await expect(p.locator('#onTel .draft-round')).toHaveText('As correntes');
+    await expect(p.locator('.vv-corrente')).toHaveCount(3);
+    for (let c = 0; c < 3; c++) {
+      const corrente = p.locator(`.vv-corrente[data-corrente="${c}"]`);
+      await expect(corrente.locator('.vv-inicio')).toContainText(`Corrente de ${ordem[c]}: começou com ${alvos[c]}`);
+      await expect(corrente.locator('.vv-passos li')).toHaveCount(3);
+      await expect(corrente.locator('.vv-passos li.desenho img')).toHaveCount(2);
+      // o primeiro desenho da corrente é o que o seguinte (jogador c + 1) recebeu pra escrever na etapa 2
+      expect(await corrente.locator('.vv-passos li.desenho img').first().getAttribute('src') === srcs[(c + 1) % 3]).toBe(true);
+    }
+  }
+  await expect(ana.locator('#onTelProximo')).toHaveCount(0);
+});
