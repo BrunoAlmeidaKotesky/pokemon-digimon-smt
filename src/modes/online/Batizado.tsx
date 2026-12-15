@@ -6,7 +6,9 @@ import { frColor, label } from '../../state/app';
 import { resolveImg } from '../../customs/store';
 import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Controls';
 import { Card } from '../../components/Card';
+import { SpinButton } from '../../components/SpinButton';
 import { useAgora } from '../adivinha/relogio';
+import { useSpinAnim } from './useSpinAnim';
 import './batizado.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -47,10 +49,13 @@ export function BatizadoConfig({ c, isHost, set, frs, parte }: {
       <Switch id="onBatSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
         O resultado de cada duelo mostra só a contagem, sem quem votou em quem.
       </Switch>
+      <Switch id="onBatRoleta" title="Roleta nos duelos" checked={c.roulette} disabled={!isHost} onChange={on => set({ roulette: on })}>
+        O host pode girar a roleta num duelo em vez de esperar os votos. Empate, ou duelo sem ninguém pra votar, sempre vai pra roleta, ligado ou não.
+      </Switch>
       <p className="mute" style={{ margin: 0, fontSize: 13 }}>
         Todo mundo vê o mesmo bicho e escreve um nome pra ele. Depois os nomes se enfrentam no mata-mata, sem dizer de quem é cada um:
-        a sala vota em cada duelo, menos os dois autores. Empate vai pro sorteio. Cada voto vale 1 ponto e o nome campeão da rodada ganha mais {BAT_BONUS}.
-        Precisa de pelo menos {BAT_MIN_JOGADORES} jogadores.
+        a sala vota em cada duelo, menos os dois autores. Empate vai pra roleta. Cada voto vale 1 ponto e o nome campeão da rodada ganha mais {BAT_BONUS}.
+        Precisa de pelo menos {BAT_MIN_JOGADORES} jogadores; com 2, ninguém sobra pra votar e a roleta decide cada duelo.
       </p>
     </div>
   );
@@ -66,6 +71,9 @@ export function resumoBatizado(c: OnlineConfig): string {
 /** Partida: o bicho, o campo do nome, os duelos, o campeão da rodada e o placar. */
 export function BatizadoPlay({ v }: { v: RoomView }) {
   const g = v.game as BatizadoView;
+  // a roleta do duelo anima igual em todos os aparelhos; até ela parar, nem o duelo nem a chave dizem quem venceu
+  const anim = useSpinAnim(g.duelo?.resultado?.giro ?? null, v.code);
+  const girando = !!g.duelo?.resultado && !anim.done;
   const isHost = v.me === v.hostId;
   const nome = (id: string) => v.players.find(p => p.id === id)?.name ?? '?';
   const etapa = g.passo === 'nomear' ? 'Dê um nome pro bicho' : g.passo === 'duelo' ? (g.duelo?.titulo ?? 'Duelos') : g.passo === 'resultado' ? 'Campeão da rodada' : '';
@@ -77,10 +85,10 @@ export function BatizadoPlay({ v }: { v: RoomView }) {
       </p>
       {g.passo !== 'fim' && <Bicho g={g} />}
       {g.passo === 'nomear' && <Nomear key={g.rodada} g={g} isHost={isHost} />}
-      {g.passo === 'duelo' && g.duelo && <Duelo g={g} d={g.duelo} isHost={isHost} host={nome(v.hostId)} />}
+      {g.passo === 'duelo' && g.duelo && <Duelo v={v} g={g} d={g.duelo} anim={anim} isHost={isHost} host={nome(v.hostId)} />}
       {g.passo === 'resultado' && <Resultado g={g} isHost={isHost} host={nome(v.hostId)} />}
       {g.passo === 'fim' && <Final g={g} isHost={isHost} />}
-      {(g.passo === 'duelo' || g.passo === 'resultado') && g.chave.length > 0 && <Chave g={g} />}
+      {(g.passo === 'duelo' || g.passo === 'resultado') && g.chave.length > 0 && <Chave g={g} girando={girando} />}
       <Placar g={g} me={v.me} />
     </div>
   );
@@ -132,8 +140,12 @@ function Nomear({ g, isHost }: { g: BatizadoView; isHost: boolean }) {
   );
 }
 
-function Duelo({ g, d, isHost, host: hostNome }: { g: BatizadoView; d: NonNullable<BatizadoView['duelo']>; isHost: boolean; host: string }) {
+function Duelo({ v, g, d, anim, isHost, host: hostNome }: {
+  v: RoomView; g: BatizadoView; d: NonNullable<BatizadoView['duelo']>; anim: ReturnType<typeof useSpinAnim>; isHost: boolean; host: string;
+}) {
   const r = d.resultado;
+  // com roleta (empate, ninguém pra votar ou a do host), o resultado só aparece quando ela para
+  const show = !!r && anim.done;
   // último duelo da rodada: a fase atual é um duelo só, sem ninguém de folga
   const ultima = g.chave[g.chave.length - 1];
   const final = !!ultima && ultima.duelos.length === 1 && !ultima.folga;
@@ -142,17 +154,17 @@ function Duelo({ g, d, isHost, host: hostNome }: { g: BatizadoView; d: NonNullab
       <div className="bat-arena">
         {d.nomes.map((n, i) => {
           const lado = i as 0 | 1;
-          const cls = ['bat-nome', d.mine === lado && 'mine', r && (r.w === lado ? 'win' : 'lose')].filter(Boolean).join(' ');
+          const cls = ['bat-nome', d.mine === lado && 'mine', anim.lit === lado && 'lit', anim.picked === lado && 'picked', show && (r!.w === lado ? 'win' : 'lose')].filter(Boolean).join(' ');
           return (
             <div key={i} className="bat-lado">
               {i > 0 && <span className="vs">VS</span>}
               <button type="button" className={cls} data-lado={lado} disabled={!!r || d.souAutor} onClick={() => player.vote(d.seq, lado)}>
                 <span className="n">{aspas(n)}</span>
                 {d.mine === lado && !r && <span className="tag">seu voto</span>}
-                {r && <span className="info">
-                  <b>{votosTxt(r.votos[lado])}</b>
+                {show && <span className="info">
+                  <b>{votosTxt(r!.votos[lado])}</b>
                   {d.autores && <span className="autor">de {d.autores[lado]}</span>}
-                  {r.quem && r.quem[lado].length > 0 && <span className="who">{r.quem[lado].join(', ')}</span>}
+                  {r!.quem && r!.quem[lado].length > 0 && <span className="who">{r!.quem[lado].join(', ')}</span>}
                 </span>}
               </button>
             </div>
@@ -164,19 +176,25 @@ function Duelo({ g, d, isHost, host: hostNome }: { g: BatizadoView; d: NonNullab
           {d.souAutor ? 'Um dos nomes é seu: você não vota neste duelo.' : d.mine === null ? 'Vote no melhor nome (1 ou 2 no teclado).' : 'Voto registrado (dá pra trocar até todos votarem).'}{' '}
           <span className="mute">Votaram {d.votaram} de {d.podem}.</span>
         </p>}
-        {r && <p style={{ margin: 0 }} id="onBatResultado">
-          <b>{aspas(d.nomes[r.w])}</b>{d.autores && <>, de {d.autores[r.w]},</>}{' '}
-          {r.como === 'votos' && `venceu com ${votosTxt(r.votos[r.w])}.`}
-          {r.como === 'empate' && 'venceu no sorteio, depois de um empate.'}
-          {r.como === 'sorteio' && 'venceu no sorteio (ninguém podia votar neste duelo).'}
+        {r && !show && <p style={{ margin: 0 }} id="onBatGirando"><b>
+          {r.como === 'roleta' ? 'O host girou a roleta…' : r.como === 'empate' ? 'Empate! A roleta decide…' : 'Ninguém pode votar neste duelo: a roleta decide…'}
+        </b></p>}
+        {show && <p style={{ margin: 0 }} id="onBatResultado">
+          <b>{aspas(d.nomes[r!.w])}</b>{d.autores && <>, de {d.autores[r!.w]},</>}{' '}
+          {r!.como === 'votos' && `venceu com ${votosTxt(r!.votos[r!.w])}.`}
+          {r!.como === 'empate' && 'venceu na roleta, depois de um empate.'}
+          {r!.como === 'sorteio' && 'venceu na roleta (ninguém podia votar neste duelo).'}
+          {r!.como === 'roleta' && 'foi escolhido pela roleta do host.'}
         </p>}
       </div>
       {isHost
         ? <div className="bar host-ctl">
-            {!r && <button className="btn" id="onBatFechar" title="Fecha a votação com os votos que já tem" onClick={host.close}>Encerrar votação</button>}
-            {r && <button className="btn main" id="onBatProximo" onClick={host.next}>{final ? 'Ver o campeão' : 'Próximo duelo'}</button>}
+            {!r && d.podem > 0 && <button className="btn" id="onBatFechar" title="Fecha a votação com os votos que já tem" onClick={host.close}>Encerrar votação</button>}
+            {!r && v.cfg.roulette && <SpinButton onSpin={host.spin} disabled={false} />}
+            {r && !show && <span className="mute">girando…</span>}
+            {show && <button className="btn main" id="onBatProximo" onClick={host.next}>{final ? 'Ver o campeão' : 'Próximo duelo'}</button>}
           </div>
-        : r && <p className="mute" style={{ margin: 0 }}>Esperando {hostNome} (host) continuar…</p>}
+        : show && <p className="mute" style={{ margin: 0 }}>Esperando {hostNome} (host) continuar…</p>}
     </div>
   );
 }
@@ -200,7 +218,8 @@ function Resultado({ g, isHost, host: hostNome }: { g: BatizadoView; isHost: boo
 }
 
 /** A chave da rodada: as fases, com o vencedor de cada duelo em destaque. */
-function Chave({ g }: { g: BatizadoView }) {
+function Chave({ g, girando }: { g: BatizadoView; girando: boolean }) {
+  const ultima = g.chave.length - 1;
   return (
     <details className="panel" id="onBatChave" open>
       <summary><b>Chave da rodada</b></summary>
@@ -209,13 +228,17 @@ function Chave({ g }: { g: BatizadoView }) {
           <div key={i} className="bat-fase">
             <h4>{e.titulo}</h4>
             <ul>
-              {e.duelos.map((x, j) => (
+              {e.duelos.map((y, j) => {
+                // o duelo da vez, com a roleta girando: ainda sem vencedor
+                const x = girando && i === ultima && j === (g.atual ?? -1) ? { ...y, w: null } : y;
+                return (
                 <li key={j}>
                   <span className={x.w === 0 ? 'w' : x.w === 1 ? 'l' : ''}>{aspas(x.a)}</span>
                   <span className="mute"> × </span>
                   <span className={x.w === 1 ? 'w' : x.w === 0 ? 'l' : ''}>{aspas(x.b)}</span>
                 </li>
-              ))}
+                );
+              })}
               {e.folga && <li className="mute">{aspas(e.folga)} passou direto</li>}
             </ul>
           </div>

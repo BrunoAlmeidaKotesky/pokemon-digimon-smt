@@ -389,10 +389,11 @@ setOnlineKey(e => {
   const g = v?.game;
   // Adivinha: o teclado é do campo de chute
   if (g?.mode === 'adivinha') return;
-  // Batizado: 1 e 2 votam no duelo (fora dele, o teclado é do campo do nome)
+  // Batizado: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do campo do nome
   if (g?.mode === 'batizado') {
     const d = g.duelo;
     if (d && !d.resultado && !d.souAutor && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
+    if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();
     return;
   }
   if (g?.mode === 'draft' && g.step === 'pick') {

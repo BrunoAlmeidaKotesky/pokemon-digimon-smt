@@ -14,12 +14,14 @@ Campeonato, Draft, Ranking, Adivinha e Batizado, via PeerJS). O passo a passo pr
 ### Batizado (só online)
 
 - Aba Online, modo Batizado. O host marca as franquias (uma ou várias; misturadas, cada rodada sorteia de qual vem o
-  bicho), as rodadas e o tempo pra escrever (ou sem limite). Precisa de pelo menos 3 jogadores.
+  bicho), as rodadas, o tempo pra escrever (ou sem limite), o voto secreto e a roleta nos duelos. Precisa de pelo menos
+  2 jogadores.
 - Todo mundo vê a mesma imagem, sem o nome de verdade, e escreve o nome que daria pro bicho (até 40 caracteres; dá pra
   trocar até a fase fechar). A fase fecha quando todos no ar mandam, quando o tempo acaba ou quando o host encerra.
 - Os nomes entram num mata-mata sorteado (número ímpar: um passa direto). Cada duelo aparece sem os autores; votam todos
-  menos os dois autores, e empate (ou ninguém pra votar) vai pro sorteio. Cada voto vale 1 ponto e o nome campeão da
-  rodada ganha mais 2. No fim da rodada aparecem os autores e quem era o bicho; no fim do jogo, o placar e os campeões.
+  menos os dois autores. Empate, ou duelo sem ninguém pra votar (com 2 jogadores, sempre), vai pra roleta, a mesma dos
+  outros modos; com a roleta nos duelos ligada, o host pode girar em vez de esperar. Cada voto vale 1 ponto e o nome
+  campeão da rodada ganha mais 2. No fim da rodada aparecem os autores e quem era o bicho; no fim do jogo, o placar e os campeões.
 - Código: `src/online/batizado.ts` (regras, puro) e `src/modes/online/Batizado.tsx` (tela). Os nomes dos outros não
   saem do host antes dos duelos.
 

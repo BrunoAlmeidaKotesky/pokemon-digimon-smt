@@ -242,8 +242,10 @@ export interface BatDuelo {
   w: string | null;
   /** id de quem votou -> 0 (nome de a) ou 1 (nome de b) */
   votos: Record<string, 0 | 1>;
-  /** como decidiu: mais votado, sorteio no empate, ou sorteio porque ninguém podia votar */
-  como: 'votos' | 'empate' | 'sorteio' | null;
+  /** como decidiu: mais votado; roleta no empate; roleta porque ninguém podia votar; roleta girada pelo host */
+  como: 'votos' | 'empate' | 'sorteio' | 'roleta' | null;
+  /** a roleta entre os dois nomes (0 = a, 1 = b), quando foi ela que decidiu */
+  giro: SpinPlan | null;
 }
 /** Uma fase do mata-mata dos nomes. */
 export interface BatEtapa {
@@ -503,11 +505,15 @@ export interface BatizadoView {
     resultado: {
       w: 0 | 1;
       votos: [number, number];
-      como: 'votos' | 'empate' | 'sorteio';
+      como: 'votos' | 'empate' | 'sorteio' | 'roleta';
+      /** a roleta (índices 0 e 1), com `age` = ms desde a decisão no relógio do host */
+      giro: (SpinPlan & { age: number }) | null;
       /** quem votou em cada nome (null com voto secreto) */
       quem: [string[], string[]] | null;
     } | null;
   } | null;
+  /** índice do duelo da vez na última fase da chave (host de antes da roleta não manda) */
+  atual?: number;
   /** a chave da rodada (só os nomes; autores no resultado) */
   chave: { titulo: string; duelos: { a: string; b: string; w: 0 | 1 | null }[]; folga: string | null }[];
   /** quem era o bicho: só no resultado e no fim */

@@ -159,12 +159,16 @@ function isGame(g: unknown): boolean {
         (d.autores === null || par(d.autores, isText)) && isBool(d.souAutor) && (d.mine === null || lado(d.mine)) &&
         isNat(d.podem) && isNat(d.votaram) &&
         (d.resultado === null || (isRec(d.resultado) && lado(d.resultado.w) && par(d.resultado.votos, isNat) &&
-          ['votos', 'empate', 'sorteio'].includes(d.resultado.como as string) &&
+          ['votos', 'empate', 'sorteio', 'roleta'].includes(d.resultado.como as string) &&
+          // host de antes da roleta não manda `giro`
+          (d.resultado.giro === undefined || d.resultado.giro === null || (isRec(d.resultado.giro) && isNat(d.resultado.giro.id) &&
+            par(d.resultado.giro.among, lado) && isNat(d.resultado.giro.start) && isNat(d.resultado.giro.total) && isNum(d.resultado.giro.age))) &&
           (d.resultado.quem === null || par(d.resultado.quem, q => isArr(q, isText))))));
       const nomeAutor = (x: unknown) => isRec(x) && isText(x.nome) && isText(x.autor);
       return dOk && isArr(g.frs, isText) && isNat(g.rodadas) && isNat(g.tempo) && isNat(g.rodada) &&
         ['nomear', 'duelo', 'resultado', 'fim'].includes(g.passo as string) && isText(g.img) && isText(g.fr) &&
         isNum(g.restante) && isNat(g.prontos) && isNat(g.total) && isArr(g.quemMandou, isText) && (g.meu === null || isText(g.meu)) &&
+        (g.atual === undefined || isNat(g.atual)) &&
         isArr(g.chave, e => isRec(e) && isText(e.titulo) && (e.folga === null || isText(e.folga)) &&
           isArr(e.duelos, x => isRec(x) && isText(x.a) && isText(x.b) && (x.w === null || lado(x.w)))) &&
         isEntryOrNull(g.real) && (g.campeao === null || nomeAutor(g.campeao)) && (g.todos === null || isArr(g.todos, nomeAutor)) &&
