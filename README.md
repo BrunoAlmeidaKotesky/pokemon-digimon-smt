@@ -239,7 +239,9 @@ Algumas fontes não podem ser lidas pelo navegador (sem CORS) ou dão trabalho d
 - `node minecraft.mjs`: junta os mobs hostis, neutros e passivos da Minecraft Wiki em `public/minecraft/list.json`. Tira
   jockeys, mobs de 1º de abril e os do Education.
 - `node monsterhunter.mjs`: junta os monstros grandes e pequenos da Monster Hunter Wiki em
-  `public/monsterhunter/list.json`. Fica só quem tem render; o resto do Catálogo vem do monster-hunter-DB, pelo nome.
+  `public/monsterhunter/list.json`. Fica só quem tem render; o resto do Catálogo vem do monster-hunter-DB, pelo nome. Os
+  jogos de cada monstro (Catálogo e filtro "Jogos") juntam as categorias da Monster Hunter Wiki da Fandom, a sigla do
+  render e o banco.
 - `node kamenrider.mjs`: lê a tabela "Confirmed List" da Kamen Rider Wiki e grava `public/kamenrider/list.json`, com o
   render do traje de cada Rider. A tabela para no Gotchard: `RECENTES` acrescenta os novos à mão. `IMAGEM` corrige os
   casos em que o texto da página não aponta pro render certo; confira os avisos.

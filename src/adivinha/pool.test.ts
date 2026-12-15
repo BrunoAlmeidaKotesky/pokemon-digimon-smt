@@ -83,9 +83,9 @@ describe('filtros do Adivinha (valem em todos os submodos e no autocompletar)', 
   it('JoJo: só Stands do anime e do mangá (Part 3 a 9 ou Kishibe Rohan); sai quem é só de romance, jogo ou evento', () => {
     const c = real('jojo');
     const pool = montarPool(G('jojo'), 'classico', { listas: { jojo: listaDe(c) }, catalogos: { jojo: c }, emojis: {} });
-    // o catálogo de agora já vem só com os do anime e do mangá: entram todos os 181
-    expect(c.itens.size).toBe(181);
-    expect(pool).toHaveLength(181);
+    // o catálogo de agora já vem só com os do anime e do mangá: entram todos os 185
+    expect(c.itens.size).toBe(185);
+    expect(pool).toHaveLength(185);
     expect(pool.every(x => [x.info.parte ?? []].flat().some(p => PARTES_JOJO.includes(String(p))))).toBe(true);
     // Echoes tem Part 4, Part 5 e The Book: fica; Heaven's Door (Part 4 e Kishibe Rohan) também
     expect(pool.find(x => x.name === 'Echoes')?.info.parte).toEqual(['Part 4', 'Part 5', 'The Book']);

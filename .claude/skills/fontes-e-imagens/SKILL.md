@@ -79,7 +79,11 @@ não precisa de CORS, só a lista (JSON).
 - **Monster Hunter:** `mhw-db.com` e `wilds.mhdb.io` têm CORS, mas nenhuma imagem de monstro. A Monster Hunter Wiki
   (`monsterhunterwiki.org/api.php`) tem renders, responde devagar (mais de 2 minutos pra lista toda) e marca página sem
   imagem com `Wiki.png`/`wiki.png`. O monster-hunter-DB (GitHub, MIT, ~340 monstros) serve pros campos do Catálogo, não
-  pra imagem (só ícones).
+  pra imagem (só ícones), e só tem 9 jogos. Em dezembro de 2026 a monsterhunterwiki.org passou a responder o desafio do
+  Cloudflare (403) pro `curl` e pro Node, na API e nas imagens. Os jogos de cada monstro vêm da Monster Hunter Wiki da
+  Fandom (`monsterhunter.fandom.com/api.php`, que responde ao Node): categorias `<sigla> Monsters` (MHWI, MHRS, MHST3,
+  MHFZ...). Lá o Frontier usa o nome romanizado (Burukku = Bulluk); a sigla no nome do render da lista ("MHWI-...")
+  cobre quem não tem página.
 - **Animal Brainrot:** sem API aberta (`/api/` está barrada no robots.txt). O robots.txt tem um bloco da Cloudflare que
   proíbe `ClaudeBot` e outros como crawlers de treino, mas o `llms.txt` do dono libera leitura por IA, pede pra usar o
   sitemap e respeitar `noindex`; o `crawler-guidance.json` pede frequência semanal. O `brainrot.mjs` segue isso e para em
