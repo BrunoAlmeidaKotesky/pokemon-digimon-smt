@@ -3,6 +3,8 @@ import { RANK_SIZE, rankDone, rankEntry, rankTop } from '../../core/rank';
 import { Card } from '../../components/Card';
 import { FranchiseToggle, Stepper, Switch } from '../../components/Controls';
 import { RankBoard, RankTops, topTitle } from '../../components/RankBoard';
+import { FiltroFranquias } from '../../components/FiltroFranquias';
+import { avisoRanking } from '../../filtros/listas';
 
 const lista = (ns: string[]) => (ns.length <= 1 ? ns.join('') : ns.slice(0, -1).join(', ') + ' e ' + ns.at(-1));
 
@@ -40,6 +42,8 @@ function Setup() {
       <div className="fr-toggles" id="rankFr">
         {app.avail.map(k => <FranchiseToggle key={k} k={k} id={'rank_' + k} checked={!!c.frs[k]} onChange={on => setRankFr(k, on)} />)}
       </div>
+      <FiltroFranquias id="rankFiltro" frs={app.avail.filter(k => c.frs[k])} filtros={c.filtros} onMudar={filtros => setRankCfg({ filtros })}
+        aviso={(n, fs) => avisoRanking(c.size, c.mix, prontas, n, fs, label)} />
       <Switch id="rankMix" title="Misturar as franquias" checked={c.mix} onChange={on => setRankCfg({ mix: on })}>
         Um top só com todas as franquias marcadas, com as vagas divididas igualmente. Desligado, cada franquia tem o próprio top, um depois do outro.
       </Switch>

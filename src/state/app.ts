@@ -12,6 +12,8 @@ import { loadStats, saveStats, record, updateBest, emptyStats } from '../core/st
 import { buildEntrants, startCup, cupSync, cupPair, cupChoose } from '../core/cup';
 import { planSpin, spinDelay, spinIndex, PICK_MS, PICK_MS_CALM } from '../core/spin';
 import { RANK_SIZE, rankSize, startRank, rankTop, rankPlace as placeInRank, rankDone, type Rank } from '../core/rank';
+import type { Filtros } from '../filtros/facetas';
+import { listasSolo } from '../filtros/catalogos';
 
 export type Mode = 'duel' | 'trio' | 'quartet' | 'cup' | 'rank' | 'stats' | 'customs' | 'catalog' | 'autobatalha' | 'adivinha' | 'online';
 export type Row = 'duel' | 'trio' | 'quartet' | 'cup';
@@ -57,13 +59,14 @@ export const app = {
   trio: sides(['pokemon', 'digimon', 'smt']),
   quartet: sides(['pokemon', 'digimon', 'smt', 'jojo']),
 
-  cupCfg: { size: 16, frs: Object.fromEntries(KEYS.map(k => [k, true])) as Record<string, boolean>, even: true, mix: true },
+  /** `filtros`: filtro por franquia (gerações, partes...), como o do Ranking; nenhum dos dois fica salvo */
+  cupCfg: { size: 16, frs: Object.fromEntries(KEYS.map(k => [k, true])) as Record<string, boolean>, even: true, mix: true, filtros: {} as Filtros },
   cup: null as Cup | null,
   cupStartLabel: 'Começar',
   cupHidden: { setup: false, play: true, end: true, log: true },
 
   /** Ranking às cegas: tamanho do top, franquias marcadas e se mistura tudo num top só */
-  rankCfg: { size: RANK_SIZE.def as number, frs: { pokemon: true, digimon: true } as Record<string, boolean>, mix: false },
+  rankCfg: { size: RANK_SIZE.def as number, frs: { pokemon: true, digimon: true } as Record<string, boolean>, mix: false, filtros: {} as Filtros },
   /** ranking em andamento ou acabado (tela final); null = tela de configuração */
   rank: null as Rank | null,
   rankStartLabel: 'Começar',
@@ -79,6 +82,8 @@ export const app = {
 const bags = new Bags(localBagStore);
 /** franquias customizadas sorteiam com um saco só na memória (nada delas é salvo) */
 const customBags = new Bags(memoryBagStore());
+/** sorteio com filtro por franquia: saco só na memória, pra não bagunçar o saco salvo da franquia inteira */
+const filtroBags = new Bags(memoryBagStore());
 const ready = (k: string) => !!(app.lists[k] && app.lists[k]!.length);
 const pick = (k: string, avoid: { name: string }[]) => (isCustomKey(k) ? customBags : bags).pick(k, app.lists[k]!, avoid);
 const customOf = (k: string) => customs.getRoom()?.find(f => f.key === k) ?? customs.getMine().find(f => f.key === k);
@@ -217,14 +222,15 @@ export function setCupCfg(patch: Partial<typeof app.cupCfg>) { Object.assign(app
 export function setCupFr(k: string, on: boolean) { app.cupCfg.frs[k] = on; emit(); }
 let startLabelTimer: ReturnType<typeof setTimeout> | null = null;
 export function cupStart() {
-  const frs = app.avail.filter(k => app.cupCfg.frs[k] && ready(k));
+  // com o filtro por franquia, só quem passa nele (franquia que fica sem ninguém sai)
+  const lists = listasSolo(app.avail.filter(k => app.cupCfg.frs[k] && ready(k)), app.lists, app.cupCfg.filtros);
+  const frs = app.avail.filter(k => lists[k]);
   if (!frs.length) {
     app.cupStartLabel = 'Marque uma franquia já carregada'; emit();
     if (startLabelTimer) clearTimeout(startLabelTimer);
     startLabelTimer = setTimeout(() => { app.cupStartLabel = 'Começar'; emit(); }, 2000);
     return;
   }
-  const lists = Object.fromEntries(frs.map(k => [k, app.lists[k]!]));
   const entrants = buildEntrants({ frs, size: app.cupCfg.size, even: app.cupCfg.even, mix: app.cupCfg.mix, lists });
   preload(entrants);
   app.cup = startCup(entrants, app.cupCfg.mix);
@@ -268,15 +274,16 @@ export function setRankCfg(patch: Partial<typeof app.rankCfg>) {
 export function setRankFr(k: string, on: boolean) { app.rankCfg.frs[k] = on; emit(); }
 let rankLabelTimer: ReturnType<typeof setTimeout> | null = null;
 export function rankStart() {
-  const frs = app.avail.filter(k => app.rankCfg.frs[k] && ready(k));
+  const lists = listasSolo(app.avail.filter(k => app.rankCfg.frs[k] && ready(k)), app.lists, app.rankCfg.filtros);
+  const frs = app.avail.filter(k => lists[k]);
   if (!frs.length) {
     app.rankStartLabel = 'Marque uma franquia já carregada'; emit();
     if (rankLabelTimer) clearTimeout(rankLabelTimer);
     rankLabelTimer = setTimeout(() => { app.rankStartLabel = 'Começar'; emit(); }, 2000);
     return;
   }
-  const lists = Object.fromEntries(frs.map(k => [k, app.lists[k]!]));
-  app.rank = startRank({ frs, size: app.rankCfg.size, mix: app.rankCfg.mix, lists, draw: pick, rand: Math.random });
+  const draw = (k: string, avoid: Entry[]) => (lists[k] === app.lists[k] ? pick(k, avoid) : filtroBags.pick(k, lists[k]!, avoid));
+  app.rank = startRank({ frs, size: app.rankCfg.size, mix: app.rankCfg.mix, lists, draw, rand: Math.random });
   rankPreload();
   emit();
 }
@@ -373,7 +380,8 @@ function syncCustoms() {
   if (app.mode === 'trio' || app.mode === 'quartet') nextMulti(app.mode);
   emit();
 }
-export function statusText() { return KEYS.filter(k => app.st[k] != null).map(k => `${label(k)}: ${app.st[k]}`).join(' · '); }
+/** Franquias com lista (ou tentando): chave e quantos personagens, "carregando" ou "falhou". O Sujimon sai se faltar. */
+export function statusItens(): [string, string | number][] { return KEYS.filter(k => app.st[k] != null).map(k => [k, app.st[k]!]); }
 
 let started = false;
 export function init() {

@@ -17,6 +17,7 @@ import type { Ctx, DesenhoGame, DesenhoView, OnlineConfig, RoomState, TipoDesenh
 import { avMudou, avPular, avTempo, avView, startAoVivo } from './aovivo';
 import { startTelefone, telMudou, telNext, telPular, telTempo, telView } from './telefone';
 import { ptMudou, ptNext, ptPular, ptTempo, ptView, startPartes } from './partes';
+import { limparFiltros } from '../filtros/facetas';
 
 export const DES_TIPOS: { id: TipoDesenho; rotulo: string; desc: string }[] = [
   { id: 'tema', rotulo: 'Tema', desc: 'o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça' },
@@ -51,18 +52,23 @@ export interface DesIO {
   label: (k: FranchiseKey) => string;
 }
 
-/** Configuração dentro dos limites (o que não servir vira o padrão). Tipos na ordem da tela. */
+/**
+ * Configuração dentro dos limites (o que não servir vira o padrão). Tipos na ordem da tela. O filtro por franquia fica
+ * (limpo; vazio sai): quem sorteia com ele é a sala (room.ts), em todos os tipos.
+ */
 export function desSettings(c: Partial<OnlineConfig['desenho']> | null | undefined): OnlineConfig['desenho'] {
   const frs = Array.isArray(c?.frs) ? [...new Set(c.frs.filter((k): k is string => typeof k === 'string'))] : [...DES_PADRAO.frs];
   const pedidos: unknown[] = Array.isArray(c?.tipos) ? c.tipos : [];
   const tipos = DES_TIPOS.map(x => x.id).filter(id => pedidos.includes(id));
   const r = c?.rodadas;
+  const filtros = limparFiltros(c?.filtros);
   return {
     frs,
     tipos: tipos.length ? tipos : [...DES_PADRAO.tipos],
     rodadas: typeof r === 'number' && Number.isFinite(r) ? Math.min(DES_RODADAS.max, Math.max(DES_RODADAS.min, Math.round(r))) : DES_RODADAS.def,
     tempo: (DES_TEMPOS as readonly number[]).includes(c?.tempo as number) ? (c?.tempo as number) : DES_PADRAO.tempo,
     olhar: (DES_OLHAR as readonly number[]).includes(c?.olhar as number) ? (c?.olhar as number) : DES_PADRAO.olhar,
+    ...(Object.keys(filtros).length ? { filtros } : {}),
   };
 }
 

@@ -14,6 +14,9 @@ import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
 import { RANK_SIZE } from '../../core/rank';
+import { FiltroFranquias, resumoDoFiltro } from '../../components/FiltroFranquias';
+import { avisoCampeonato, avisoRanking, comFiltros } from '../../filtros/listas';
+import { useCatalogos } from '../../filtros/catalogos';
 
 /** Mini desenho de cada modo: cartas lado a lado, chave ou time. */
 function ModeIcon({ m }: { m: OnlineMode }) {
@@ -61,8 +64,12 @@ const SIZES = [8, 16, 32, 64, 128];
 export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
-/** Resumo de uma linha da configuração (barra do "Começar"). */
+/** Resumo de uma linha da configuração (barra do "Começar"), com o filtro por franquia no fim. */
 function resumo(c: OnlineConfig): string {
+  const filtro = c.mode === 'cup' || c.mode === 'draft' || c.mode === 'rank' ? resumoDoFiltro(c[c.mode].frs, c[c.mode].filtros) : '';
+  return resumoSemFiltro(c) + filtro;
+}
+function resumoSemFiltro(c: OnlineConfig): string {
   const vs = (ks: readonly string[]) => ks.map(label).join(' × ');
   switch (c.mode) {
     case 'duel': return `Duelo · ${vs(c.duel)}`;
@@ -90,6 +97,8 @@ export function Lobby({ v }: { v: RoomView }) {
   const c = v.cfg;
   const set = (patch: Partial<OnlineConfig>) => { if (isHost) host.config(patch); };
   const cs = useCustoms();
+  // o resumo cita o filtro por franquia pelo catálogo, que pode chegar depois
+  useCatalogos();
   // franquias que dá pra escolher: as fixas e as customizadas do host (o host usa as dele; o jogador recebe as do host)
   const frs = isHost ? app.avail : [...app.avail.filter(k => !isCustomKey(k)), ...(cs.getRoom() ?? []).map(f => f.key)];
   const sides = c.mode === 'duel' || c.mode === 'trio' || c.mode === 'quartet' ? c[c.mode] : null;
@@ -135,6 +144,8 @@ export function Lobby({ v }: { v: RoomView }) {
                   onChange={on => set({ cup: { ...c.cup, frs: on ? frs.filter(x => x === k || c.cup.frs.includes(x)) : c.cup.frs.filter(x => x !== k) } })} />
               ))}
             </div>
+            <FiltroFranquias id="onCupFiltro" frs={c.cup.frs} filtros={c.cup.filtros} disabled={!isHost} onMudar={f => set({ cup: comFiltros(c.cup, f) })}
+              aviso={n => avisoCampeonato(c.cup.size, c.cup.frs, n)} />
             <Switch id="onCupEven" title="Dividir as vagas igualmente" checked={c.cup.even} disabled={!isHost} onChange={on => set({ cup: { ...c.cup, even: on } })}>
               Cada franquia marcada recebe o mesmo número de participantes.
             </Switch>
@@ -162,6 +173,8 @@ export function Lobby({ v }: { v: RoomView }) {
                   onChange={on => set({ rank: { ...c.rank, frs: on ? frs.filter(x => x === k || c.rank.frs.includes(x)) : c.rank.frs.filter(x => x !== k) } })} />
               ))}
             </div>
+            <FiltroFranquias id="onRankFiltro" frs={c.rank.frs} filtros={c.rank.filtros} disabled={!isHost} onMudar={f => set({ rank: comFiltros(c.rank, f) })}
+              aviso={(n, fs) => avisoRanking(c.rank.size, c.rank.mix, c.rank.frs, n, fs, label)} />
             <Switch id="onRankMix" title="Misturar as franquias" checked={c.rank.mix} disabled={!isHost} onChange={on => set({ rank: { ...c.rank, mix: on } })}>
               Um top só, com as vagas divididas igualmente. Desligado, cada franquia tem o próprio top, um depois do outro.
             </Switch>

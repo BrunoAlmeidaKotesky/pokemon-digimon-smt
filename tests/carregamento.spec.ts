@@ -6,8 +6,21 @@ test.describe('carregamento e status', () => {
     const calls = await prepare(page);
     await abrir(page);
     await expect(page.locator('#status')).toHaveText(statusEsperado());
-    await expect(page.locator('h1')).toHaveText('Pokémon x Digimon x SMT x Persona x JoJo x Yu-Gi-Oh! x Bakugan x LoL x Overwatch x Deadlock x Final Fantasy x Zelda x Brainrot x Minecraft x Monster Hunter x Kamen Rider x Sujimon');
+    // título curto; as franquias ficam na faixa do status, cada nome na cor da franquia
+    await expect(page.locator('h1')).toHaveText('Quem Você Prefere');
+    await expect(page.locator('#status .st-fr b')).toHaveText(Object.values(LABEL));
+    const cores = await page.locator('#status .st-fr').evaluateAll(els => els.map(el => {
+      const sonda = document.body.appendChild(document.createElement('span'));
+      sonda.style.color = `var(--${(el as HTMLElement).dataset.fr})`;
+      const par = [getComputedStyle(el.querySelector('b')!).color, getComputedStyle(sonda).color];
+      sonda.remove();
+      return par;
+    }));
+    expect(cores).toHaveLength(Object.keys(LABEL).length);
+    for (const [nome, franquia] of cores) expect(nome).toBe(franquia);
+    expect(new Set(cores.map(c => c[0])).size).toBe(cores.length);
     await expect(page.locator('#h1suji')).toBeVisible();
+    await expect(page.locator('#h1suji')).toHaveText(`Sujimon: ${CONTAGEM.sujimon}`);
     await expect(page.locator('meta[name=referrer]')).toHaveAttribute('content', 'no-referrer');
     await expect(page).toHaveTitle('Quem Você Prefere');
     // duelo padrão: Pokémon x Digimon
@@ -26,7 +39,6 @@ test.describe('carregamento e status', () => {
     expect(calls.ff).toBe(1);
     expect(calls.zelda).toBe(1);
     expect(calls.minecraft).toBe(1);
-    expect(calls.monsterhunter).toBe(1);
     expect(calls.brainrot).toBe(1);
     expect(calls.kamenrider).toBe(1);
   });
@@ -54,7 +66,8 @@ test.describe('carregamento e status', () => {
     await abrir(page);
     await expect(page.locator('#status')).toHaveText(statusEsperado(['sujimon']));
     await expect(page.locator('#h1suji')).toBeHidden();
-    await expect(page.locator('h1')).not.toContainText('Sujimon', { useInnerText: true });
+    await expect(page.locator('header')).not.toContainText('Sujimon', { useInnerText: true });
+    await expect(page.locator('#status .st-fr')).toHaveCount(Object.keys(LABEL).length - 1);
     await expect(page.locator('option[value=sujimon]')).toHaveCount(0);
     await aba(page, 'Campeonato');
     await expect(page.locator('#cup_sujimon')).toHaveCount(0);
@@ -92,7 +105,7 @@ test.describe('carregamento e status', () => {
   });
 
   // Listas salvas por script, sem nada de especial além de nomes com apóstrofo, parênteses ou acento
-  for (const [fr, nomes] of [['zelda', ["Majora's Mask", 'Moldorm (Boss)']], ['brainrot', ['Tralalero Tralala', 'Lirilì Larilà']], ['minecraft', ['Creeper', 'Enderman']], ['monsterhunter', ['Rathalos', "Safi'jiiva"]], ['kamenrider', ['Kamen Rider Kuuga', 'Kamen Rider Birth·Proto Type']]] as [Franquia, string[]][]) {
+  for (const [fr, nomes] of [['zelda', ["Majora's Mask", 'Moldorm (Boss)']], ['brainrot', ['Tralalero Tralala', 'Lirilì Larilà']], ['minecraft', ['Creeper', 'Enderman']], ['kamenrider', ['Kamen Rider Kuuga', 'Kamen Rider Birth·Proto Type']]] as [Franquia, string[]][]) {
     test(`${LABEL[fr]}: um arquivo só do próprio site, e o nome vira carta sem mudar`, async ({ page }) => {
       const calls = await prepare(page, { storage: { 'pdx-bags': { [fr]: nomes } } });
       await abrir(page);

@@ -5,6 +5,7 @@ import { CUSTOM_LIMITS } from '../customs/types';
 import { validateCustoms, isCustomKey } from '../customs/model';
 import { isDataImg } from './artes';
 import { lerOps } from './ops';
+import { limparFiltrosDaConfig } from './filtros';
 
 /** tamanho máximo do nome de um jogador depois de cleanName */
 export const MAX_NAME = 16;
@@ -100,14 +101,20 @@ const isCup = (c: unknown): boolean =>
   isRec(c) && isArr(c.round, isEntry) && isArr(c.next, isEntry) && isNat(c.i) &&
   isArr(c.rounds, r => isArr(r, isMatch)) && (c.rounds as unknown[]).length > 0 && isRec(c.losers) && isEntryOrNull(c.champ);
 
+/**
+ * Filtro por franquia de um modo: objeto ou ausente (host de versão anterior não manda). O conteúdo quem limpa é
+ * limparFiltros, no parseHostMsg: franquia ou faceta que esta versão não conhece só some, sem derrubar a visão.
+ */
+const filtrosOk = (m: Rec): boolean => m.filtros === undefined || isRec(m.filtros);
+
 function isCfg(c: unknown): boolean {
   return isRec(c) && isText(c.mode) && isBool(c.secret) && isBool(c.roulette) &&
     isArr(c.duel, isText) && isArr(c.trio, isText) && isArr(c.quartet, isText) &&
-    isRec(c.cup) && isArr(c.cup.frs, isText) && isNat(c.cup.size) &&
-    isRec(c.draft) && isArr(c.draft.frs, isText) && isNat(c.draft.x) && isNat(c.draft.rounds) &&
+    isRec(c.cup) && isArr(c.cup.frs, isText) && isNat(c.cup.size) && filtrosOk(c.cup) &&
+    isRec(c.draft) && isArr(c.draft.frs, isText) && isNat(c.draft.x) && isNat(c.draft.rounds) && filtrosOk(c.draft) &&
     (c.customEdit === undefined || isBool(c.customEdit)) &&
     // host de versão anterior ao Ranking não manda `rank` (nem, antes do Adivinha, `adivinha`)
-    (c.rank === undefined || (isRec(c.rank) && isArr(c.rank.frs, isText) && isNat(c.rank.size) && isBool(c.rank.mix))) &&
+    (c.rank === undefined || (isRec(c.rank) && isArr(c.rank.frs, isText) && isNat(c.rank.size) && isBool(c.rank.mix) && filtrosOk(c.rank))) &&
     (c.adivinha === undefined || (isRec(c.adivinha) && isText(c.adivinha.grupo) && isText(c.adivinha.submodo) &&
       isNat(c.adivinha.rodadas) && isNat(c.adivinha.tempo) && (c.adivinha.recorte === undefined || isArr(c.adivinha.recorte, isText)) &&
       // várias franquias e vários modos: host de versão anterior não manda
@@ -118,7 +125,7 @@ function isCfg(c: unknown): boolean {
     (c.batizado === undefined || (isRec(c.batizado) && isArr(c.batizado.frs, isText) && isNat(c.batizado.rodadas) && isNat(c.batizado.tempo))) &&
     // host de versão anterior ao Desenho não manda `desenho`
     (c.desenho === undefined || (isRec(c.desenho) && isArr(c.desenho.frs, isText) && isArr(c.desenho.tipos, isText) &&
-      isNat(c.desenho.rodadas) && isNat(c.desenho.tempo) && isNat(c.desenho.olhar))) &&
+      isNat(c.desenho.rodadas) && isNat(c.desenho.tempo) && isNat(c.desenho.olhar) && filtrosOk(c.desenho))) &&
     // host de versão anterior não manda os modos de desenho ao vivo
     (c.aovivo === undefined || (isRec(c.aovivo) && isArr(c.aovivo.frs, isText) && isNat(c.aovivo.rodadas) && isNat(c.aovivo.tempo) && isBool(c.aovivo.dicas))) &&
     (c.telefone === undefined || (isRec(c.telefone) && isArr(c.telefone.frs, isText) && isNat(c.telefone.tempoDesenho) && isNat(c.telefone.tempoTexto))) &&
@@ -290,15 +297,21 @@ function isRoomView(v: unknown): v is RoomView {
   );
 }
 
-/** Mensagem do host pro jogador. Em 'state', a visão volta como veio (já conferida). */
+/**
+ * Mensagem do host pro jogador. Em 'state', a visão volta como veio (já conferida); só o filtro por franquia de cada
+ * modo, quando vem, volta limpo (limparFiltros) numa cópia da configuração.
+ */
 export function parseHostMsg(x: unknown): HostMsg | null {
   return safe((): HostMsg | null => {
     if (!isRec(x)) return null;
     switch (x.t) {
       case 'welcome':
         return isStr(x.id, MAX_ID) ? { t: 'welcome', id: x.id } : null;
-      case 'state':
-        return isRoomView(x.view) ? { t: 'state', view: x.view } : null;
+      case 'state': {
+        if (!isRoomView(x.view)) return null;
+        const cfg = limparFiltrosDaConfig(x.view.cfg);
+        return { t: 'state', view: cfg === x.view.cfg ? x.view : { ...x.view, cfg } };
+      }
       case 'reject':
         return isStr(x.reason, MAX_REASON) ? { t: 'reject', reason: x.reason } : null;
       case 'kicked':

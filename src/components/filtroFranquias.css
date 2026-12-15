@@ -1,0 +1,28 @@
+/* filtro por franquia na configuração dos modos (FiltroFranquias.tsx): uma linha pequena e, aberta, as opções */
+.fr-filtro{display:grid;gap:6px}
+.fr-filtro-linha{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fr-filtro-linha>.mute{font-size:13px}
+.fr-filtro-pill{--c:var(--line);display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--line);border-radius:999px;padding:2px 10px;font:inherit;font-size:13px;background:none;color:var(--mute);cursor:pointer}
+.fr-filtro-pill .dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.fr-filtro-pill b{font-weight:600}
+.fr-filtro-pill .seta{font-size:11px;transition:transform .15s}
+.fr-filtro-pill[aria-expanded="true"] .seta{transform:rotate(180deg)}
+.fr-filtro-pill.on{border-style:solid;border-color:var(--c);color:var(--fg);background:color-mix(in srgb,var(--c) 12%,var(--panel))}
+.fr-filtro-pill:hover{border-color:var(--fg)}
+.fr-filtro-pill:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.fr-filtro-mais{border:0;background:none;padding:2px 4px;font:inherit;font-size:13px;color:var(--mute);text-decoration:underline;cursor:pointer}
+.fr-filtro-mais:hover{color:var(--fg)}
+.fr-filtro-mais:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.fr-filtro-painel{--c:var(--line);display:grid;gap:6px;border-left:3px solid var(--c);padding:4px 0 4px 10px}
+.fr-filtro-painel p{margin:0;font-size:13px}
+.fr-filtro-faceta{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fr-filtro-faceta>.mute{font-size:13px;margin-right:2px}
+/* os chips seguem o recorte do Adivinha (.adv-etapa-tg) */
+.fr-filtro-tg{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:999px;padding:3px 10px 3px 5px;font:inherit;font-size:13px;background:var(--panel);color:var(--mute);cursor:pointer}
+.fr-filtro-tg .ck{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);font-size:11px;font-weight:700}
+.fr-filtro-tg small{font-size:11px;color:var(--mute);font-weight:400}
+.fr-filtro-tg.on{border-color:var(--fg);color:var(--fg);font-weight:600}
+.fr-filtro-tg.on .ck{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.fr-filtro-tg:disabled{cursor:not-allowed}
+.fr-filtro-tg:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.fr-filtro-n{font-size:13px;font-weight:600}

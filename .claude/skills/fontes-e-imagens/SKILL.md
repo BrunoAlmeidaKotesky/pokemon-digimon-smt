@@ -1,6 +1,6 @@
 ---
 name: fontes-e-imagens
-description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Monster Hunter Wiki, Animal Brainrot, Kamen Rider Wiki). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
+description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Animal Brainrot, Kamen Rider Wiki). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
 ---
 
 # Fontes de lista e imagem das franquias
@@ -76,10 +76,10 @@ não precisa de CORS, só a lista (JSON).
 - **Minecraft Wiki:** `pageimages` funciona. `Category:Mob renders` é de arquivos: use `cmtype=file`, não `gcmnamespace=0`.
   A imagem principal do Skeleton é ele canhoto (`Lefthandedskeleton.png`). `mcdata.nalo.dev` não
   tem CORS e a maioria das imagens dá 404.
-- **Monster Hunter:** `mhw-db.com` e `wilds.mhdb.io` têm CORS, mas nenhuma imagem de monstro. A Monster Hunter Wiki
-  (`monsterhunterwiki.org/api.php`) tem renders, responde devagar (mais de 2 minutos pra lista toda) e marca página sem
-  imagem com `Wiki.png`/`wiki.png`. O monster-hunter-DB (GitHub, MIT, ~340 monstros) serve pros campos do Catálogo, não
-  pra imagem (só ícones).
+- **Monster Hunter (tirado do site em 15/12/2026):** a Monster Hunter Wiki (`monsterhunterwiki.org`) passou a responder
+  o desafio do Cloudflare (403) pro `curl` e pro Node, na API e nas imagens, e as imagens pararam de carregar no site.
+  `mhw-db.com` e `wilds.mhdb.io` têm CORS, mas nenhuma imagem de monstro. Pra voltar com a franquia, precisa de outra
+  fonte de render (a chave `monsterhunter` fica reservada: o placar antigo guarda por ela).
 - **Animal Brainrot:** sem API aberta (`/api/` está barrada no robots.txt). O robots.txt tem um bloco da Cloudflare que
   proíbe `ClaudeBot` e outros como crawlers de treino, mas o `llms.txt` do dono libera leitura por IA, pede pra usar o
   sitemap e respeitar `noindex`; o `crawler-guidance.json` pede frequência semanal. O `brainrot.mjs` segue isso e para em
@@ -110,7 +110,6 @@ não precisa de CORS, só a lista (JSON).
 | Zelda | `public/zelda/list.json` via `zelda.mjs` (Zelda Wiki, Enemies + Bosses) | modelo, render ou arte, `cdn.wikimg.net` 400px | sem sprite, print ou ícone |
 | Brainrot | `public/brainrot/list.json` via `brainrot.mjs` (sitemap do site) | `static.animalbrainrot.com` | leva meia hora; não rode à toa |
 | Minecraft | `public/minecraft/list.json` via `minecraft.mjs` (Minecraft Wiki) | pageimages 400px | sem variantes de cor (decisão do usuário) |
-| Monster Hunter | `public/monsterhunter/list.json` via `monsterhunter.mjs` (Monster Hunter Wiki) | render da wiki 400px | grandes e pequenos; só quem tem render |
 | Kamen Rider | `public/kamenrider/list.json` via `kamenrider.mjs` (Kamen Rider Wiki, lista oficial) | render do traje, `static.wikia.nocookie.net` 400px | escolha por nome do Rider; `IMAGEM` pros casos manuais |
 | Sujimon | `public/sujimon/list.json` via `sujimon.mjs`; sem ele, a página Sujidex da Yakuza Wiki | local ou wiki | franquia opcional; não acessar gamerguides.com |
 

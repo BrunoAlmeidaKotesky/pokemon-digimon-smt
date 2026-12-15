@@ -22,6 +22,8 @@ import { TEL_GRACA_MS, telChaveDoEnvio, telImagensPara } from './telefone';
 import { PT_GRACA_MS } from './partes';
 import { MAX_OPS_QUADRO, type OpQuadro } from './ops';
 import { limparTracos, receberTracos } from './tracos';
+import { filtroDaSala, limparFiltrosDaConfig } from './filtros';
+import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
 
 // ---------- parâmetros da página ----------
 const params = new URLSearchParams(location.search);
@@ -110,10 +112,12 @@ let advTimer: ReturnType<typeof setInterval> | null = null;
 const ctx = () => ({
   rand: Math.random, now: Date.now(), lists: app.lists, labels: Object.fromEntries(customs.getMine().map(f => [f.key, f.label])),
   adivinha: fontesCarregadas(),
+  catalogos: catalogosProntos(),
 });
 /**
  * Última configuração do host, mas o voto secreto e a roleta sempre começam desligados. Ao vivo, Telefone e Monstro
- * viraram tipos do Desenho: quem tinha salvo um deles volta pro Desenho com aquele tipo marcado.
+ * viraram tipos do Desenho: quem tinha salvo um deles volta pro Desenho com aquele tipo marcado. O filtro por franquia
+ * de cada modo volta limpo (configuração antiga não tem).
  */
 function loadCfg(): OnlineConfig {
   let saved: Partial<OnlineConfig> = {};
@@ -123,7 +127,26 @@ function loadCfg(): OnlineConfig {
     cfg.desenho = { ...cfg.desenho, tipos: [cfg.mode] };
     cfg.mode = 'desenho';
   }
-  return cfg;
+  return limparFiltrosDaConfig(semRemovidas(cfg));
+}
+/** Franquias que saíram do site (Monster Hunter, 15/12/2026): somem da configuração salva. Nos modos de slots (Duelo,
+ *  Trio, Quarteto) a escolha volta ao padrão; nos outros, a franquia sai da lista (lista vazia volta ao padrão). */
+const REMOVIDAS: readonly string[] = ['monsterhunter'];
+function semRemovidas(cfg: OnlineConfig): OnlineConfig {
+  const fora = (k: unknown) => typeof k === 'string' && REMOVIDAS.includes(k);
+  const out = { ...cfg } as unknown as Record<string, unknown>;
+  const padrao = DEFAULT_CONFIG as unknown as Record<string, unknown>;
+  for (const [m, v] of Object.entries(out)) {
+    if (Array.isArray(v)) {
+      if (v.some(fora)) out[m] = padrao[m];
+    } else if (v && typeof v === 'object' && Array.isArray((v as { frs?: unknown }).frs)) {
+      const frs = (v as { frs: unknown[] }).frs;
+      if (!frs.some(fora)) continue;
+      const resto = frs.filter(k => !fora(k));
+      out[m] = { ...v, frs: resto.length ? resto : (padrao[m] as { frs?: unknown[] } | undefined)?.frs ?? resto };
+    }
+  }
+  return out as unknown as OnlineConfig;
 }
 function send(link: Link, msg: HostMsg) { try { link.send(msg); } catch { /* conexão já caiu */ } }
 // ---------- Desenho: as imagens ficam aqui (fora do estado da sala) e vão uma vez por partida ----------
@@ -381,6 +404,8 @@ export const host = {
   start: async () => {
     const g = room?.cfg.mode === 'adivinha' ? grupoDe(room.cfg.adivinha?.grupo ?? '') : undefined;
     if (g) await pedirGrupo(g);
+    // filtro por franquia: o host só sorteia depois que os catálogos das franquias filtradas chegam
+    if (room) await pedirCatalogos(Object.keys(filtroDaSala(room.cfg).filtros));
     // Desenho: as imagens do jogo anterior não valem mais
     if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); limparDesenhosAoVivo(); }
     if (room && ['aovivo', 'telefone', 'partes'].includes(room.cfg.mode)) limparDesenhosAoVivo();
