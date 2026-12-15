@@ -21,16 +21,16 @@ test('Ao vivo com 3 jogadores: traços ao vivo, chutes, pontos, revelação e a 
   const todos = await sala(context, ['Ana', 'Beto', 'Caio'], 'aovivo');
   const [ana, beto, caio] = todos as [Page, Page, Page];
   // só Pokémon: todo nome tem 5 letras ou mais (dá pra chutar "quase")
-  await ana.locator('#onAv_digimon').uncheck();
-  await ana.locator('#onAvRodadasMenos').click(); // 2 -> 1 rodada
-  await expect(caio.locator('#onStartBar .resumo b')).toHaveText('Ao vivo · Pokémon · 1 rodada · 80 s por desenho · com dicas');
+  await ana.locator('#onDes_digimon').uncheck();
+  await ana.locator('#onDesRodadasMenos').click(); // 2 -> 1 rodada (uma partida de Ao vivo: cada um desenha uma vez)
+  await expect(caio.locator('#onStartBar .resumo b')).toHaveText('Desenho · Ao vivo · Pokémon · 1 rodada · 90 s pra desenhar');
   await expect(caio.locator('#onAvDicas')).toBeDisabled();
   await ana.locator('#onStart').click();
 
   // ---- vez 1: Ana (a primeira da sala) desenha; ela vê o nome e a imagem, os outros só a dica
   for (const p of todos) {
     await expect(p.locator('#onAv')).toHaveAttribute('data-passo', 'desenhar');
-    await expect(p.locator('#onAvRodada')).toHaveText('Rodada 1 de 1 · vez de Ana');
+    await expect(p.locator('#onAvRodada')).toHaveText('vez de Ana');
   }
   await expect(ana.locator('#onAvPedido')).toContainText('Desenhe:');
   await expect(ana.locator('#onAvRef')).toBeVisible();
@@ -118,7 +118,7 @@ test('Ao vivo com 3 jogadores: traços ao vivo, chutes, pontos, revelação e a 
 
   // ---- vez 2: passa sozinha depois de 5 s, pro Beto, num quadro limpo
   for (const p of todos) await expect(p.locator('#onAv')).toHaveAttribute('data-turno', '2', { timeout: 12_000 });
-  for (const p of todos) await expect(p.locator('#onAvRodada')).toHaveText('Rodada 1 de 1 · vez de Beto');
+  for (const p of todos) await expect(p.locator('#onAvRodada')).toHaveText('vez de Beto');
   await expect(beto.locator('#onAvPedido')).toContainText('Desenhe:');
   const alvo2 = (await beto.locator('#onAvPedido b').textContent())!.trim();
   await expect(ana.locator('#onAvDica .vv-dica')).toHaveText(dicaVazia(alvo2));
@@ -134,17 +134,25 @@ test('Ao vivo com 3 jogadores: traços ao vivo, chutes, pontos, revelação e a 
   await expect(caio.locator('#onAvEra')).toContainText('0 de 2 acertaram');
   await expect(ana.locator('#onAvPular')).toHaveText('Próxima vez');
   await ana.locator('#onAvPular').click();
-  await expect(caio.locator('#onAvRodada')).toHaveText('Rodada 1 de 1 · vez de Caio');
+  await expect(caio.locator('#onAvRodada')).toHaveText('vez de Caio');
   await expect(caio.locator('#onAvPedido')).toContainText('Desenhe:');
   await expect(ana.locator('#onAvPular')).toHaveText('Revelar agora');
   await ana.locator('#onAvPular').click();
   await expect(ana.locator('#onAvPular')).toHaveText('Próxima vez');
   await ana.locator('#onAvPular').click();
 
-  // fim: placar e o que foi desenhado
+  // fim da partida de Ao vivo: o que foi desenhado; o host segue pro placar final do Desenho (os pontos são os mesmos)
   for (const p of todos) {
-    await expect(p.locator('#onAvFinal h3')).toHaveText('Beto venceu com 10 pontos!');
+    await expect(p.locator('#onAvFinal h3')).toHaveText('Todo mundo desenhou: fim do Ao vivo nesta partida.');
     await expect(p.locator('#onAv .vv-hist .card')).toHaveCount(3);
   }
   expect(await beto.locator('#onVvPlacar li b').allTextContents()).toEqual(['10', '8', '4']);
+  await expect(beto.locator('#onAvProxima')).toHaveCount(0);
+  await expect(ana.locator('#onAvProxima')).toHaveText('Ver o placar final');
+  await ana.locator('#onAvProxima').click();
+  for (const p of todos) {
+    await expect(p.locator('#onDes')).toHaveAttribute('data-passo', 'fim');
+    await expect(p.locator('#onDesFinal h3')).toHaveText('Beto venceu com 10 pontos!');
+  }
+  expect(await beto.locator('#onDesPlacar li b').allTextContents()).toEqual(['10', '8', '4']);
 });

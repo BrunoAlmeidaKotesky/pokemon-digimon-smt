@@ -209,8 +209,10 @@ function isGame(g: unknown): boolean {
       const giroOk = (x: unknown) => x === null || (isRec(x) && isNat(x.id) && isArr(x.among, isNat) && (x.among as unknown[]).length > 0 &&
         isNat(x.start) && isNat(x.total) && isNum(x.age));
       const r = g.resultado;
-      return isArr(g.tipos, isText) && ['tema', 'narracao', 'memoria'].includes(g.tipo as string) &&
-        ['olhar', 'desenhar', 'votar', 'resultado', 'fim'].includes(g.passo as string) &&
+      return isArr(g.tipos, isText) && ['tema', 'narracao', 'memoria', 'aovivo', 'telefone', 'partes'].includes(g.tipo as string) &&
+        ['olhar', 'desenhar', 'votar', 'resultado', 'sub', 'fim'].includes(g.passo as string) &&
+        // a partida de Ao vivo, Telefone ou Monstro dentro do Desenho (host antigo não manda)
+        (g.sub === undefined || g.sub === null || (isRec(g.sub) && ['aovivo', 'telefone', 'partes'].includes(g.sub.mode as string) && isGame(g.sub))) &&
         isNat(g.rodadas) && isNat(g.partidas) && isNat(g.partida) && isNat(g.tempo) && isNat(g.olhar) && isNum(g.restante) &&
         isBool(g.encerrando) && isEntryOrNull(g.alvo) && (g.tema === null || (isRec(g.tema) && isText(g.tema.name) && isText(g.tema.fr))) &&
         (g.narrador === null || isText(g.narrador)) && isBool(g.souNarrador) && isBool(g.desenho) && isArr(g.enviados, isText) &&
@@ -224,7 +226,7 @@ function isGame(g: unknown): boolean {
         isArr(g.historico, h => isRec(h) && isNat(h.partida) && isText(h.tipo) && isEntry(h.alvo) && isText(h.autor) && (h.chave === null || isText(h.chave)));
     }
     case 'aovivo':
-      return isNat(g.rodadas) && isNat(g.rodada) && isNat(g.turno) && isNat(g.tempo) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) &&
+      return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && isNat(g.turno) && isNat(g.tempo) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) &&
         isNum(g.restante) && isText(g.desenhista) && isBool(g.souDesenhista) && isEntryOrNull(g.alvo) && isText(g.dica) && isText(g.franquia) &&
         isBool(g.acertei) && isNat(g.chutadores) &&
         isArr(g.acertos, a => isRec(a) && isText(a.id) && isText(a.nome) && isNat(a.pontos)) &&
@@ -234,7 +236,7 @@ function isGame(g: unknown): boolean {
     case 'telefone': {
       const tf = g.tarefa;
       const baseOk = (b: unknown) => isRec(b) && ((b.de === 'alvo' && isEntry(b.alvo)) || (b.de === 'texto' && isText(b.texto)) || (b.de === 'desenho' && isText(b.chave)));
-      return ['jogando', 'mostrar', 'fim'].includes(g.passo as string) && isNat(g.etapa) && isNat(g.etapas) && isNum(g.restante) && isBool(g.encerrando) &&
+      return (g.lote === undefined || isNat(g.lote)) && ['jogando', 'mostrar', 'fim'].includes(g.passo as string) && isNat(g.etapa) && isNat(g.etapas) && isNum(g.restante) && isBool(g.encerrando) &&
         (tf === null || (isRec(tf) && isNat(tf.cadeia) && (tf.tipo === 'desenho' || tf.tipo === 'texto') && baseOk(tf.base) && isBool(tf.enviado))) &&
         isNat(g.enviados) && isNat(g.jogadores) &&
         isArr(g.cadeias, c => isRec(c) && isText(c.dono) && isEntry(c.alvo) &&
@@ -243,7 +245,7 @@ function isGame(g: unknown): boolean {
     }
     case 'partes': {
       const area = (a: unknown) => isRec(a) && isNum(a.x) && isNum(a.y) && isNum(a.w) && isNum(a.h);
-      return isNat(g.rodadas) && isNat(g.rodada) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) && isNat(g.tempo) &&
+      return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) && isNat(g.tempo) &&
         isNum(g.restante) && isBool(g.encerrando) && isBool(g.aoVivo) && isEntry(g.alvo) && (g.minhaArea === null || area(g.minhaArea)) &&
         isArr(g.areas, a => area(a) && isRec(a) && isText(a.id) && isText(a.nome) && isBool(a.pronto)) &&
         isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.alvo));

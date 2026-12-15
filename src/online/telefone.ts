@@ -26,7 +26,9 @@ export function telSettings(c: Partial<OnlineConfig['telefone']> | null | undefi
   const frs = Array.isArray(c?.frs) ? [...new Set(c.frs.filter((k): k is string => typeof k === 'string'))] : [...TEL_PADRAO.frs];
   return {
     frs,
-    tempoDesenho: (TEL_TEMPOS_DESENHO as readonly number[]).includes(c?.tempoDesenho as number) ? (c?.tempoDesenho as number) : TEL_PADRAO.tempoDesenho,
+    // a tela oferece TEL_TEMPOS_DESENHO; dentro do Desenho vale o tempo dele (0 = sem limite)
+    tempoDesenho: c?.tempoDesenho === 0 || (typeof c?.tempoDesenho === 'number' && Number.isInteger(c.tempoDesenho) && c.tempoDesenho >= 20 && c.tempoDesenho <= 600)
+      ? c.tempoDesenho : TEL_PADRAO.tempoDesenho,
     tempoTexto: (TEL_TEMPOS_TEXTO as readonly number[]).includes(c?.tempoTexto as number) ? (c?.tempoTexto as number) : TEL_PADRAO.tempoTexto,
   };
 }
@@ -71,6 +73,7 @@ export function startTelefone(s: RoomState, ctx: Ctx, io: TelIO): boolean {
     jogadores, passo: 'jogando', etapa: 0, prazo: 0, encerrando: false, cadeias,
     mostra: { cadeia: 0, item: 0 },
     apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])),
+    lote: PARTIDA_TEL,
   };
   s.game = g;
   s.phase = 'play';
@@ -200,6 +203,7 @@ export function telView(s: RoomState, g: TelefoneGame, pid: string, now: number)
   const mostrando = g.passo !== 'jogando';
   return {
     mode: 'telefone',
+    lote: g.lote,
     passo: g.passo,
     etapa: g.etapa,
     etapas: g.jogadores.length,

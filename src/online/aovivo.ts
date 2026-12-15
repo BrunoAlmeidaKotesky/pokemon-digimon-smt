@@ -22,19 +22,21 @@ export interface AvIO {
   label: (k: FranchiseKey) => string;
 }
 
+/** segundos aceitos por vez (a tela oferece AV_TEMPOS; dentro do Desenho vale o tempo dele) */
+const tempoValido = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 20 && x <= 600;
 export function avSettings(c: Partial<OnlineConfig['aovivo']> | null | undefined): OnlineConfig['aovivo'] {
   const frs = Array.isArray(c?.frs) ? [...new Set(c.frs.filter((k): k is string => typeof k === 'string'))] : [...AV_PADRAO.frs];
   const r = c?.rodadas;
   return {
     frs,
     rodadas: typeof r === 'number' && Number.isFinite(r) ? Math.min(AV_RODADAS.max, Math.max(AV_RODADAS.min, Math.round(r))) : AV_RODADAS.def,
-    tempo: (AV_TEMPOS as readonly number[]).includes(c?.tempo as number) ? (c?.tempo as number) : AV_PADRAO.tempo,
+    tempo: tempoValido(c?.tempo) ? c.tempo : AV_PADRAO.tempo,
     dicas: typeof c?.dicas === 'boolean' ? c.dicas : AV_PADRAO.dicas,
   };
 }
 
-/** O canal (quadro ao vivo) do turno: o runtime repassa os traços por ele. */
-export const canalAoVivo = (turno: number) => `av:${turno}`;
+/** O canal (quadro ao vivo) do turno: o runtime repassa os traços por ele. `base` separa as partidas do Desenho. */
+export const canalAoVivo = (turno: number, base = '') => `${base}av:${turno}`;
 
 /** minúsculas, sem acento, só letras e números */
 export const normalNome = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -101,7 +103,7 @@ export function startAoVivo(s: RoomState, ctx: Ctx, io: AvIO): boolean {
   if (online(s).length < AV_MIN_JOGADORES) return aviso(`O Ao vivo precisa de pelo menos ${AV_MIN_JOGADORES} jogadores no ar.`);
   const g: AoVivoGame = {
     mode: 'aovivo', frs: cfg.frs, rodadas: cfg.rodadas, tempo: cfg.tempo, dicas: cfg.dicas,
-    rodada: 1, turno: 0, ordem: s.players.map(p => p.id), vez: -1, desenhista: '', alvo: null as unknown as Entry,
+    rodada: 1, turno: 0, base: '', ordem: s.players.map(p => p.id), vez: -1, desenhista: '', alvo: null as unknown as Entry,
     passo: 'desenhar', inicio: 0, prazo: 0, letras: [], acertos: [], msgs: [], nMsg: 1,
     placar: Object.fromEntries(s.players.map(p => [p.id, 0])),
     apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])),
@@ -238,7 +240,7 @@ export function avMudou(s: RoomState, ctx: Ctx): void {
 /** O runtime pergunta: este jogador pode mandar traços pra este canal agora? */
 export function avPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
   const g = jogo(s);
-  return !!g && g.passo === 'desenhar' && g.desenhista === pid && canal === canalAoVivo(g.turno);
+  return !!g && g.passo === 'desenhar' && g.desenhista === pid && canal === canalAoVivo(g.turno, g.base);
 }
 
 /** Dica: "_ _ a _ _" com as letras que já apareceram (metade do tempo: 1; três quartos: mais), espaços visíveis. */
@@ -261,6 +263,7 @@ export function avView(s: RoomState, g: AoVivoGame, pid: string, now: number): A
   const sabe = pid === g.desenhista || acertou(g, pid) || g.passo !== 'desenhar';
   return {
     mode: 'aovivo',
+    canal: canalAoVivo(g.turno, g.base),
     rodadas: g.rodadas,
     rodada: Math.min(g.rodada, g.rodadas),
     turno: g.turno,

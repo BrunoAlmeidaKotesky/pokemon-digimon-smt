@@ -12,7 +12,7 @@ import { ADV_PADRAO, advCaiu, advChute, advEntrou, advNext, advRevelar, advTempo
 import { AV_PADRAO, avMudou, avPalpite, avPular, avTempo, startAoVivo } from './aovivo';
 import { TEL_PADRAO, startTelefone, telEnviar, telMudou, telNext, telPular, telTempo } from './telefone';
 import { PT_PADRAO, ptMudou, ptNext, ptPronto, ptPular, ptTempo, startPartes } from './partes';
-import { DES_PADRAO, type DesIO, desChat, desDesenho, desFechar, desMudou, desNext, desPular, desTempo, desVoto, startDesenho } from './desenho';
+import { DES_PADRAO, type DesIO, desChat, desDelegar, desDesenho, desFechar, desMudou, desNext, desPular, desTempo, desVoto, startDesenho } from './desenho';
 import { BAT_PADRAO, type BatIO, batFechar, batGirar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
@@ -180,7 +180,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       return draftPick(s, a, ctx, DRAFT_IO);
     case 'skip':
       if (s.game?.mode === 'batizado') return batPular(s, ctx);
-      if (s.game?.mode === 'desenho') return desPular(s, ctx);
+      if (s.game?.mode === 'desenho') return desPular(s, ctx, DES_IO);
       if (s.game?.mode === 'aovivo') return avPular(s, ctx, DES_IO);
       if (s.game?.mode === 'telefone') return telPular(s, ctx);
       if (s.game?.mode === 'partes') return ptPular(s, ctx);
@@ -188,7 +188,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
     case 'chute':
       return advChute(s, a, ctx);
     case 'tempo':
-      if (s.game?.mode === 'desenho') return desTempo(s, ctx);
+      if (s.game?.mode === 'desenho') return desTempo(s, ctx, DES_IO);
       if (s.game?.mode === 'aovivo') return avTempo(s, ctx, DES_IO);
       if (s.game?.mode === 'telefone') return telTempo(s, ctx);
       if (s.game?.mode === 'partes') return ptTempo(s, ctx);
@@ -201,12 +201,13 @@ function apply(s: RoomState, a: Action, ctx: Ctx): boolean {
       return desVoto(s, a, ctx);
     case 'chat':
       return desChat(s, a);
+    // Ao vivo, Telefone e Monstro: sozinhos ou como a partida da vez do Desenho
     case 'palpite':
-      return avPalpite(s, a, ctx);
+      return s.game?.mode === 'desenho' ? desDelegar(s, x => avPalpite(x, a, ctx)) : avPalpite(s, a, ctx);
     case 'telefone':
-      return telEnviar(s, a, ctx);
+      return s.game?.mode === 'desenho' ? desDelegar(s, x => telEnviar(x, a, ctx)) : telEnviar(s, a, ctx);
     case 'pronto':
-      return ptPronto(s, a);
+      return s.game?.mode === 'desenho' ? desDelegar(s, x => ptPronto(x, a)) : ptPronto(s, a);
     default:
       return false;
   }

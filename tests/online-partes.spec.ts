@@ -36,17 +36,16 @@ const BAIXO: Regiao = [0, 0.5, 1, 1];
 /** Sala de 2 com 1 rodada e sem limite de tempo; devolve os jogadores e as áreas de cada um, já desenhando. */
 async function comecar(context: Parameters<typeof sala>[0], aoVivo: boolean) {
   const [ana, beto] = await sala(context, ['Ana', 'Beto'], 'partes') as [Page, Page];
-  await ana.locator('#onPtRodadasMenos').click();
-  await ana.locator('#onPtRodadasMenos').click(); // 3 -> 1 rodada
-  await ana.locator('#onPtTempo button[data-n="0"]').click();
+  await ana.locator('#onDesRodadasMenos').click(); // 2 -> 1 rodada (um Monstro)
+  await ana.locator('#onDesTempo button[data-n="0"]').click();
   if (!aoVivo) await ana.locator('#onPtAoVivo').uncheck();
-  await expect(beto.locator('#onStartBar .resumo b')).toHaveText(`Monstro em partes · Pokémon + Digimon · 1 rodada · sem limite de tempo · ${aoVivo ? 'ao vivo' : 'surpresa no fim'}`);
+  await expect(beto.locator('#onStartBar .resumo b')).toHaveText('Desenho · Monstro em partes · Pokémon + Digimon · 1 rodada · sem limite de tempo');
   await expect(beto.locator('#onPtAoVivo')).toBeDisabled();
   await expect(beto.locator('#onPtAoVivo')).toBeChecked({ checked: aoVivo });
   await ana.locator('#onStart').click();
   for (const p of [ana, beto]) {
     await expect(p.locator('#onPt')).toHaveAttribute('data-passo', 'desenhar');
-    await expect(p.locator('#onPtRodada')).toHaveText('Rodada 1 de 1 · 2 partes');
+    await expect(p.locator('#onPtRodada')).toHaveText('2 partes');
     // cada um vê só o recorte da sua parte; o original inteiro, só na revelação
     await expect(p.locator('#onPtRecorte')).toBeVisible();
     await expect(p.locator('#onPtRecorte img')).toHaveCount(1);

@@ -8,7 +8,7 @@ vai pra uma posição do top e fica travado lá), Placar, franquias personalizad
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho, Ao vivo, Telefone sem fio e Monstro em partes, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -31,7 +31,10 @@ Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho, Ao vivo, Telefone sem f
 ### Desenho (só online)
 
 - Aba Online, modo Desenho. O host marca as franquias, os tipos (um ou vários; cada rodada passa por todos, na ordem),
-  as rodadas, o tempo pra desenhar (ou sem limite) e, na Memória, quantos segundos a imagem fica na tela.
+  as rodadas (até 99), o tempo pra desenhar (ou sem limite) e, na Memória, quantos segundos a imagem fica na tela.
+  Tipos: Tema, Narração e Memória (abaixo) e Ao vivo, Telefone sem fio e Monstro em partes (seção seguinte), que correm
+  como uma partida com as regras deles dentro do Desenho; as opções deles (dicas, tempo de escrever, ver os outros) ficam
+  nas regras do Desenho quando o tipo está marcado.
   - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
     pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
@@ -51,7 +54,11 @@ Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho, Ao vivo, Telefone sem f
   quando a votação abre (mensagem `desenhos`; só webp, png ou jpeg em base64). Código: `src/online/desenho.ts` (regras,
   puro), `src/online/artes.ts` (imagens em cada aparelho) e `src/modes/online/Desenho.tsx` (tela).
 
-### Ao vivo, Telefone sem fio e Monstro em partes (só online)
+### Ao vivo, Telefone sem fio e Monstro em partes (tipos do Desenho)
+
+- Cada um corre como a partida da vez do Desenho (`sub` em `src/online/desenho.ts`), com as regras do próprio modo
+  rodando uma vez: no Ao vivo, cada um desenha uma vez, e os pontos entram no placar do Desenho. No fim da partida, o host
+  segue pra próxima. Os canais dos quadros e as imagens do Telefone levam o nº da partida, pra não misturar partidas.
 
 - **Ao vivo** (`src/online/aovivo.ts`, `src/modes/online/AoVivo.tsx`): na vez de cada um (cada rodada, todo mundo
   desenha uma vez), o host sorteia um personagem; quem desenha vê o nome e a imagem, os outros veem os traços chegando

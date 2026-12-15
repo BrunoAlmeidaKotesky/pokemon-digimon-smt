@@ -8,6 +8,7 @@ import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Co
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
 import { useAplicarTracos } from './quadroVivo';
+import type { Dentro } from './AoVivo';
 import './vivos.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -57,13 +58,13 @@ export function resumoPartes(c: OnlineConfig): string {
   return `Monstro em partes · ${frs} · ${rodadasTxt(p.rodadas)} · ${p.tempo > 0 ? `${p.tempo} s` : 'sem limite de tempo'} · ${p.aoVivo ? 'ao vivo' : 'surpresa no fim'}`;
 }
 
-/** Imagens do monstro montado de cada rodada (cada aparelho exporta o próprio quadro na revelação). */
-const montados = new Map<number, string>();
+/** Imagens do monstro montado de cada rodada, pelo canal (cada aparelho exporta o próprio quadro na revelação). */
+const montados = new Map<string, string>();
 
-export function PartesPlay({ v }: { v: RoomView }) {
+export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   const g = v.game as PartesView;
   const isHost = v.me === v.hostId;
-  const canal = canalPartes(g.rodada);
+  const canal = g.canal ?? canalPartes(g.rodada);
   const quadro = useRef<QuadroHandle>(null);
   useAplicarTracos(canal, quadro);
   const agora = useAgora();
@@ -75,17 +76,19 @@ export function PartesPlay({ v }: { v: RoomView }) {
   const [, setMontado] = useState(0);
   // na revelação, guarda a imagem do monstro montado (pra galeria do fim)
   useEffect(() => {
-    if (g.passo !== 'revelar' || montados.has(g.rodada)) return;
+    if (g.passo !== 'revelar' || montados.has(canal)) return;
     const t = setTimeout(() => {
       const q = quadro.current;
-      if (q && !q.vazio()) { montados.set(g.rodada, q.exportar()); setMontado(x => x + 1); }
+      if (q && !q.vazio()) { montados.set(canal, q.exportar()); setMontado(x => x + 1); }
     }, 600);
     return () => clearTimeout(t);
-  }, [g.passo, g.rodada]);
-  if (g.passo === 'fim') return <Fim g={g} isHost={isHost} />;
+  }, [g.passo, canal]);
+  // na galeria, cada rodada pelo canal dela
+  const base = canal.slice(0, canal.length - `pt:${g.rodada}`.length);
+  if (g.passo === 'fim') return <Fim g={g} isHost={isHost} dentro={dentro} base={base} />;
   return (
     <div className="stack" id="onPt" data-passo={g.passo} data-rodada={g.rodada}>
-      <p className="draft-round" id="onPtRodada">Rodada {g.rodada} de {g.rodadas} · <span className="mute">{g.passo === 'revelar' ? 'o monstro montado' : `${g.areas.length} partes`}</span></p>
+      <p className="draft-round" id="onPtRodada">{!dentro && <>Rodada {g.rodada} de {g.rodadas} · </>}<span className="mute">{g.passo === 'revelar' ? 'o monstro montado' : `${g.areas.length} partes`}</span></p>
       <div className="panel vv-faixa">
         {g.passo === 'revelar'
           ? <p className="vv-pedido">Era <b>{g.alvo.name}</b> <span className="mute">({label(g.alvo.fr)})</span></p>
@@ -132,7 +135,7 @@ function Recorte({ img, area }: { img: string; area: { x: number; y: number; w: 
   );
 }
 
-function Fim({ g, isHost }: { g: PartesView; isHost: boolean }) {
+function Fim({ g, isHost, dentro, base }: { g: PartesView; isHost: boolean; dentro?: Dentro; base: string }) {
   return (
     <div className="stack" id="onPt" data-passo="fim">
       <div className="panel stack">
@@ -140,13 +143,16 @@ function Fim({ g, isHost }: { g: PartesView; isHost: boolean }) {
         <div className="vv-galeria">
           {g.historico.map(h => (
             <figure key={h.rodada} className="vv-par">
-              {montados.get(h.rodada) ? <img src={montados.get(h.rodada)} alt="" /> : <span className="vv-carregando">sem imagem</span>}
+              {montados.get(canalPartes(h.rodada, base)) ? <img src={montados.get(canalPartes(h.rodada, base))} alt="" /> : <span className="vv-carregando">sem imagem</span>}
               <img src={resolveImg(h.alvo.img)} alt="" />
               <figcaption>Rodada {h.rodada}: <b>{h.alvo.name}</b></figcaption>
             </figure>
           ))}
         </div>
-        {isHost && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+        {isHost && !dentro && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+        {dentro && (isHost
+          ? <div className="bar host-ctl"><button className="btn main big" id="onPtProximaPartida" onClick={host.next}>{dentro.ultima ? 'Ver o placar final' : 'Próxima partida'}</button></div>
+          : <p className="mute" style={{ margin: 0 }}>Esperando o host seguir pra próxima partida…</p>)}
       </div>
     </div>
   );

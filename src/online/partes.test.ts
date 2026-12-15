@@ -144,7 +144,9 @@ describe('configuração', () => {
     expect(DEFAULT_CONFIG.partes).toEqual(PT_PADRAO);
     expect(ptSettings(null)).toEqual(PT_PADRAO);
     expect(ptSettings(undefined).frs).not.toBe(PT_PADRAO.frs);
-    expect(ptSettings({ rodadas: 0, tempo: 61, aoVivo: 'sim' as never })).toMatchObject({ rodadas: PT_RODADAS.min, tempo: PT_PADRAO.tempo, aoVivo: true });
+    // tempo: 0 (sem limite) ou de 20 a 600 s, inteiro (dentro do Desenho vale o tempo dele); fora disso, o padrão
+    expect(ptSettings({ rodadas: 0, tempo: 61, aoVivo: 'sim' as never })).toMatchObject({ rodadas: PT_RODADAS.min, tempo: 61, aoVivo: true });
+    for (const tempo of [7, 601, 45.5, -1]) expect(ptSettings({ tempo }).tempo).toBe(PT_PADRAO.tempo);
     expect(ptSettings({ rodadas: 99, tempo: 0, aoVivo: false })).toMatchObject({ rodadas: PT_RODADAS.max, tempo: 0, aoVivo: false });
     expect(ptSettings({ rodadas: 2.6 }).rodadas).toBe(3);
     expect(ptSettings({ rodadas: NaN }).rodadas).toBe(PT_RODADAS.def);

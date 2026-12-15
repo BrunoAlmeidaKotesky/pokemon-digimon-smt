@@ -17,8 +17,8 @@ import { grupoDe } from '../adivinha/grupos';
 import { DES_GRACA_MS } from './desenho';
 import { guardarArtes, limparArtes } from './artes';
 import { avPodeDesenhar } from './aovivo';
-import { ptMostraTracos, ptPodeDesenhar } from './partes';
-import { PARTIDA_TEL, TEL_GRACA_MS, telChaveDoEnvio, telImagensPara } from './telefone';
+import { canalPartes, ptMostraTracos, ptPodeDesenhar } from './partes';
+import { TEL_GRACA_MS, telChaveDoEnvio, telImagensPara } from './telefone';
 import { PT_GRACA_MS } from './partes';
 import { MAX_OPS_QUADRO, type OpQuadro } from './ops';
 import { limparTracos, receberTracos } from './tracos';
@@ -111,11 +111,19 @@ const ctx = () => ({
   rand: Math.random, now: Date.now(), lists: app.lists, labels: Object.fromEntries(customs.getMine().map(f => [f.key, f.label])),
   adivinha: fontesCarregadas(),
 });
-/** Última configuração do host, mas o voto secreto e a roleta sempre começam desligados. */
+/**
+ * Última configuração do host, mas o voto secreto e a roleta sempre começam desligados. Ao vivo, Telefone e Monstro
+ * viraram tipos do Desenho: quem tinha salvo um deles volta pro Desenho com aquele tipo marcado.
+ */
 function loadCfg(): OnlineConfig {
   let saved: Partial<OnlineConfig> = {};
   try { saved = (JSON.parse(ls.get(CFG_KEY) ?? 'null') as Partial<OnlineConfig> | null) ?? {}; } catch { /* configuração ilegível */ }
-  return { ...DEFAULT_CONFIG, ...saved, secret: false, roulette: false, customEdit: false };
+  const cfg: OnlineConfig = { ...DEFAULT_CONFIG, ...saved, secret: false, roulette: false, customEdit: false };
+  if (cfg.mode === 'aovivo' || cfg.mode === 'telefone' || cfg.mode === 'partes') {
+    cfg.desenho = { ...cfg.desenho, tipos: [cfg.mode] };
+    cfg.mode = 'desenho';
+  }
+  return cfg;
 }
 function send(link: Link, msg: HostMsg) { try { link.send(msg); } catch { /* conexão já caiu */ } }
 // ---------- Desenho: as imagens ficam aqui (fora do estado da sala) e vão uma vez por partida ----------
@@ -150,17 +158,27 @@ function mandarDesenhos() {
 const tracosHost = new Map<string, OpQuadro[]>();
 /** canais cujos traços já foram mandados inteiros a todos (Monstro sem "ao vivo", na revelação) */
 const tracosRevelados = new Set<string>();
+/** O jogo de Ao vivo, Telefone ou Monstro em andamento: sozinho, ou como a partida da vez do Desenho. */
+function jogoAtual() {
+  const g = room?.game;
+  return g?.mode === 'desenho' && g.sub ? g.sub : g;
+}
+/** A sala com esse jogo no lugar (as regras dos modos leem s.game e s.players). */
+function salaAtual(): RoomState | null {
+  return room ? { ...room, game: jogoAtual() ?? null } : null;
+}
 /** Quem recebe os traços deste canal agora: todos (menos quem mandou), ou ninguém (Monstro escondido até revelar). */
 function tracosVisiveis(_canal: string): boolean {
-  const g = room?.game;
+  const g = jogoAtual();
   if (g?.mode === 'aovivo') return true;
   if (g?.mode === 'partes') return ptMostraTracos(g);
   return false;
 }
 /** Traços de um jogador (ou do host): só se ele pode desenhar nesse canal agora; guarda e repassa. */
 function receberOps(pid: string, canal: string, ops: OpQuadro[]) {
-  if (!room) return;
-  if (!avPodeDesenhar(room, pid, canal) && !ptPodeDesenhar(room, pid, canal)) return;
+  const sala = salaAtual();
+  if (!room || !sala) return;
+  if (!avPodeDesenhar(sala, pid, canal) && !ptPodeDesenhar(sala, pid, canal)) return;
   const lista = tracosHost.get(canal) ?? [];
   if (lista.length + ops.length > MAX_OPS_QUADRO) return;
   lista.push(...ops);
@@ -171,9 +189,9 @@ function receberOps(pid: string, canal: string, ops: OpQuadro[]) {
 }
 /** Monstro sem "ao vivo": na revelação, todos recebem o quadro inteiro, uma vez. */
 function revelarTracos() {
-  const g = room?.game;
+  const g = jogoAtual();
   if (g?.mode !== 'partes' || g.aoVivo || g.passo === 'desenhar') return;
-  const canal = `pt:${g.rodada}`;
+  const canal = canalPartes(g.rodada, g.base);
   if (tracosRevelados.has(canal)) return;
   tracosRevelados.add(canal);
   const ops = tracosHost.get(canal) ?? [];
@@ -182,38 +200,44 @@ function revelarTracos() {
 }
 
 // ---------- Telefone: cada desenho vai só pra quem precisa (e pra todos na apresentação) ----------
+/** imagens pelo lote (a partida do Desenho, ou 0) e pela chave: "lote:t2e0" */
 const imagensTel = new Map<string, string>();
+const loteTel = () => { const g = jogoAtual(); return g?.mode === 'telefone' ? g.lote : 0; };
 /** imagens já mandadas a cada jogador (pra não repetir) */
 const telMandadas = new Map<string, Set<string>>();
 function receberTelefone(pid: string, etapa: number, texto: string | undefined, data: string | undefined) {
-  if (!room) return;
+  const sala = salaAtual();
+  if (!room || !sala) return;
   if (data !== undefined) {
-    const chave = telChaveDoEnvio(room, pid, etapa);
+    const chave = telChaveDoEnvio(sala, pid, etapa);
     if (!chave) return;
+    const lote = loteTel();
     const antes = room;
     room = reduce(room, { type: 'telefone', id: pid, etapa, texto: '', desenho: true }, ctx());
     if (room === antes) return;
-    imagensTel.set(chave, data);
+    imagensTel.set(`${lote}:${chave}`, data);
     broadcast();
     return;
   }
   dispatch({ type: 'telefone', id: pid, etapa, texto: texto ?? '', desenho: false });
 }
 function mandarImagensTel() {
-  if (!room || room.game?.mode !== 'telefone') return;
-  const para = (pid: string) => telImagensPara(room as RoomState, pid).filter(k => imagensTel.has(k));
+  const sala = salaAtual();
+  if (!room || !sala || sala.game?.mode !== 'telefone') return;
+  const lote = loteTel();
+  const para = (pid: string) => telImagensPara(sala, pid).filter(k => imagensTel.has(`${lote}:${k}`));
   const mandar = (pid: string, entregar: (lista: { chave: string; data: string }[]) => void) => {
     const ja = telMandadas.get(pid) ?? new Set<string>();
-    const novas = para(pid).filter(k => !ja.has(k));
+    const novas = para(pid).filter(k => !ja.has(`${lote}:${k}`));
     if (!novas.length) return;
-    novas.forEach(k => ja.add(k));
+    novas.forEach(k => ja.add(`${lote}:${k}`));
     telMandadas.set(pid, ja);
-    const lista = novas.map(k => ({ chave: k, data: imagensTel.get(k) as string }));
+    const lista = novas.map(k => ({ chave: k, data: imagensTel.get(`${lote}:${k}`) as string }));
     // a mensagem 'desenhos' leva no máximo 32 imagens: com muita gente, vai em lotes
     for (let i = 0; i < lista.length; i += 30) entregar(lista.slice(i, i + 30));
   };
-  for (const [pid, link] of links) mandar(pid, lista => send(link, { t: 'desenhos', partida: PARTIDA_TEL, lista }));
-  mandar(room.hostId, lista => guardarArtes(PARTIDA_TEL, lista));
+  for (const [pid, link] of links) mandar(pid, lista => send(link, { t: 'desenhos', partida: lote, lista }));
+  mandar(room.hostId, lista => guardarArtes(lote, lista));
 }
 
 function broadcast() {
@@ -328,9 +352,11 @@ export async function hostRoom(name: string) {
     const g = room?.game;
     if (g?.mode === 'adivinha' && g.passo === 'chute' && g.vez && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'batizado' && g.passo === 'nomear' && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
-    if (g?.mode === 'aovivo' && g.passo !== 'fim' && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
-    if (g?.mode === 'telefone' && g.passo === 'jogando' && g.prazo > 0 && Date.now() >= g.prazo + TEL_GRACA_MS) dispatch({ type: 'tempo' });
-    if (g?.mode === 'partes' && g.passo === 'desenhar' && g.prazo > 0 && Date.now() >= g.prazo + PT_GRACA_MS) dispatch({ type: 'tempo' });
+    // Ao vivo, Telefone e Monstro: sozinhos ou dentro do Desenho
+    const sub = jogoAtual();
+    if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
+    if (sub?.mode === 'telefone' && sub.passo === 'jogando' && sub.prazo > 0 && Date.now() >= sub.prazo + TEL_GRACA_MS) dispatch({ type: 'tempo' });
+    if (sub?.mode === 'partes' && sub.passo === 'desenhar' && sub.prazo > 0 && Date.now() >= sub.prazo + PT_GRACA_MS) dispatch({ type: 'tempo' });
     if (g?.mode === 'desenho') {
       const agora = Date.now();
       if ((g.passo === 'olhar' && agora >= g.prazo) ||
@@ -356,7 +382,7 @@ export const host = {
     const g = room?.cfg.mode === 'adivinha' ? grupoDe(room.cfg.adivinha?.grupo ?? '') : undefined;
     if (g) await pedirGrupo(g);
     // Desenho: as imagens do jogo anterior não valem mais
-    if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); }
+    if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); limparDesenhosAoVivo(); }
     if (room && ['aovivo', 'telefone', 'partes'].includes(room.cfg.mode)) limparDesenhosAoVivo();
     dispatch({ type: 'start' });
   },

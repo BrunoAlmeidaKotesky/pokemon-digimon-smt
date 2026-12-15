@@ -102,7 +102,9 @@ describe('configuração', () => {
     expect(desSettings({ tipos: ['narracao', 'memoria', 'tema'] }).tipos).toEqual(['tema', 'narracao', 'memoria']);
     expect(desSettings({ tipos: [] }).tipos).toEqual(['tema']);
     expect(desSettings({ tipos: 'tema' as never }).tipos).toEqual(['tema']);
-    expect(DES_TIPOS.map(t => t.id)).toEqual(['tema', 'narracao', 'memoria']);
+    // Ao vivo, Telefone e Monstro também são tipos do Desenho
+    expect(DES_TIPOS.map(t => t.id)).toEqual(['tema', 'narracao', 'memoria', 'aovivo', 'telefone', 'partes']);
+    expect(desSettings({ tipos: ['partes', 'tema', 'aovivo'] }).tipos).toEqual(['tema', 'aovivo', 'partes']);
   });
 
   it('rodadas, tempo e olhar dentro dos limites; franquias sem repetir e só texto', () => {
@@ -680,5 +682,75 @@ describe('mensagens do jogador (protocolo)', () => {
     expect(parseClientMsg({ t: 'chat', texto: 'x'.repeat(601) })).toBeNull();
     expect(parseClientMsg({ t: 'chat', texto: '   ' })).toBeNull();
     expect(parseClientMsg({ t: 'chat', texto: 5 })).toBeNull();
+  });
+});
+
+// ---------- Ao vivo, Telefone e Monstro como tipos do Desenho ----------
+
+describe('Ao vivo, Telefone sem fio e Monstro em partes dentro do Desenho', () => {
+  /** Avança a partida de dentro até o fim dela com os pulos do host. */
+  function ateOFimDaSub(s: RoomState): RoomState {
+    for (let i = 0; i < 40 && G(s).sub && G(s).sub!.passo !== 'fim'; i++) s = R(s, { type: 'skip' });
+    // o Telefone acaba pela apresentação (o 'next' do host) e o Monstro pelo "terminei" de todos
+    for (let i = 0; i < 40 && G(s).sub && G(s).sub!.passo !== 'fim'; i++) s = R(s, { type: 'next' });
+    return s;
+  }
+
+  it('as rodadas alternam os tipos; cada partida desses corre em `sub`, com canal ou lote da partida', () => {
+    expect(DES_RODADAS.max).toBe(99);
+    let s = started(['Ana', 'Bia'], { tipos: ['aovivo', 'telefone', 'partes'], rodadas: 1, tempo: 60 });
+    expect(G(s)).toMatchObject({ partida: 1, tipo: 'aovivo', passo: 'sub' });
+    expect(G(s).sub).toMatchObject({ mode: 'aovivo', base: 'd1-', rodadas: 1, tempo: 60 });
+    const v = V(s, 'ana');
+    expect(v.sub).toMatchObject({ mode: 'aovivo', canal: 'd1-av:1' });
+    expect(parseHostMsg({ t: 'state', view: viewFor(s, 'ana', now) })).not.toBeNull();
+
+    s = ateOFimDaSub(s);
+    expect(G(s).sub?.passo).toBe('fim');
+    s = R(s, { type: 'next' });
+    expect(G(s)).toMatchObject({ partida: 2, tipo: 'telefone', passo: 'sub' });
+    expect(G(s).sub).toMatchObject({ mode: 'telefone', lote: 2 });
+    expect(V(s, 'bia').sub).toMatchObject({ mode: 'telefone', lote: 2 });
+
+    // o Telefone: cada um manda o texto/desenho da etapa até a apresentação, e o host mostra até o fim
+    // 3 jogadores = 3 etapas (desenho, texto, desenho)
+    for (let k = 0; k < 3; k++) {
+      for (const id of ['h', 'ana', 'bia']) s = R(s, { type: 'telefone', id, etapa: k, texto: k % 2 ? 'um bicho' : '', desenho: k % 2 === 0 });
+    }
+    s = ateOFimDaSub(s);
+    s = R(s, { type: 'next' });
+    expect(G(s)).toMatchObject({ partida: 3, tipo: 'partes', passo: 'sub' });
+    expect(G(s).sub).toMatchObject({ mode: 'partes', base: 'd3-' });
+    expect(V(s, 'ana').sub).toMatchObject({ mode: 'partes', canal: 'd3-pt:1' });
+    for (const id of ['h', 'ana', 'bia']) s = R(s, { type: 'pronto', id, rodada: 1, pronto: true });
+    s = ateOFimDaSub(s);
+    s = R(s, { type: 'next' });
+    expect(G(s).passo).toBe('fim');
+    expect(G(s).historico.map(h => h.tipo)).toEqual(['aovivo', 'telefone', 'partes']);
+    expect(parseHostMsg({ t: 'state', view: viewFor(s, 'bia', now) })).not.toBeNull();
+  });
+
+  it('Ao vivo de dentro: o chute certo vale pontos no placar do Desenho', () => {
+    let s = started(['Ana', 'Bia'], { tipos: ['aovivo'], rodadas: 1 });
+    const sub = G(s).sub!;
+    if (sub.mode !== 'aovivo') throw new Error('era pra ser Ao vivo');
+    const quem = ['h', 'ana', 'bia'].find(id => id !== sub.desenhista) as string;
+    s = R(s, { type: 'palpite', id: quem, turno: sub.turno, texto: sub.alvo.name });
+    expect(G(s).placar[quem]).toBe(10);
+    expect(G(s).placar[sub.desenhista]).toBe(2);
+    expect(V(s, quem).placar.find(p => p.id === quem)?.pontos).toBe(10);
+  });
+
+  it('partida que não consegue começar (Telefone com um só no ar) passa como "ninguém desenhou"', () => {
+    let s = room(['Ana'], { tipos: ['tema', 'telefone'], rodadas: 1 });
+    s = R(s, { type: 'start' });
+    expect(G(s).tipo).toBe('tema');
+    s = R(s, { type: 'online', id: 'ana', online: false });
+    s = R(s, { type: 'skip' });
+    s = R(s, { type: 'tempo' }, ctx({ now: now + 600_000 }));
+    if (G(s).passo === 'votar') s = R(s, { type: 'close' });
+    expect(G(s).passo).toBe('resultado');
+    s = R(s, { type: 'next' });
+    expect(G(s)).toMatchObject({ partida: 2, tipo: 'telefone', passo: 'resultado', como: 'nenhum', sub: null });
   });
 });

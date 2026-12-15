@@ -11,9 +11,10 @@ test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresenta�
   test.setTimeout(180_000);
   const todos = await sala(context, ['Ana', 'Beto', 'Caio'], 'telefone');
   const [ana, beto, caio] = todos as [Page, Page, Page];
-  await ana.locator('#onTelTempoDesenho button[data-n="0"]').click();
+  await ana.locator('#onDesRodadasMenos').click(); // 2 -> 1 rodada (um Telefone)
+  await ana.locator('#onDesTempo button[data-n="0"]').click();
   await ana.locator('#onTelTempoTexto button[data-n="0"]').click();
-  await expect(caio.locator('#onStartBar .resumo b')).toHaveText('Telefone sem fio · Pokémon + Digimon · desenho sem limite · texto sem limite');
+  await expect(caio.locator('#onStartBar .resumo b')).toHaveText('Desenho · Telefone sem fio · Pokémon + Digimon · 1 rodada · sem limite de tempo');
   await expect(caio.locator('#onTelTempoTexto button[data-n="0"]')).toBeDisabled();
   await ana.locator('#onStart').click();
 
@@ -93,6 +94,8 @@ test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresenta�
   for (const p of todos) {
     await expect(tel(p)).toHaveAttribute('data-passo', 'fim');
     await expect(p.locator('#onTel .draft-round')).toHaveText('As correntes');
+    // dentro do Desenho: o host segue pro placar final
+    await expect(p.locator('#onTelProxima, #onTel .mute').filter({ hasText: /placar final|Esperando o host/ })).toHaveCount(1);
     await expect(p.locator('.vv-corrente')).toHaveCount(3);
     for (let c = 0; c < 3; c++) {
       const corrente = p.locator(`.vv-corrente[data-corrente="${c}"]`);
