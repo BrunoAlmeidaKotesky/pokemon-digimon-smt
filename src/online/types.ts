@@ -266,8 +266,15 @@ export interface BatizadoGame {
   /** segundos pra escrever (0 = sem limite) */
   tempo: number;
   rodada: number;
-  /** nomear = escrevendo; duelo = mata-mata; resultado = campeão da rodada; fim = placar final */
-  passo: 'nomear' | 'duelo' | 'resultado' | 'fim';
+  /** nomear = escrevendo; duelo = mata-mata; resultado = campeão da rodada; final = os campeões se enfrentam; fim = placar final */
+  passo: 'nomear' | 'duelo' | 'resultado' | 'final' | 'fim';
+  /**
+   * Final dos campeões (depois da última rodada): os lados dos duelos (`etapas`) passam a ser rodadas (o nº, em texto),
+   * cada uma com o bicho e o nome campeão dela, e não mais ids de autores.
+   */
+  grande: boolean;
+  /** rodada (em texto) do campeão dos campeões; null = ainda não decidiu ou não teve final */
+  campeaoFinal: string | null;
   bicho: Entry;
   /** quando acaba o tempo de escrever (ms, relógio do host; 0 = sem limite) */
   prazo: number;
@@ -498,6 +505,10 @@ export interface BatizadoView {
     autores: [string, string] | null;
     /** um dos nomes é meu (não voto) */
     souAutor: boolean;
+    /** final dos campeões: o bicho de cada lado (nas rodadas, todos veem o mesmo bicho e o campo não vem) */
+    bichos?: [Entry, Entry];
+    /** posso votar neste duelo (autor só vota quando não sobra mais ninguém; host antigo não manda: !souAutor) */
+    possoVotar?: boolean;
     mine: 0 | 1 | null;
     /** quantos podem votar e quantos já votaram (sem nomes: diria quem são os autores) */
     podem: number;
@@ -521,6 +532,8 @@ export interface BatizadoView {
   /** nome campeão da rodada e todos os nomes com os autores: só no resultado */
   campeao: { nome: string; autor: string } | null;
   todos: { nome: string; autor: string }[] | null;
+  /** o campeão dos campeões (só no fim, quando teve final) */
+  campeaoFinal?: { rodada: number; bicho: Entry; nome: string; autor: string } | null;
   placar: { id: string; nome: string; pontos: number }[];
   historico: { rodada: number; bicho: Entry; nome: string; autor: string }[];
 }

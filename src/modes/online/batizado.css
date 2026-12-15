@@ -27,6 +27,12 @@
 .bat-nome .info{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
 .bat-nome .autor{color:var(--fg)}
 .bat-nome .who{color:var(--mute);font-size:12px}
+/* final dos campeões: cada lado com o próprio bicho */
+.bat-nome.com-bicho{justify-content:flex-start;padding:10px}
+.bat-mini{width:100%;max-width:220px;aspect-ratio:1;object-fit:contain;background:var(--bg);border-radius:8px}
+.bat-nome .real{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;justify-content:center;gap:2px 6px}
+.bat-nome .real .fr{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--c,var(--mute))}
+@media (max-width:560px){.bat-mini{max-width:150px}}
 @media (max-width:560px){
   .bat-arena{flex-direction:column;align-items:stretch}
   .bat-lado{flex-direction:column;max-width:none}
@@ -54,6 +60,10 @@
 .bat-hist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .bat-hist .card{max-width:none}
 .bat-hist-autor{display:block;font-size:12px}
+.bat-grande{border-color:var(--gold)}
+.bat-grande .crown{color:var(--gold)}
+.bat-grande-carta{display:flex;justify-content:center}
+.bat-grande-carta .card{width:100%;max-width:260px}
 
 /* nos duelos a imagem encolhe: o que importa são os nomes (no celular, cabem sem rolar) */
 #onBat[data-passo="duelo"] .bat-bicho{max-width:240px}

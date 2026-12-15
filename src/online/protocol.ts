@@ -156,7 +156,8 @@ function isGame(g: unknown): boolean {
       const par = (x: unknown, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length === 2 && x.every(ok);
       const lado = (x: unknown) => x === 0 || x === 1;
       const dOk = d === null || (isRec(d) && isNat(d.seq) && isText(d.titulo) && par(d.nomes, isText) &&
-        (d.autores === null || par(d.autores, isText)) && isBool(d.souAutor) && (d.mine === null || lado(d.mine)) &&
+        (d.autores === null || par(d.autores, isText)) && isBool(d.souAutor) && (d.possoVotar === undefined || isBool(d.possoVotar)) &&
+        (d.bichos === undefined || par(d.bichos, isEntry)) && (d.mine === null || lado(d.mine)) &&
         isNat(d.podem) && isNat(d.votaram) &&
         (d.resultado === null || (isRec(d.resultado) && lado(d.resultado.w) && par(d.resultado.votos, isNat) &&
           ['votos', 'empate', 'sorteio', 'roleta'].includes(d.resultado.como as string) &&
@@ -166,12 +167,14 @@ function isGame(g: unknown): boolean {
           (d.resultado.quem === null || par(d.resultado.quem, q => isArr(q, isText))))));
       const nomeAutor = (x: unknown) => isRec(x) && isText(x.nome) && isText(x.autor);
       return dOk && isArr(g.frs, isText) && isNat(g.rodadas) && isNat(g.tempo) && isNat(g.rodada) &&
-        ['nomear', 'duelo', 'resultado', 'fim'].includes(g.passo as string) && isText(g.img) && isText(g.fr) &&
+        ['nomear', 'duelo', 'resultado', 'final', 'fim'].includes(g.passo as string) && isText(g.img) && isText(g.fr) &&
         isNum(g.restante) && isNat(g.prontos) && isNat(g.total) && isArr(g.quemMandou, isText) && (g.meu === null || isText(g.meu)) &&
         (g.atual === undefined || isNat(g.atual)) &&
         isArr(g.chave, e => isRec(e) && isText(e.titulo) && (e.folga === null || isText(e.folga)) &&
           isArr(e.duelos, x => isRec(x) && isText(x.a) && isText(x.b) && (x.w === null || lado(x.w)))) &&
         isEntryOrNull(g.real) && (g.campeao === null || nomeAutor(g.campeao)) && (g.todos === null || isArr(g.todos, nomeAutor)) &&
+        (g.campeaoFinal === undefined || g.campeaoFinal === null ||
+          (nomeAutor(g.campeaoFinal) && isRec(g.campeaoFinal) && isNat(g.campeaoFinal.rodada) && isEntry(g.campeaoFinal.bicho))) &&
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
         isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.bicho) && isText(h.nome) && isText(h.autor));
     }
