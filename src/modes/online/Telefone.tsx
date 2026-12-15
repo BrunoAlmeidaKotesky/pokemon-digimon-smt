@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { OnlineConfig, RoomView, TelefoneView } from '../../online/types';
 import { host, online, player } from '../../online/runtime';
 import { MAX_TEL_TEXTO, PARTIDA_TEL, TEL_TEMPOS_DESENHO, TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
+import type { Dentro } from './AoVivo';
 import { arte, useArtes } from '../../online/artes';
 import { frColor, label } from '../../state/app';
 import { resolveImg } from '../../customs/store';
@@ -53,11 +54,11 @@ export function resumoTelefone(c: OnlineConfig): string {
   return `Telefone sem fio · ${frs} · ${t.tempoDesenho > 0 ? `${t.tempoDesenho} s pra desenhar` : 'desenho sem limite'} · ${t.tempoTexto > 0 ? `${t.tempoTexto} s pra escrever` : 'texto sem limite'}`;
 }
 
-export function TelefonePlay({ v }: { v: RoomView }) {
+export function TelefonePlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   useArtes();
   const g = v.game as TelefoneView;
   const isHost = v.me === v.hostId;
-  if (g.passo !== 'jogando') return <Mostrar g={g} isHost={isHost} />;
+  if (g.passo !== 'jogando') return <Mostrar g={g} isHost={isHost} dentro={dentro} />;
   return (
     <div className="stack" id="onTel" data-passo={g.passo} data-etapa={g.etapa}>
       <p className="draft-round" id="onTelEtapa">Etapa {g.etapa + 1} de {g.etapas} · <span className="mute">{g.tarefa?.tipo === 'texto' ? 'escreva o que é' : 'desenhe'}</span></p>
@@ -87,7 +88,7 @@ function Tarefa({ g }: { g: TelefoneView }) {
   return (
     <div className="stack">
       <div className="panel vv-faixa">
-        <Base base={t.base} />
+        <Base base={t.base} lote={g.lote ?? PARTIDA_TEL} />
         <span className="grow" />
         {g.encerrando && <span className="vv-aviso">O host encerrou: mande o que fez!</span>}
         {seg !== null && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onTelTempoResta">{seg} s</span>}
@@ -98,7 +99,7 @@ function Tarefa({ g }: { g: TelefoneView }) {
 }
 
 /** O que eu recebi pra fazer o meu passo. */
-function Base({ base }: { base: NonNullable<TelefoneView['tarefa']>['base'] }) {
+function Base({ base, lote }: { base: NonNullable<TelefoneView['tarefa']>['base']; lote: number }) {
   if (base.de === 'alvo') {
     return (
       <div className="vv-base" id="onTelBase">
@@ -109,7 +110,7 @@ function Base({ base }: { base: NonNullable<TelefoneView['tarefa']>['base'] }) {
   }
   if (base.de === 'texto') return <p className="vv-pedido" id="onTelBase">Desenhe isto: <b>“{base.texto}”</b></p>;
   if (!base.chave) return <p className="vv-pedido" id="onTelBase">Quem estava antes não desenhou nada. Invente o que quiser!</p>;
-  const src = arte(PARTIDA_TEL, base.chave);
+  const src = arte(lote, base.chave);
   return (
     <div className="vv-base grande" id="onTelBase">
       {src ? <img src={src} alt="" draggable={false} /> : <span className="vv-carregando">carregando o desenho…</span>}
@@ -176,7 +177,8 @@ function Escrever({ g, resta }: { g: TelefoneView; resta: number | null }) {
 }
 
 /** Apresentação: as correntes até onde o host já mostrou; no fim, todas. */
-function Mostrar({ g, isHost }: { g: TelefoneView; isHost: boolean }) {
+function Mostrar({ g, isHost, dentro }: { g: TelefoneView; isHost: boolean; dentro?: Dentro }) {
+  const lote = g.lote ?? PARTIDA_TEL;
   const atual = g.cadeias[g.cadeias.length - 1];
   const ultimoItem = atual ? atual.itens.length - 1 : -1;
   const fimDaCorrente = !!atual && g.passo === 'mostrar' && ultimoItem + 1 >= g.etapas;
@@ -194,7 +196,7 @@ function Mostrar({ g, isHost }: { g: TelefoneView; isHost: boolean }) {
             {c.itens.map((it, k) => (
               <li key={k} className={it.tipo}>
                 {it.tipo === 'desenho'
-                  ? (it.chave && arte(PARTIDA_TEL, it.chave) ? <img src={arte(PARTIDA_TEL, it.chave)} alt="" draggable={false} /> : <span className="vv-carregando">{it.chave ? 'carregando…' : '(não desenhou)'}</span>)
+                  ? (it.chave && arte(lote, it.chave) ? <img src={arte(lote, it.chave)} alt="" draggable={false} /> : <span className="vv-carregando">{it.chave ? 'carregando…' : '(não desenhou)'}</span>)
                   : <p className="vv-fala">“{it.texto || '(não escreveu nada)'}”</p>}
                 <span className="mute">{it.tipo === 'desenho' ? 'desenho' : 'texto'} de {it.autor}</span>
               </li>
@@ -207,7 +209,11 @@ function Mostrar({ g, isHost }: { g: TelefoneView; isHost: boolean }) {
             {!fimDaCorrente ? 'Mostrar o próximo' : ultimaCorrente ? 'Ver todas' : 'Próxima corrente'}
           </button></div>
         : <p className="mute" style={{ margin: 0 }}>O host vai mostrando cada passo…</p>)}
-      {g.passo === 'fim' && isHost && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+      {g.passo === 'fim' && isHost && !dentro && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+      {g.passo === 'fim' && <>
+        {dentro && (isHost
+          ? <div className="bar host-ctl"><button className="btn main big" id="onTelProxima" onClick={host.next}>{dentro.ultima ? 'Ver o placar final' : 'Próxima partida'}</button></div>
+          : <p className="mute" style={{ margin: 0 }}>Esperando o host seguir pra próxima partida…</p>)}</>}
     </div>
   );
 }

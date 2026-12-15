@@ -11,8 +11,11 @@ import type { OpQuadro } from './ops';
 
 // ---------- configuração ----------
 export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes';
-/** Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat) ou memória (a imagem some antes de desenhar) */
-export type TipoDesenho = 'tema' | 'narracao' | 'memoria';
+/**
+ * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
+ * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
+ */
+export type TipoDesenho = 'tema' | 'narracao' | 'memoria' | 'aovivo' | 'telefone' | 'partes';
 
 export interface OnlineConfig {
   mode: OnlineMode;
@@ -332,7 +335,10 @@ export interface DesenhoGame {
   /** partida atual (1..rodadas x tipos) */
   partida: number;
   tipo: TipoDesenho;
-  passo: 'olhar' | 'desenhar' | 'votar' | 'resultado' | 'fim';
+  /** sub = a partida é de Ao vivo, Telefone ou Monstro e corre em `sub` */
+  passo: 'olhar' | 'desenhar' | 'votar' | 'resultado' | 'sub' | 'fim';
+  /** a partida de Ao vivo, Telefone ou Monstro em andamento (as regras são as do modo; o placar é o do Desenho) */
+  sub: AoVivoGame | TelefoneGame | PartesGame | null;
   alvo: Entry;
   /** Narração: quem descreve (não desenha) */
   narrador: string | null;
@@ -383,6 +389,8 @@ export interface AoVivoGame {
   rodada: number;
   /** turno (conta de 1 em diante): nomeia o quadro ao vivo */
   turno: number;
+  /** prefixo dos canais dos quadros ('' sozinho; "d3-" dentro da partida 3 do Desenho, pra não misturar quadros) */
+  base: string;
   ordem: string[];
   /** posição do desenhista da vez em `ordem` */
   vez: number;
@@ -424,6 +432,8 @@ export interface TelefoneGame {
   /** na apresentação: corrente e passo já mostrados */
   mostra: { cadeia: number; item: number };
   apelidos: Record<string, string>;
+  /** "partida" das imagens na loja de cada aparelho (0 sozinho; o nº da partida dentro do Desenho) */
+  lote: number;
 }
 /** Monstro em partes: a imagem dividida em áreas, uma por jogador, num quadro compartilhado. */
 export interface PartesGame {
@@ -442,6 +452,8 @@ export interface PartesGame {
   prontos: Record<string, boolean>;
   apelidos: Record<string, string>;
   historico: { rodada: number; alvo: Entry }[];
+  /** prefixo dos canais dos quadros ('' sozinho; "d3-" dentro do Desenho) */
+  base: string;
 }
 
 export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame;
@@ -741,10 +753,14 @@ export interface DesenhoView {
   chat: DesenhoMsg[];
   placar: { id: string; nome: string; pontos: number }[];
   historico: { partida: number; tipo: TipoDesenho; alvo: Entry; autor: string; chave: string | null }[];
+  /** a partida de Ao vivo, Telefone ou Monstro em andamento (host antigo não manda) */
+  sub?: AoVivoView | TelefoneView | PartesView | null;
 }
 
 export interface AoVivoView {
   mode: 'aovivo';
+  /** canal do quadro da vez (host antigo não manda: "av:" + turno) */
+  canal?: string;
   rodadas: number;
   rodada: number;
   turno: number;
@@ -768,6 +784,8 @@ export interface AoVivoView {
 }
 export interface TelefoneView {
   mode: 'telefone';
+  /** "partida" das imagens na loja (host antigo não manda: 0) */
+  lote?: number;
   passo: TelefoneGame['passo'];
   etapa: number;
   etapas: number;
@@ -789,6 +807,8 @@ export interface TelefoneView {
 }
 export interface PartesView {
   mode: 'partes';
+  /** canal do quadro da rodada (host antigo não manda: "pt:" + rodada) */
+  canal?: string;
   rodadas: number;
   rodada: number;
   passo: PartesGame['passo'];

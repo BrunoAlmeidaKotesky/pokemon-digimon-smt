@@ -53,14 +53,12 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'rank', t: 'Ranking', d: 'monte um top às cegas, um por vez' },
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
-  { m: 'desenho', t: 'Desenho', d: 'desenhe o sorteado (tema, narração ou memória) e vote' },
-  { m: 'aovivo', t: 'Ao vivo', d: 'um desenha, os outros veem ao vivo e chutam' },
-  { m: 'telefone', t: 'Telefone sem fio', d: 'desenha, descreve, desenha… e ri no fim' },
-  { m: 'partes', t: 'Monstro em partes', d: 'cada um desenha um pedaço da mesma imagem' },
+  { m: 'desenho', t: 'Desenho', d: 'desenhe e vote, adivinhe ao vivo, telefone sem fio, monstro em partes' },
 ];
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho', 'aovivo', 'telefone', 'partes'];
+// Ao vivo, Telefone e Monstro viraram tipos do Desenho (sem carta própria)
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"). */

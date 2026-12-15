@@ -63,21 +63,24 @@ function useResta(restante: number): number {
   return Math.max(0, restante - Math.max(0, agora - online.recebido));
 }
 
+/** Dentro do Desenho: a partida da vez (o fim dela leva pra próxima partida do Desenho, não pro lobby). */
+export type Dentro = { ultima: boolean } | undefined;
+
 /** Partida: o quadro (de quem desenha, ou só de ver), a dica, o chat de chutes e o placar. */
-export function AoVivoPlay({ v }: { v: RoomView }) {
+export function AoVivoPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   const g = v.game as AoVivoView;
   const isHost = v.me === v.hostId;
-  const canal = canalAoVivo(g.turno);
+  const canal = g.canal ?? canalAoVivo(g.turno);
   const quadro = useRef<QuadroHandle>(null);
   useAplicarTracos(canal, quadro);
   const resta = useResta(g.restante);
   const seg = Math.ceil(resta / 1000);
   const nome = (id: string) => v.players.find(p => p.id === id)?.name ?? '?';
-  if (g.passo === 'fim') return <Fim g={g} isHost={isHost} />;
+  if (g.passo === 'fim') return <Fim g={g} isHost={isHost} dentro={dentro} />;
   const desenhando = g.passo === 'desenhar' && g.souDesenhista;
   return (
     <div className="stack" id="onAv" data-passo={g.passo} data-turno={g.turno}>
-      <p className="draft-round" id="onAvRodada">Rodada {g.rodada} de {g.rodadas} · <span className="mute">vez de {nome(g.desenhista)}</span></p>
+      <p className="draft-round" id="onAvRodada">{!dentro && <>Rodada {g.rodada} de {g.rodadas} · </>}<span className="mute">vez de {nome(g.desenhista)}</span></p>
       <div className="vv-grade">
         <div className="stack">
           <div className="panel vv-faixa">
@@ -167,16 +170,20 @@ export function Placar({ placar, me, acertos = [], desenhista }: { placar: { id:
   );
 }
 
-function Fim({ g, isHost }: { g: AoVivoView; isHost: boolean }) {
+function Fim({ g, isHost, dentro }: { g: AoVivoView; isHost: boolean; dentro?: Dentro }) {
   const max = Math.max(0, ...g.placar.map(p => p.pontos));
   const lideres = g.placar.filter(p => p.pontos === max && max > 0).map(p => p.nome);
   return (
     <div className="stack" id="onAv" data-passo="fim">
       <div className="panel stack" id="onAvFinal">
         <h3 style={{ margin: 0 }}>
-          {lideres.length === 0 ? 'Ninguém fez ponto.' : lideres.length === 1 ? `${lideres[0]} venceu com ${pontosTxt(max)}!` : `Empate entre ${lideres.join(' e ')}, com ${pontosTxt(max)}!`}
+          {dentro ? 'Todo mundo desenhou: fim do Ao vivo nesta partida.'
+            : lideres.length === 0 ? 'Ninguém fez ponto.' : lideres.length === 1 ? `${lideres[0]} venceu com ${pontosTxt(max)}!` : `Empate entre ${lideres.join(' e ')}, com ${pontosTxt(max)}!`}
         </h3>
-        {isHost && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+        {isHost && !dentro && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
+        {dentro && (isHost
+          ? <div className="bar host-ctl"><button className="btn main big" id="onAvProxima" onClick={host.next}>{dentro.ultima ? 'Ver o placar final' : 'Próxima partida'}</button></div>
+          : <p className="mute" style={{ margin: 0 }}>Esperando o host seguir pra próxima partida…</p>)}
       </div>
       <Placar placar={g.placar} me="" />
       {g.historico.length > 0 && (

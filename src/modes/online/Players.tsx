@@ -12,7 +12,8 @@ export function Players({ v }: { v: RoomView }) {
   const adv = v.game?.mode === 'adivinha' ? v.game : null;
   const bat = v.game?.mode === 'batizado' ? v.game : null;
   const des = v.game?.mode === 'desenho' ? v.game : null;
-  const av = v.game?.mode === 'aovivo' ? v.game : null;
+  // Ao vivo sozinho ou como a partida da vez do Desenho
+  const av = v.game?.mode === 'aovivo' ? v.game : v.game?.mode === 'desenho' && v.game.sub?.mode === 'aovivo' ? v.game.sub : null;
   const pontos = (id: string) => (adv ?? bat ?? des ?? av)?.placar.find(p => p.id === id)?.pontos ?? 0;
   return (
     <ul className="chips" id="onPlayers" aria-label="Jogadores">

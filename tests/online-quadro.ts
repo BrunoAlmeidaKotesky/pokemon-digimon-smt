@@ -11,7 +11,10 @@ export async function abrir(ctx: BrowserContext, n: number, sala?: string): Prom
   return p;
 }
 
-/** Sala com os jogadores (o primeiro é o host), já no modo pedido. */
+/**
+ * Sala com os jogadores (o primeiro é o host), já no modo pedido. Ao vivo, Telefone e Monstro são tipos do Desenho:
+ * entra pelo Desenho, marca o tipo e desmarca o Tema (o padrão).
+ */
 export async function sala(context: BrowserContext, nomes: string[], modo: 'desenho' | 'aovivo' | 'telefone' | 'partes'): Promise<Page[]> {
   await mockApis(context);
   const host = await abrir(context, 1);
@@ -28,7 +31,13 @@ export async function sala(context: BrowserContext, nomes: string[], modo: 'dese
     ps.push(p);
   }
   await expect(host.locator('#onPlayers .chip')).toHaveCount(nomes.length);
-  await host.locator(`#onLobby [data-modo="${modo}"]`).click();
+  if (modo === 'desenho') await host.locator('#onLobby [data-modo="desenho"]').click();
+  else {
+    await host.locator('#onLobby [data-modo="desenho"]').click();
+    await host.locator(`#onDesTipos [data-tipo="${modo}"]`).click();
+    await host.locator('#onDesTipos [data-tipo="tema"]').click();
+    await expect(host.locator('#onDesTipos [aria-checked="true"]')).toHaveCount(1);
+  }
   return ps;
 }
 

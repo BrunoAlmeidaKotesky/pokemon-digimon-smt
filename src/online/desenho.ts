@@ -5,6 +5,8 @@
 // - Memória: a imagem aparece pra todos por uns segundos e some; depois desenham o que lembrarem.
 // Depois todos votam no melhor desenho (anônimo; vale votar no próprio). Empate vai pra roleta. Cada voto vale 1
 // ponto e o desenho vencedor ganha mais 2. Com vários tipos, cada rodada passa por todos eles, na ordem.
+// Ao vivo, Telefone sem fio e Monstro em partes também são tipos: a partida deles corre em `sub`, com as regras do
+// próprio modo (aovivo.ts, telefone.ts, partes.ts, rodando uma vez), e os pontos do Ao vivo entram no placar do Desenho.
 // As imagens dos desenhos não ficam no estado (que vai pra todos a cada ação): o runtime do host guarda à parte e
 // manda uma vez só, quando a votação abre. Aqui só se conta quem mandou.
 // Tudo puro, como o resto da sala: sorteio só com ctx.rand, relógio só com ctx.now.
@@ -12,17 +14,25 @@ import { shuffle } from '../core/random';
 import { planSpin } from '../core/spin';
 import type { Entry, FranchiseKey, Item } from '../types';
 import type { Ctx, DesenhoGame, DesenhoView, OnlineConfig, RoomState, TipoDesenho } from './types';
+import { avMudou, avPular, avTempo, avView, startAoVivo } from './aovivo';
+import { startTelefone, telMudou, telNext, telPular, telTempo, telView } from './telefone';
+import { ptMudou, ptNext, ptPular, ptTempo, ptView, startPartes } from './partes';
 
 export const DES_TIPOS: { id: TipoDesenho; rotulo: string; desc: string }[] = [
   { id: 'tema', rotulo: 'Tema', desc: 'o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça' },
   { id: 'narracao', rotulo: 'Narração', desc: 'um jogador vê o personagem e descreve no chat; os outros desenham' },
   { id: 'memoria', rotulo: 'Memória', desc: 'a imagem aparece por uns segundos e some; desenhe o que lembrar' },
+  { id: 'aovivo', rotulo: 'Ao vivo', desc: 'na vez de cada um, um desenha e os outros veem os traços chegando e chutam o nome' },
+  { id: 'telefone', rotulo: 'Telefone sem fio', desc: 'desenha, o próximo descreve, o outro desenha o texto... e no fim mostra tudo' },
+  { id: 'partes', rotulo: 'Monstro em partes', desc: 'a imagem dividida entre todos; cada um desenha o seu pedaço no mesmo quadro' },
 ];
+/** Tipos que correm como uma partida do próprio modo (em `sub`). */
+const SUBS: readonly TipoDesenho[] = ['aovivo', 'telefone', 'partes'];
 /** Segundos pra desenhar (0 = sem limite). */
 export const DES_TEMPOS = [45, 60, 90, 120, 180, 0] as const;
 /** Memória: segundos que a imagem fica na tela. */
 export const DES_OLHAR = [3, 5, 8, 12] as const;
-export const DES_RODADAS = { min: 1, max: 10, def: 2 } as const;
+export const DES_RODADAS = { min: 1, max: 99, def: 2 } as const;
 export const DES_MIN_JOGADORES = 2;
 /** Bônus do desenho vencedor da partida. */
 export const DES_BONUS = 2;
@@ -104,7 +114,7 @@ export function startDesenho(s: RoomState, ctx: Ctx, io: DesIO): boolean {
     mode: 'desenho', frs: cfg.frs, tipos: cfg.tipos, rodadas: cfg.rodadas, tempo: cfg.tempo, olhar: cfg.olhar,
     partida: 1, tipo: cfg.tipos[0] as TipoDesenho, passo: 'desenhar', alvo: null as unknown as Entry, narrador: null,
     ordem: s.players.map(p => p.id), vez: 0, prazo: 0, encerrando: false, enviados: {}, chaves: {}, ordemQuadros: [],
-    votos: {}, vencedor: null, como: null, giro: null,
+    votos: {}, vencedor: null, como: null, giro: null, sub: null,
     placar: Object.fromEntries(s.players.map(p => [p.id, 0])),
     apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])),
     chat: [], nChat: 1, historico: [],
@@ -124,6 +134,10 @@ function abrirPartida(s: RoomState, g: DesenhoGame, ctx: Ctx, io: DesIO) {
   const k = frs[Math.floor(ctx.rand() * frs.length)] ?? (g.frs[0] as string);
   const list = ctx.lists[k] ?? [];
   if (list.length) g.alvo = io.sortear(s, ctx, k, list);
+  if (SUBS.includes(g.tipo)) {
+    iniciarSub(s, g, ctx, io);
+    return;
+  }
   g.narrador = g.tipo === 'narracao' ? proximoNarrador(s, g) : null;
   g.enviados = {};
   g.chaves = {};
@@ -137,6 +151,80 @@ function abrirPartida(s: RoomState, g: DesenhoGame, ctx: Ctx, io: DesIO) {
     g.passo = 'olhar';
     g.prazo = ctx.now + g.olhar * 1000;
   } else comecarDesenho(g, ctx);
+}
+
+/**
+ * Começa a partida de Ao vivo, Telefone ou Monstro: o modo começa com a configuração dele (as opções dele ficam nas
+ * regras do Desenho) e as franquias e o tempo do Desenho, rodando uma vez; o jogo dele fica em `sub`. Canais de quadro
+ * e imagens ganham o nº da partida, pra não misturar partidas. Se não der pra começar, o aviso fica e a partida passa.
+ */
+function iniciarSub(s: RoomState, g: DesenhoGame, ctx: Ctx, io: DesIO) {
+  g.narrador = null;
+  g.enviados = {};
+  g.chaves = {};
+  g.ordemQuadros = [];
+  g.votos = {};
+  g.vencedor = null;
+  g.como = null;
+  g.giro = null;
+  g.encerrando = false;
+  g.prazo = 0;
+  const cfg = s.cfg, fora = s.game;
+  s.cfg = {
+    ...cfg,
+    aovivo: { ...cfg.aovivo, frs: g.frs, rodadas: 1, tempo: g.tempo > 0 ? g.tempo : 80 },
+    telefone: { ...cfg.telefone, frs: g.frs, tempoDesenho: g.tempo },
+    partes: { ...cfg.partes, frs: g.frs, rodadas: 1, tempo: g.tempo },
+  };
+  s.notice = '';
+  if (g.tipo === 'aovivo') startAoVivo(s, ctx, io);
+  else if (g.tipo === 'telefone') startTelefone(s, ctx, io);
+  else startPartes(s, ctx, io);
+  const sub = s.game;
+  s.game = fora;
+  s.cfg = cfg;
+  if (!sub || sub === fora || (sub.mode !== 'aovivo' && sub.mode !== 'telefone' && sub.mode !== 'partes')) {
+    // não começou (o aviso do modo fica na sala): a partida passa sem desenho
+    g.sub = null;
+    coroar(g, null, 'nenhum');
+    return;
+  }
+  if (sub.mode === 'aovivo') {
+    sub.base = `d${g.partida}-`;
+    sub.placar = { ...g.placar };
+  } else if (sub.mode === 'partes') sub.base = `d${g.partida}-`;
+  else sub.lote = g.partida;
+  g.sub = sub;
+  g.passo = 'sub';
+}
+
+/**
+ * Roda uma regra do modo da partida (Ao vivo, Telefone, Monstro) com o jogo dele no lugar do Desenho, e devolve o que
+ * ela devolveu (false se não há partida desses tipos). Os pontos do Ao vivo voltam pro placar do Desenho.
+ */
+export function desDelegar(s: RoomState, fn: (s: RoomState) => boolean): boolean {
+  const g = jogo(s);
+  if (!g || g.passo !== 'sub' || !g.sub) return false;
+  const fora = s.game;
+  s.game = g.sub;
+  try {
+    return fn(s);
+  } finally {
+    const sub = s.game as DesenhoGame['sub'];
+    s.game = fora;
+    g.sub = sub;
+    if (sub?.mode === 'aovivo') g.placar = { ...sub.placar };
+  }
+}
+
+/** A partida de Ao vivo, Telefone ou Monstro acabou: entra no histórico (com um dos personagens) e sai de cena. */
+function fecharSub(g: DesenhoGame) {
+  const sub = g.sub;
+  if (!sub) return;
+  const alvo = sub.mode === 'aovivo' ? (sub.historico[sub.historico.length - 1]?.alvo ?? sub.alvo)
+    : sub.mode === 'telefone' ? sub.cadeias[0]?.alvo : sub.alvo;
+  g.historico.push({ partida: g.partida, tipo: g.tipo, alvo: { ...(alvo ?? g.alvo) }, autor: null, chave: null });
+  g.sub = null;
 }
 
 function comecarDesenho(g: DesenhoGame, ctx: Ctx) {
@@ -170,9 +258,13 @@ export function desDesenho(s: RoomState, a: { id: string; partida: number }, ctx
 }
 
 /** Relógio do host: a imagem da Memória some; o tempo de desenhar acabou (com uma folga pros atrasados). */
-export function desTempo(s: RoomState, ctx: Ctx): boolean {
+export function desTempo(s: RoomState, ctx: Ctx, io: DesIO): boolean {
   const g = jogo(s);
   if (!g) return false;
+  if (g.passo === 'sub' && g.sub) {
+    const modo = g.sub.mode;
+    return desDelegar(s, x => (modo === 'aovivo' ? avTempo(x, ctx, io) : modo === 'telefone' ? telTempo(x, ctx) : ptTempo(x, ctx)));
+  }
   if (g.passo === 'olhar' && ctx.now >= g.prazo) {
     comecarDesenho(g, ctx);
     return true;
@@ -185,9 +277,13 @@ export function desTempo(s: RoomState, ctx: Ctx): boolean {
 }
 
 /** O host pula: a imagem da Memória some na hora; no desenho, todos têm uns segundos pra mandar o que fizeram. */
-export function desPular(s: RoomState, ctx: Ctx): boolean {
+export function desPular(s: RoomState, ctx: Ctx, io: DesIO): boolean {
   const g = jogo(s);
   if (!g) return false;
+  if (g.passo === 'sub' && g.sub) {
+    const modo = g.sub.mode;
+    return desDelegar(s, x => (modo === 'aovivo' ? avPular(x, ctx, io) : modo === 'telefone' ? telPular(x, ctx) : ptPular(x, ctx)));
+  }
   if (g.passo === 'olhar') {
     comecarDesenho(g, ctx);
     return true;
@@ -261,10 +357,15 @@ function coroar(g: DesenhoGame, chave: string | null, como: NonNullable<DesenhoG
   g.historico.push({ partida: g.partida, tipo: g.tipo, alvo: { ...g.alvo }, autor, chave });
 }
 
-/** O host segue: próxima partida ou placar final. */
+/** O host segue: próxima partida ou placar final (numa partida de Ao vivo, Telefone ou Monstro, o "seguir" dela). */
 export function desNext(s: RoomState, ctx: Ctx, io: DesIO): boolean {
   const g = jogo(s);
-  if (!g || g.passo !== 'resultado') return false;
+  if (!g) return false;
+  if (g.passo === 'sub' && g.sub) {
+    const modo = g.sub.mode;
+    if (g.sub.passo !== 'fim') return desDelegar(s, x => (modo === 'aovivo' ? avPular(x, ctx, io) : modo === 'telefone' ? telNext(x) : ptNext(x, ctx, io)));
+    fecharSub(g);
+  } else if (g.passo !== 'resultado') return false;
   if (g.partida >= desPartidas(g)) {
     g.passo = 'fim';
     return true;
@@ -308,6 +409,15 @@ export function desMudou(s: RoomState, ctx: Ctx): void {
     if (!g.ordem.includes(p.id)) g.ordem.push(p.id);
   }
   if (g.passo === 'desenhar' || g.passo === 'votar') conferir(s, g, ctx);
+  if (g.passo === 'sub' && g.sub) {
+    const modo = g.sub.mode;
+    desDelegar(s, x => {
+      if (modo === 'aovivo') avMudou(x, ctx);
+      else if (modo === 'telefone') telMudou(x, ctx);
+      else ptMudou(x);
+      return true;
+    });
+  }
 }
 
 /** Pros desenhos: autor -> chave da partida atual (o runtime do host usa pra mandar as imagens). */
@@ -371,5 +481,9 @@ export function desView(s: RoomState, g: DesenhoGame, pid: string, now: number):
       .map(id => ({ id, nome: apelido(id), pontos: g.placar[id] ?? 0 }))
       .sort((x, y) => y.pontos - x.pontos),
     historico: g.historico.map(h => ({ partida: h.partida, tipo: h.tipo, alvo: { ...h.alvo }, autor: apelido(h.autor), chave: h.chave })),
+    sub: !g.sub ? null
+      : g.sub.mode === 'aovivo' ? avView(s, g.sub, pid, now)
+      : g.sub.mode === 'telefone' ? telView(s, g.sub, pid, now)
+      : ptView(s, g.sub, pid, now),
   };
 }

@@ -27,7 +27,8 @@ export function ptSettings(c: Partial<OnlineConfig['partes']> | null | undefined
   return {
     frs,
     rodadas: typeof r === 'number' && Number.isFinite(r) ? Math.min(PT_RODADAS.max, Math.max(PT_RODADAS.min, Math.round(r))) : PT_RODADAS.def,
-    tempo: (PT_TEMPOS as readonly number[]).includes(c?.tempo as number) ? (c?.tempo as number) : PT_PADRAO.tempo,
+    // a tela oferece PT_TEMPOS; dentro do Desenho vale o tempo dele (0 = sem limite)
+    tempo: c?.tempo === 0 || (typeof c?.tempo === 'number' && Number.isInteger(c.tempo) && c.tempo >= 20 && c.tempo <= 600) ? c.tempo : PT_PADRAO.tempo,
     aoVivo: typeof c?.aoVivo === 'boolean' ? c.aoVivo : PT_PADRAO.aoVivo,
   };
 }
@@ -53,7 +54,8 @@ export function dividir(n: number): Area[] {
   return out;
 }
 
-export const canalPartes = (rodada: number) => `pt:${rodada}`;
+/** O canal do quadro da rodada. `base` separa as partidas do Desenho. */
+export const canalPartes = (rodada: number, base = '') => `${base}pt:${rodada}`;
 const jogo = (s: RoomState): PartesGame | null => (s.game?.mode === 'partes' ? s.game : null);
 const online = (s: RoomState) => s.players.filter(p => p.online);
 
@@ -67,7 +69,7 @@ export function startPartes(s: RoomState, ctx: Ctx, io: PtIO): boolean {
   const g: PartesGame = {
     mode: 'partes', frs: cfg.frs, rodadas: cfg.rodadas, tempo: cfg.tempo, aoVivo: cfg.aoVivo,
     rodada: 0, passo: 'desenhar', alvo: null as unknown as Entry, areas: {}, prazo: 0, encerrando: false, prontos: {},
-    apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])), historico: [],
+    apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])), historico: [], base: '',
   };
   s.game = g;
   s.phase = 'play';
@@ -153,7 +155,7 @@ export function ptMudou(s: RoomState): void {
 /** Pro runtime: pode mandar traços pra este canal agora (tem área nesta rodada e ainda está desenhando)? */
 export function ptPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
   const g = jogo(s);
-  return !!g && g.passo === 'desenhar' && !!g.areas[pid] && canal === canalPartes(g.rodada);
+  return !!g && g.passo === 'desenhar' && !!g.areas[pid] && canal === canalPartes(g.rodada, g.base);
 }
 /** Pro runtime: os traços dos outros vão pra todos agora (ao vivo, ou depois da revelação)? */
 export const ptMostraTracos = (g: PartesGame) => g.aoVivo || g.passo !== 'desenhar';
@@ -162,6 +164,7 @@ export function ptView(s: RoomState, g: PartesGame, pid: string, now: number): P
   const apelido = (id: string) => s.players.find(p => p.id === id)?.name ?? g.apelidos[id] ?? '?';
   return {
     mode: 'partes',
+    canal: canalPartes(g.rodada, g.base),
     rodadas: g.rodadas,
     rodada: g.rodada,
     passo: g.passo,

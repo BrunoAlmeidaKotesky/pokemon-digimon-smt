@@ -10,6 +10,12 @@ import { Card } from '../../components/Card';
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
 import { useSpinAnim } from './useSpinAnim';
+import { AoVivoPlay } from './AoVivo';
+import { TelefonePlay } from './Telefone';
+import { PartesPlay } from './Partes';
+import { TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
+import { avSettings } from '../../online/aovivo';
+import { ptSettings } from '../../online/partes';
 import './desenho.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -66,6 +72,22 @@ export function DesenhoConfig({ c, isHost, set, frs, parte }: {
       <div className="row-label"><span>Tempo pra desenhar</span>
         <Segmented id="onDesTempo" ariaLabel="Tempo pra desenhar" value={d.tempo} disabled={!isHost} options={DES_TEMPOS.map(n => ({ value: n, label: tempoTxt(n) }))} onChange={tempo => mudar({ tempo })} />
       </div>
+      {d.tipos.includes('aovivo') && (
+        <Switch id="onAvDicas" title="Ao vivo: dicas" checked={avSettings(c.aovivo).dicas} disabled={!isHost} onChange={on => set({ aovivo: { ...avSettings(c.aovivo), dicas: on } })}>
+          Com o tempo passando, algumas letras do nome aparecem pra quem chuta.
+        </Switch>
+      )}
+      {d.tipos.includes('telefone') && (
+        <div className="row-label"><span>Telefone: tempo pra escrever</span>
+          <Segmented id="onTelTempoTexto" ariaLabel="Tempo pra escrever" value={telSettings(c.telefone).tempoTexto} disabled={!isHost}
+            options={TEL_TEMPOS_TEXTO.map(n => ({ value: n, label: tempoTxt(n) }))} onChange={tempoTexto => set({ telefone: { ...telSettings(c.telefone), tempoTexto } })} />
+        </div>
+      )}
+      {d.tipos.includes('partes') && (
+        <Switch id="onPtAoVivo" title="Monstro: ver os outros desenhando" checked={ptSettings(c.partes).aoVivo} disabled={!isHost} onChange={on => set({ partes: { ...ptSettings(c.partes), aoVivo: on } })}>
+          Ligado, cada um vê as partes dos outros aparecendo ao vivo. Desligado, o monstro só aparece inteiro no fim.
+        </Switch>
+      )}
       {d.tipos.includes('memoria') && (
         <div className="row-label"><span>Memória: a imagem fica</span>
           <Segmented id="onDesOlhar" ariaLabel="Segundos que a imagem fica na tela" value={d.olhar} disabled={!isHost} options={DES_OLHAR.map(n => ({ value: n, label: `${n} s` }))} onChange={olhar => mudar({ olhar })} />
@@ -77,7 +99,8 @@ export function DesenhoConfig({ c, isHost, set, frs, parte }: {
       <p className="mute" style={{ margin: 0, fontSize: 13 }}>
         Todo mundo desenha o mesmo personagem; depois todos votam no melhor desenho, sem saber de quem é cada um (vale votar no seu).
         Empate vai pra roleta. Cada voto vale 1 ponto e o desenho vencedor ganha mais {DES_BONUS}. Com vários tipos, cada rodada passa por todos eles.
-        Tem chat o tempo todo. Precisa de pelo menos {DES_MIN_JOGADORES} jogadores.
+        Ao vivo, Telefone sem fio e Monstro em partes, quando marcados, são partidas com as regras deles (no Ao vivo, cada um desenha uma vez e
+        os acertos valem pontos no mesmo placar). Tem chat o tempo todo. Precisa de pelo menos {DES_MIN_JOGADORES} jogadores.
       </p>
     </div>
   );
@@ -111,6 +134,15 @@ export function DesenhoPlay({ v }: { v: RoomView }) {
   // empate: a roleta anima igual em todos os aparelhos; o vencedor só aparece quando ela para
   const anim = useSpinAnim(g.resultado?.giro ?? null, v.code);
   const nome = (id: string | null) => (id ? v.players.find(p => p.id === id)?.name ?? '?' : '');
+  // Ao vivo: a tela dele inteira (com o chat de chutes e o placar, que é o do Desenho)
+  if (g.passo === 'sub' && g.sub?.mode === 'aovivo') {
+    return (
+      <div className="stack" id="onDes" data-passo={g.passo} data-partida={g.partida} data-tipo={g.tipo}>
+        <p className="draft-round" id="onDesPartida">Partida {g.partida} de {g.partidas} · <span className="mute" id="onDesTipo">{rotuloTipo(g.tipo)}</span></p>
+        <AoVivoPlay v={{ ...v, game: g.sub }} dentro={{ ultima: g.partida >= g.partidas }} />
+      </div>
+    );
+  }
   return (
     <div className="stack" id="onDes" data-passo={g.passo} data-partida={g.partida} data-tipo={g.tipo}>
       <p className="draft-round" id="onDesPartida">
@@ -118,6 +150,8 @@ export function DesenhoPlay({ v }: { v: RoomView }) {
       </p>
       <div className="des-grade">
         <div className="stack des-principal">
+          {g.passo === 'sub' && g.sub?.mode === 'telefone' && <TelefonePlay v={{ ...v, game: g.sub }} dentro={{ ultima: g.partida >= g.partidas }} />}
+          {g.passo === 'sub' && g.sub?.mode === 'partes' && <PartesPlay v={{ ...v, game: g.sub }} dentro={{ ultima: g.partida >= g.partidas }} />}
           {g.passo === 'olhar' && <Olhar g={g} isHost={isHost} />}
           {g.passo === 'desenhar' && <Desenhar key={g.partida} g={g} isHost={isHost} narrador={nome(g.narrador)} />}
           {g.passo === 'votar' && <Votar g={g} isHost={isHost} />}
