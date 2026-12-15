@@ -18,13 +18,12 @@ Campeonato, Draft, Ranking, Adivinha e Batizado, via PeerJS). O passo a passo pr
   2 jogadores.
 - Todo mundo vê a mesma imagem, sem o nome de verdade, e escreve o nome que daria pro bicho (até 40 caracteres; dá pra
   trocar até a fase fechar). A fase fecha quando todos no ar mandam, quando o tempo acaba ou quando o host encerra.
-- Os nomes entram num mata-mata sorteado (número ímpar: um passa direto). Cada duelo aparece sem os autores; votam todos
-  menos os dois autores; se não sobra ninguém de fora (com 2 jogadores, sempre), votam os autores. Empate, ou duelo sem
-  ninguém no ar pra votar, vai pra roleta, a mesma dos outros modos; com a roleta nos duelos ligada, o host pode girar
+- Os nomes entram num mata-mata sorteado (número ímpar: um passa direto). Cada duelo aparece sem os autores; todo mundo
+  vota, inclusive no próprio nome. Empate, ou duelo sem ninguém no ar pra votar, vai pra roleta, a mesma dos outros modos; com a roleta nos duelos ligada, o host pode girar
   em vez de esperar. Cada voto vale 1 ponto e o nome campeão da rodada ganha mais 2. No fim da rodada aparecem os
   autores e quem era o bicho.
 - Depois da última rodada, os campeões de cada rodada (bicho + nome) se enfrentam na final dos campeões, no mesmo
-  mata-mata (votam todos, menos os autores dos dois lados; se não sobra ninguém, votam eles). O campeão dos campeões
+  mata-mata, com todo mundo votando. O campeão dos campeões
   ganha mais 3. No fim: o campeão dos campeões, o placar e os campeões de cada rodada.
 - Código: `src/online/batizado.ts` (regras, puro) e `src/modes/online/Batizado.tsx` (tela). Os nomes dos outros não
   saem do host antes dos duelos.

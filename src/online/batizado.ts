@@ -1,8 +1,7 @@
 // Batizado (só online): o host sorteia um bicho das franquias escolhidas e todos veem a mesma imagem, sem o nome de
 // verdade. Cada jogador escreve o nome que daria pra ele; quando todos mandam (ou o tempo acaba, ou o host encerra),
-// os nomes entram num mata-mata sorteado. Cada duelo é anônimo e votado pela sala; os dois autores do duelo não votam,
-// a não ser que não sobre mais ninguém pra votar (com 2 jogadores): aí votam eles. Empate vai pra roleta; com a roleta
-// nas rodadas ligada, o host também pode girar em vez de esperar. Cada voto recebido vale 1 ponto; o nome campeão da rodada, mais 2.
+// os nomes entram num mata-mata sorteado. Cada duelo é anônimo e todo mundo vota, inclusive no próprio nome. Empate
+// vai pra roleta; com a roleta nas rodadas ligada, o host também pode girar em vez de esperar. Cada voto recebido vale 1 ponto; o nome campeão da rodada, mais 2.
 // Depois da última rodada, os campeões de cada rodada (bicho + nome) se enfrentam na final dos campeões, no mesmo
 // esquema de mata-mata; o campeão dos campeões ganha mais 3.
 // Tudo puro, como o resto da sala: sorteio só com ctx.rand, relógio só com ctx.now.
@@ -14,7 +13,7 @@ import type { BatDuelo, BatEtapa, BatizadoGame, BatizadoView, Ctx, OnlineConfig,
 /** Segundos pra escrever o nome (0 = sem limite). */
 export const BAT_TEMPOS = [30, 45, 60, 90, 120, 0] as const;
 export const BAT_RODADAS = { min: 1, max: 10, def: 3 } as const;
-/** Com 2, os dois são autores de todo duelo: votam eles mesmos, e empate vai pra roleta. */
+/** Com 2 dá: votam os dois, e empate vai pra roleta. */
 export const BAT_MIN_JOGADORES = 2;
 /** Tamanho máximo do nome dado ao bicho (em caracteres). */
 export const MAX_BATIZADO = 40;
@@ -166,15 +165,9 @@ const autorDe = (g: BatizadoGame, k: string): string | null => (g.grande ? (camp
 /** Nome do lado `k`: o que o autor escreveu (rodadas) ou o nome campeão da rodada (final). */
 const nomeDe = (g: BatizadoGame, k: string): string => (g.grande ? (campeaoDa(g, k)?.nome ?? '?') : (g.nomes[k] ?? '?'));
 
-/**
- * Quem pode votar no duelo: quem está na sala e no ar, menos os dois autores. Se não sobra ninguém (2 jogadores, ou
- * o resto caiu), votam os autores que estão no ar.
- */
-function podemVotar(s: RoomState, g: BatizadoGame, d: BatDuelo): string[] {
-  const on = online(s).map(p => p.id);
-  const autores = [autorDe(g, d.a), autorDe(g, d.b)];
-  const fora = on.filter(id => !autores.includes(id));
-  return fora.length ? fora : on;
+/** Quem pode votar no duelo: todo mundo que está na sala e no ar, inclusive os autores (pedido do usuário). */
+function podemVotar(s: RoomState, _g: BatizadoGame, _d: BatDuelo): string[] {
+  return online(s).map(p => p.id);
 }
 
 function abrirDuelo(s: RoomState, g: BatizadoGame, ctx: Ctx) {
@@ -185,7 +178,7 @@ function abrirDuelo(s: RoomState, g: BatizadoGame, ctx: Ctx) {
   if (!podemVotar(s, g, d).length) apurar(s, g, d, ctx);
 }
 
-/** Voto num dos dois nomes (dá pra trocar até a votação fechar). Autor do duelo só vota se não sobrar mais ninguém. */
+/** Voto num dos dois nomes (dá pra trocar até a votação fechar). Vale votar no próprio. */
 export function batVoto(s: RoomState, a: { id: string; seq: number; idx: number }, ctx: Ctx): boolean {
   const g = jogo(s);
   const d = g && dueloAtual(g);

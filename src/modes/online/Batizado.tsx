@@ -54,9 +54,9 @@ export function BatizadoConfig({ c, isHost, set, frs, parte }: {
       </Switch>
       <p className="mute" style={{ margin: 0, fontSize: 13 }}>
         Todo mundo vê o mesmo bicho e escreve um nome pra ele. Depois os nomes se enfrentam no mata-mata, sem dizer de quem é cada um:
-        a sala vota em cada duelo, menos os dois autores. Empate vai pra roleta. Cada voto vale 1 ponto e o nome campeão da rodada ganha mais {BAT_BONUS}.
+        todo mundo vota em cada duelo, inclusive no próprio nome. Empate vai pra roleta. Cada voto vale 1 ponto e o nome campeão da rodada ganha mais {BAT_BONUS}.
         No fim, os campeões de cada rodada se enfrentam na final dos campeões, e o vencedor ganha mais {BAT_BONUS_FINAL}.
-        Precisa de pelo menos {BAT_MIN_JOGADORES} jogadores; com 2, não sobra ninguém de fora, então os dois votam em todo duelo.
+        Precisa de pelo menos {BAT_MIN_JOGADORES} jogadores.
       </p>
     </div>
   );
@@ -177,7 +177,7 @@ function Duelo({ v, g, d, anim, isHost, host: hostNome }: {
       </div>
       <div className="vote-info" id="onBatVoto" role="status">
         {!r && <p style={{ margin: 0 }}>
-          {!posso ? 'Um dos nomes é seu: você não vota neste duelo.' : d.souAutor && d.mine === null ? 'Não sobrou ninguém de fora pra votar: os autores votam. Empate vai pra roleta.' : d.mine === null ? 'Vote no melhor nome (1 ou 2 no teclado).' : 'Voto registrado (dá pra trocar até todos votarem).'}{' '}
+          {!posso ? 'Você entrou no meio do duelo: vota no próximo.' : d.mine === null ? 'Vote no melhor nome (1 ou 2 no teclado).' : 'Voto registrado (dá pra trocar até todos votarem).'}{' '}
           <span className="mute">Votaram {d.votaram} de {d.podem}.</span>
         </p>}
         {r && !show && <p style={{ margin: 0 }} id="onBatGirando"><b>
