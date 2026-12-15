@@ -32,7 +32,8 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 
 - Aba Online, modo Desenho. O host marca as franquias, os tipos (um ou vários; cada rodada passa por todos, na ordem),
   as rodadas, o tempo pra desenhar (ou sem limite) e, na Memória, quantos segundos a imagem fica na tela.
-  - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça.
+  - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
+    pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
     narrador escrever some do chat.
   - Memória: a imagem aparece por uns segundos e some; depois todo mundo desenha o que lembrar.

@@ -1,5 +1,5 @@
 // Desenho (só online): o host sorteia um personagem das franquias escolhidas e todo mundo desenha. Três tipos:
-// - Tema: todos veem só o nome (e a franquia) e desenham de cabeça; a imagem aparece no resultado.
+// - Tema: todos veem só o nome (e a franquia) e desenham de cabeça; a imagem aparece na votação, pra comparar.
 // - Narração: um jogador (o narrador, um por vez) vê o personagem e descreve no chat; os outros desenham. O nome que
 //   o narrador digitar é escondido no chat.
 // - Memória: a imagem aparece pra todos por uns segundos e some; depois desenham o que lembrarem.
@@ -318,11 +318,11 @@ export const desChaves = (g: DesenhoGame) => ({ ...g.chaves });
 export function desView(s: RoomState, g: DesenhoGame, pid: string, now: number): DesenhoView {
   const apelido = (id: string | null) => (id ? (s.players.find(p => p.id === id)?.name ?? g.apelidos[id] ?? '?') : '');
   const fim = g.passo === 'resultado' || g.passo === 'fim';
-  // quem vê a imagem do personagem: no resultado, todos; na Memória, enquanto olham e pra comparar na votação;
-  // na Narração, o narrador sempre e os outros na votação
-  const veAlvo = fim ||
-    (g.tipo === 'memoria' && (g.passo === 'olhar' || g.passo === 'votar')) ||
-    (g.tipo === 'narracao' && (pid === g.narrador || g.passo === 'votar'));
+  // quem vê a imagem do personagem: na votação e no resultado, todos (pra comparar); na Memória, enquanto olham;
+  // na Narração, o narrador desde o começo
+  const veAlvo = fim || g.passo === 'votar' ||
+    (g.tipo === 'memoria' && g.passo === 'olhar') ||
+    (g.tipo === 'narracao' && pid === g.narrador);
   const conta = (k: string) => Object.values(g.votos).filter(v => v === k).length;
   const quem = (k: string) => Object.keys(g.votos).filter(id => g.votos[id] === k).map(apelido);
   const el = g.passo === 'votar' ? eleitores(s, g) : [];
