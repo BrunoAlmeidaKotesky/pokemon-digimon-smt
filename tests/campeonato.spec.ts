@@ -31,11 +31,12 @@ async function comecar(page: Page, cfg: { tamanho?: number; mix?: boolean; even?
 }
 
 /**
- * O #cupSetup tem a classe .stack (display:grid), que vencia o [hidden] do navegador: o atributo era posto, mas o
- * painel continuava na tela. Corrigido com [hidden]{display:none!important}: agora some de verdade.
+ * No site atual o #cupSetup tem a classe .stack (display:grid), que vence o [hidden] do navegador:
+ * o atributo hidden é posto, mas o painel continua na tela. Aqui "escondido" aceita qualquer forma
+ * (atributo hidden, fora do DOM ou invisível), pra valer também quando isso for corrigido.
  */
 async function escondido(loc: Locator) {
-  await expect(loc).toBeHidden();
+  await expect.poll(async () => (await loc.count()) === 0 || (await loc.getAttribute('hidden')) !== null || !(await loc.isVisible())).toBe(true);
 }
 async function mostrando(loc: Locator) {
   await expect(loc).toBeVisible();

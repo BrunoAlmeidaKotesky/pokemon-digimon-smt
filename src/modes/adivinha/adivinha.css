@@ -20,8 +20,8 @@
 
 /* campo de chute com autocompletar */
 .adv-campo{position:relative;width:100%;max-width:520px;justify-self:center}
-.adv-campo input,#online .adv-campo input{width:100%;font:inherit;font-size:17px;color:var(--fg);background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:10px 14px}
-.adv-campo input:focus,#online .adv-campo input:focus{border-color:var(--fg);outline:none}
+.adv-campo input{width:100%;font:inherit;font-size:17px;color:var(--fg);background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:10px 14px}
+.adv-campo input:focus{border-color:var(--fg);outline:none}
 .adv-campo input:disabled{opacity:.7;cursor:not-allowed}
 .adv-sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;list-style:none;margin:0;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px -12px rgba(0,0,0,.45);max-height:min(60vh,380px);overflow-y:auto}
 .adv-sug li{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:8px;cursor:pointer;min-height:44px}
@@ -130,51 +130,7 @@
 .adv-hist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media (max-width:560px){
   .adv-emoji span{width:54px;height:54px;font-size:32px}
-  /* Clássico no celular: cada chute é um bloco (personagem em cima, pistas em grade com o nome da coluna em cada
-     uma), pra ver todas as pistas sem rolar de lado */
-  .adv-tabela-wrap{overflow:visible;padding:0}
-  .adv-tabela,.adv-tabela.muitas{display:block;min-width:0}
-  .adv-tabela thead{display:none}
-  .adv-tabela tbody{display:grid;gap:8px}
-  .adv-tabela tr{display:grid;grid-template-columns:repeat(var(--por-linha),minmax(0,1fr));gap:3px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-  .adv-tabela td,.adv-tabela.muitas td{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:48px;padding:3px 2px;font-size:12px;line-height:1.15;border-radius:6px}
-  .adv-tabela td.adv-pers{grid-column:1/-1;display:block;min-height:0;padding:0 2px;border:0;background:none}
-  .adv-tabela tr.certo .adv-pers{box-shadow:none}
-  .adv-tabela tr.certo{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
-  .adv-tabela td.adv-c::before{content:attr(data-rotulo);font:600 9px/1.1 var(--display);text-transform:uppercase;letter-spacing:.2px;color:var(--mute);text-align:center}
-  .adv-tabela td.adv-c::before{max-width:100%;overflow-wrap:anywhere;color:color-mix(in srgb,var(--fg) 62%,transparent)}
-  /* a seta fica só atrás do valor, embaixo do nome da coluna */
-  .adv-tabela .adv-c .adv-seta{inset:auto 3px 2px;width:calc(100% - 6px);height:calc(100% - 17px)}
-  .adv-c.seta .adv-v{font-size:13px}
-  .adv-tabela tr.adv-tempo{display:block;padding:0;border:0;background:none}
-  .adv-tabela tr.adv-tempo td{display:block;min-height:0;padding:8px}
-  .adv-pers-in{min-height:36px}
-  /* o segmentado ocupa a largura toda, com os botões dividindo a linha */
-  .adv-config .seg{display:flex;width:100%}
-  .adv-config .seg button{flex:1 1 auto;padding:8px 6px;font-size:13px}
-  /* percurso: as etapas dividem a linha, com o número em cima do nome */
-  .adv-trilha{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px}
-  .adv-trilha li button{width:100%;flex-direction:column;gap:2px;padding:5px 2px;font-size:12px;letter-spacing:.2px}
-  .adv-cab h2{font-size:17px}
-  .adv-legenda{gap:6px 4px;padding:8px 4px}
-  .adv-legenda .item{width:54px}
-  .adv-legenda .quad{width:36px;height:36px}
-  .adv-legenda small{font-size:11px}
-}
-@media (max-width:359px){
-  .adv-tabela tr{grid-template-columns:repeat(var(--por-linha-estreita),minmax(0,1fr))}
-}
-/* tablet e celular deitado: as 9 colunas do Pokémon cabem sem rolar */
-@media (min-width:561px) and (max-width:900px){
-  .adv-tabela.muitas{min-width:calc(var(--n) * 72px)}
-  .adv-tabela.muitas th:first-child{width:124px}
-  .adv-tabela.muitas td{font-size:11px;padding:5px 1px}
-  .adv-tabela.muitas td.adv-pers{padding:5px 4px}
-}
-@media (pointer:coarse){
-  .adv-grupo,.adv-etapa-tg{min-height:40px}
-  .adv-recorte .btn.mini{min-height:40px}
-  .adv-trilha li button{min-height:44px}
+  .adv-tabela th:first-child{width:130px}
 }
 @media (prefers-reduced-motion:reduce){.adv-barra span{transition:none}}
 .chip .tag.vez{color:var(--ok);font-weight:700}

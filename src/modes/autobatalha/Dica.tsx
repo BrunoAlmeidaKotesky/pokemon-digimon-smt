@@ -1,7 +1,5 @@
 // Dica (tooltip) de qualquer retrato: unidade, carta da loja, campeão do planejador, lutador na luta, traço e item.
 // Fica ao lado do retrato sem sair da tela; o mouse pode entrar nela (escolher a ult, trocar a posição do Yu-Gi-Oh!).
-// No celular (tela 'pe' ou 'deitado') ela é uma folha fixa (embaixo, em pé; de um lado, deitado) com rolagem própria e
-// o botão de fechar sempre à vista; abre com toque longo ou pelo botão de detalhes da peça selecionada.
 import { Fragment, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { EstadoTela } from '../../autobatalha/api';
 import type { Atributos, CampeaoDados, EstadoVisivel, Jogador, Partida, Unidade } from '../../autobatalha/tipos';
@@ -9,7 +7,7 @@ import { S, urlImagem } from '../../autobatalha/dados';
 import { acoes } from '../../autobatalha/sessao';
 import { atributosDaUnidade, separarId } from '../../autobatalha/combate';
 import { TRACOS, habilidadeDa, opcoesDeUlt, passivaDe } from '../../autobatalha/conteudo';
-import { abrirImagem, fecharDica, telaAtual, useDica, useImagemGrande, useTela, type AlvoDica } from './interacao';
+import { abrirImagem, fecharDica, useDica, useImagemGrande, type AlvoDica } from './interacao';
 import { lutadoresEm } from './reproducao';
 import {
   EFEITO_POSICAO, Estrelas, Foto, IconeAlcance, IconeItem, Moeda, NOME_UNICOS, SeloPosicao, TextoPorEstrela, corTraco, custoAttr, formaOuNada, imgForma, nomeItem,
@@ -18,7 +16,6 @@ import {
 
 export function Dica({ estado }: { estado: EstadoTela }) {
   const d = useDica();
-  const celular = useTela() !== 'pc';
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -51,17 +48,11 @@ export function Dica({ estado }: { estado: EstadoTela }) {
   const retrato = d.alvo.tipo === 'unidade' || d.alvo.tipo === 'campeao' || d.alvo.tipo === 'lutador';
   return (
     <div ref={ref} id="abDica" className={'ab-dica ' + d.alvo.tipo + (d.fixa ? ' fixa' : '')} role="tooltip">
-      {/* no celular, o fechar fica preso no canto da folha (o CSS esconde no computador) */}
-      {d.fixa && celular && (
-        <button type="button" id="abDicaFechar" className="ab-ico ab-dica-fechar" aria-label="Fechar os detalhes" onClick={() => fecharDica(0, true)}>×</button>
-      )}
       {corpo}
       <p className="ab-d-rodape">
-        {celular
-          ? `Toque fora ou no × fecha${retrato && d.fixa ? '. Toque na imagem pra ver a arte grande' : ''}`
-          : d.fixa
-            ? `Fixa: Esc ou clique fora fecha${retrato ? '. Clique na imagem pra ver a arte grande' : ''}`
-            : retrato ? 'Botão direito: todos os detalhes' : 'Botão direito deixa a dica fixa'}
+        {d.fixa
+          ? `Fixa: Esc ou clique fora fecha${retrato ? '. Clique na imagem pra ver a arte grande' : ''}`
+          : retrato ? 'Botão direito: todos os detalhes' : 'Botão direito deixa a dica fixa'}
       </p>
     </div>
   );
@@ -80,14 +71,6 @@ function FotoDica({ src, nome, fixa, className = 'ab-d-foto' }: { src: string; n
 
 /** Ao lado do retrato (à direita, senão à esquerda, senão em cima ou embaixo), sempre dentro da janela. */
 function posicionar(el: HTMLElement, r: DOMRect) {
-  // no celular o CSS prende a dica como folha; deitado, ela vai pro lado oposto ao do retrato pra não tampar ele
-  const tela = telaAtual();
-  if (tela !== 'pc') {
-    el.style.left = el.style.top = '';
-    el.dataset.lado = tela === 'deitado' && r.left + r.width / 2 > window.innerWidth / 2 ? 'esquerda' : 'direita';
-    return;
-  }
-  delete el.dataset.lado;
   const m = 8, gap = 10;
   const w = el.offsetWidth, h = el.offsetHeight;
   const W = window.innerWidth, H = window.innerHeight;

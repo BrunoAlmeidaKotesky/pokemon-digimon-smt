@@ -45,17 +45,6 @@ export function Bracket({ cup, title }: { cup: Cup; title?: (e: Entry) => string
   };
   const drawRef = useRef(draw);
   useLayoutEffect(() => { drawRef.current = draw; requestAnimationFrame(() => drawRef.current()); });
-  // Em tela estreita o chaveamento rola de lado: quando o confronto da vez muda, ele vem pra dentro da área visível
-  // (só a rolagem lateral do chaveamento; a página fica onde está).
-  const alvo = cup.champ ? 'campeao' : `${cup.round.length}:${cup.i}`;
-  useEffect(() => {
-    const b = box.current, rol = b?.parentElement;
-    const m = b?.querySelector(cup.champ ? '.match.champ' : '.match.now');
-    if (!b || !rol || !m || rol.scrollWidth <= rol.clientWidth) return;
-    const r = m.getBoundingClientRect(), o = rol.getBoundingClientRect();
-    if (r.left < o.left || r.right > o.right) rol.scrollTo({ left: rol.scrollLeft + r.left - o.left - Math.max(12, (o.width - r.width) / 2) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alvo]);
   useEffect(() => {
     const onResize = () => requestAnimationFrame(() => drawRef.current());
     window.addEventListener('resize', onResize);
