@@ -411,7 +411,11 @@ export const host = {
     if (room && ['aovivo', 'telefone', 'partes'].includes(room.cfg.mode)) limparDesenhosAoVivo();
     dispatch({ type: 'start' });
   },
-  lobby: () => dispatch({ type: 'lobby' }),
+  lobby: () => {
+    dispatch({ type: 'lobby' });
+    // o host também: o que ficou do jogo que acabou não vale no próximo
+    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo();
+  },
   close: () => dispatch({ type: 'close' }),
   spin: () => dispatch({ type: 'spin' }),
   next: () => dispatch({ type: 'next' }),
@@ -458,7 +462,10 @@ async function connect(code: string): Promise<void> {
       case 'customs': customs.setRoom(msg.list); break;
       case 'desenhos': guardarArtes(msg.partida, msg.lista); break;
       case 'ops': receberTracos(msg.canal, msg.ops, msg.tudo === true); break;
-      case 'state': online.view = msg.view; online.recebido = Date.now(); online.stage = 'jogador'; online.banner = ''; emit(); break;
+      case 'state':
+        // de volta ao lobby: traços e imagens do jogo que acabou saem (o próximo recomeça o nº da partida e os canais)
+        if (!msg.view.game) { limparArtes(); limparTracos(); }
+        online.view = msg.view; online.recebido = Date.now(); online.stage = 'jogador'; online.banner = ''; emit(); break;
       case 'reject': finish('', msg.reason); break;
       case 'kicked': finish('O host removeu você da sala.'); break;
       case 'closed': finish('A sala acabou: o host encerrou a sala ou fechou a página.'); break;

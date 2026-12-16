@@ -76,7 +76,7 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - **Telefone sem fio** (`src/online/telefone.ts`, `src/modes/online/Telefone.tsx`): cada jogador começa uma corrente
   desenhando um personagem sorteado; o desenho vai pro próximo, que escreve o que acha que é; o seguinte desenha esse
   texto; e assim até a corrente passar por todo mundo. No fim, o host mostra cada corrente passo a passo. Cada desenho
-  vai só pra quem vai descrevê-lo (e pra todos na apresentação, em lotes de até 30 imagens por mensagem).
+  vai só pra quem vai descrevê-lo (e pra todos na apresentação, em lotes de até 30 imagens por mensagem). Com o Desenho sem limite de tempo, escrever também fica sem limite.
 - **Monstro em partes** (`src/online/partes.ts`, `src/modes/online/Partes.tsx`): a imagem do sorteado é dividida em
   tantas áreas quanto jogadores no ar, sem sobrar pedaço (2: metades; 3: faixas; 4: 2×2; 5: 2 + 3...); cada um vê só o
   recorte dele e desenha na sua área de um quadro compartilhado (fora da área não pinta). Com "ao vivo", os traços dos

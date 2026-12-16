@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { OnlineConfig, PartesView, RoomView } from '../../online/types';
 import { host, online, player } from '../../online/runtime';
 import { PT_RODADAS, PT_TEMPOS, canalPartes, ptSettings } from '../../online/partes';
 import { label } from '../../state/app';
+import { guardarMontado, montado, useArtes } from '../../online/artes';
 import { resolveImg } from '../../customs/store';
 import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Controls';
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
@@ -59,9 +60,6 @@ export function resumoPartes(c: OnlineConfig): string {
   return `Monstro em partes · ${frs} · ${rodadasTxt(p.rodadas)} · ${p.tempo > 0 ? `${p.tempo} s` : 'sem limite de tempo'} · ${p.aoVivo ? 'ao vivo' : 'surpresa no fim'}`;
 }
 
-/** Imagens do monstro montado de cada rodada, pelo canal (cada aparelho exporta o próprio quadro na revelação). */
-const montados = new Map<string, string>();
-
 export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   const g = v.game as PartesView;
   const isHost = v.me === v.hostId;
@@ -74,13 +72,13 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   const area = g.minhaArea;
   const desenhando = g.passo === 'desenhar' && !!area;
   const pronto = !!g.areas.find(a => a.id === v.me)?.pronto;
-  const [, setMontado] = useState(0);
+  useArtes(); // a galeria redesenha quando um monstro montado é guardado
   // na revelação, guarda a imagem do monstro montado (pra galeria do fim)
   useEffect(() => {
-    if (g.passo !== 'revelar' || montados.has(canal)) return;
+    if (g.passo !== 'revelar' || montado(canal)) return;
     const t = setTimeout(() => {
       const q = quadro.current;
-      if (q && !q.vazio()) { montados.set(canal, q.exportar()); setMontado(x => x + 1); }
+      if (q && !q.vazio()) guardarMontado(canal, q.exportar());
     }, 600);
     return () => clearTimeout(t);
   }, [g.passo, canal]);
@@ -142,8 +140,8 @@ function Fim({ g, isHost, dentro, base }: { g: PartesView; isHost: boolean; dent
         <div className="vv-galeria">
           {g.historico.map(h => (
             <figure key={h.rodada} className="vv-par">
-              {montados.get(canalPartes(h.rodada, base))
-                ? <Referencia legenda={`Rodada ${h.rodada}: o monstro`}><img src={montados.get(canalPartes(h.rodada, base))} alt="" /></Referencia>
+              {montado(canalPartes(h.rodada, base))
+                ? <Referencia legenda={`Rodada ${h.rodada}: o monstro`}><img src={montado(canalPartes(h.rodada, base))} alt="" /></Referencia>
                 : <span className="vv-carregando">sem imagem</span>}
               <Referencia legenda={h.alvo.name}><img src={resolveImg(h.alvo.img)} alt="" /></Referencia>
               <figcaption>Rodada {h.rodada}: <b>{h.alvo.name}</b></figcaption>

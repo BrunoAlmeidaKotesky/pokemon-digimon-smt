@@ -84,8 +84,10 @@ export function DesenhoConfig({ c, isHost, set, frs, parte }: {
       )}
       {d.tipos.includes('telefone') && (
         <div className="row-label"><span>Telefone: tempo pra escrever</span>
-          <Segmented id="onTelTempoTexto" ariaLabel="Tempo pra escrever" value={telSettings(c.telefone).tempoTexto} disabled={!isHost}
+          {/* com o Desenho sem limite, o Telefone também fica sem limite pra escrever */}
+          <Segmented id="onTelTempoTexto" ariaLabel="Tempo pra escrever" value={d.tempo > 0 ? telSettings(c.telefone).tempoTexto : 0} disabled={!isHost || d.tempo === 0}
             options={TEL_TEMPOS_TEXTO.map(n => ({ value: n, label: tempoTxt(n) }))} onChange={tempoTexto => set({ telefone: { ...telSettings(c.telefone), tempoTexto } })} />
+          {d.tempo === 0 && <span className="mute" style={{ fontSize: 13 }} id="onTelTempoTextoNota">Sem limite, como o tempo de desenhar.</span>}
         </div>
       )}
       {d.tipos.includes('partes') && (

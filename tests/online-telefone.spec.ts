@@ -13,7 +13,9 @@ test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresenta�
   const [ana, beto, caio] = todos as [Page, Page, Page];
   await ana.locator('#onDesRodadasMenos').click(); // 2 -> 1 rodada (um Telefone)
   await ana.locator('#onDesTempo button[data-n="0"]').click();
-  await ana.locator('#onTelTempoTexto button[data-n="0"]').click();
+  // com o Desenho sem limite, o tempo de escrever também fica sem limite (e travado)
+  await expect(ana.locator('#onTelTempoTextoNota')).toHaveText('Sem limite, como o tempo de desenhar.');
+  await expect(ana.locator('#onTelTempoTexto button[data-n="0"]')).toHaveAttribute('aria-checked', 'true');
   await expect(caio.locator('#onStartBar .resumo b')).toHaveText('Desenho · Telefone sem fio · Pokémon + Digimon · 1 rodada · sem limite de tempo');
   await expect(caio.locator('#onTelTempoTexto button[data-n="0"]')).toBeDisabled();
   await ana.locator('#onStart').click();

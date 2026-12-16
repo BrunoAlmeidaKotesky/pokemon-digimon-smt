@@ -179,7 +179,8 @@ function iniciarSub(s: RoomState, g: DesenhoGame, ctx: Ctx, io: DesIO) {
   s.cfg = {
     ...cfg,
     aovivo: { ...cfg.aovivo, frs: g.frs, rodadas: 1, tempo: g.tempo > 0 ? g.tempo : 80 },
-    telefone: { ...cfg.telefone, frs: g.frs, tempoDesenho: g.tempo },
+    // Desenho sem limite de tempo: o Telefone também (desenhar e escrever)
+    telefone: { ...cfg.telefone, frs: g.frs, tempoDesenho: g.tempo, ...(g.tempo > 0 ? {} : { tempoTexto: 0 }) },
     partes: { ...cfg.partes, frs: g.frs, rodadas: 1, tempo: g.tempo },
   };
   s.notice = '';
