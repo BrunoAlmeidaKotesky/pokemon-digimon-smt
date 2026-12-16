@@ -696,6 +696,12 @@ describe('Ao vivo, Telefone sem fio e Monstro em partes dentro do Desenho', () =
     return s;
   }
 
+  it('Desenho sem limite de tempo: o Telefone fica sem limite pra desenhar e pra escrever', () => {
+    const s = started(['Ana', 'Bia'], { tipos: ['telefone'], rodadas: 1, tempo: 0 });
+    expect(G(s).sub).toMatchObject({ mode: 'telefone', tempoDesenho: 0, tempoTexto: 0 });
+    expect(V(s, 'ana').sub).toMatchObject({ restante: 0 });
+  });
+
   it('as rodadas alternam os tipos; cada partida desses corre em `sub`, com canal ou lote da partida', () => {
     expect(DES_RODADAS.max).toBe(99);
     let s = started(['Ana', 'Bia'], { tipos: ['aovivo', 'telefone', 'partes'], rodadas: 1, tempo: 60 });
@@ -710,6 +716,7 @@ describe('Ao vivo, Telefone sem fio e Monstro em partes dentro do Desenho', () =
     s = R(s, { type: 'next' });
     expect(G(s)).toMatchObject({ partida: 2, tipo: 'telefone', passo: 'sub' });
     expect(G(s).sub).toMatchObject({ mode: 'telefone', lote: 2 });
+    expect(G(s).sub).toMatchObject({ tempoDesenho: 60, tempoTexto: 30 }); // com tempo, o de escrever é o do Telefone
     expect(V(s, 'bia').sub).toMatchObject({ mode: 'telefone', lote: 2 });
 
     // o Telefone: cada um manda o texto/desenho da etapa até a apresentação, e o host mostra até o fim

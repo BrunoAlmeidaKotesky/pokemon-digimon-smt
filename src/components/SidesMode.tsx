@@ -11,7 +11,7 @@ export function SidesMode({ m, arena, skip, hint }: { m: Multi; arena: string; s
   const s = app[m];
   return (
     <section id={m} hidden={app.mode !== m}>
-      <div className="bar">
+      <div className={'bar lados n' + s.fr.length}>
         {s.fr.map((k, i) => (
           <Fragment key={i}>
             {i > 0 && <>{' '}<span className="vsx">VS</span>{' '}</>}

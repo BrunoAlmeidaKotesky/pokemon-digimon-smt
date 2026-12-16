@@ -76,7 +76,7 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - **Telefone sem fio** (`src/online/telefone.ts`, `src/modes/online/Telefone.tsx`): cada jogador começa uma corrente
   desenhando um personagem sorteado; o desenho vai pro próximo, que escreve o que acha que é; o seguinte desenha esse
   texto; e assim até a corrente passar por todo mundo. No fim, o host mostra cada corrente passo a passo. Cada desenho
-  vai só pra quem vai descrevê-lo (e pra todos na apresentação, em lotes de até 30 imagens por mensagem).
+  vai só pra quem vai descrevê-lo (e pra todos na apresentação, em lotes de até 30 imagens por mensagem). Com o Desenho sem limite de tempo, escrever também fica sem limite.
 - **Monstro em partes** (`src/online/partes.ts`, `src/modes/online/Partes.tsx`): a imagem do sorteado é dividida em
   tantas áreas quanto jogadores no ar, sem sobrar pedaço (2: metades; 3: faixas; 4: 2×2; 5: 2 + 3...); cada um vê só o
   recorte dele e desenha na sua área de um quadro compartilhado (fora da área não pinta). Com "ao vivo", os traços dos
@@ -236,8 +236,8 @@ node node_modules/@playwright/test/cli.js test
 - **Vitest** (`*.test.ts` ao lado do código): fontes, lógica pura e sala online. O `fetch` é falso
   (`src/sources/test-utils.ts`) e responde com `tests/fixtures/`.
 - **Playwright** (`tests/*.spec.ts`): o site buildado, sem internet. `tests/helpers.ts` intercepta todas as APIs com as
-  fixtures e troca toda imagem externa por um PNG cinza. Roda só no tamanho de computador (1280px): é um site pessoal,
-  o layout de celular não tem teste próprio.
+  fixtures e troca toda imagem externa por um PNG cinza. Roda no tamanho de computador (1280px); o layout de celular
+  tem só o essencial em `tests/celular.spec.ts` (390×844 com toque: cabeçalho, abas, rolagem lateral, rodada na tela).
 - **Fumaça no site publicado** (`tests/real/`): APIs de verdade, roda à parte com
   `node node_modules/@playwright/test/cli.js test -c playwright.real.config.ts`.
 

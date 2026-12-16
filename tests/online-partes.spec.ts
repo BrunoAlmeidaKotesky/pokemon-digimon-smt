@@ -154,3 +154,30 @@ test('Monstro em partes sem "ao vivo": ninguém vê a parte do outro até a reve
     await expect.poll(() => tinta(p, Q, BAIXO), { timeout: 10_000 }).toBeGreaterThan(100);
   }
 });
+
+test('jogo novo depois do lobby começa com o quadro limpo pra todos (nada do jogo anterior)', async ({ context }) => {
+  test.setTimeout(120_000);
+  const [ana, beto] = await sala(context, ['Ana', 'Beto'], 'partes') as [Page, Page];
+  await ana.locator('#onDesRodadasMenos').click(); // 1 rodada
+  await ana.locator('#onStart').click();
+  for (const p of [ana, beto]) {
+    await expect(p.locator('#onPt')).toHaveAttribute('data-passo', 'desenhar');
+    await expect(p.locator(`${Q}[data-pronto]`)).toHaveCount(1, { timeout: 15_000 });
+    // a área de cada um é sorteada: rabisca nas duas metades (fora da sua não pinta)
+    await rabiscar(p, Q, { cx: 0.5, cy: 0.25, r: 0.1 });
+    await rabiscar(p, Q, { cx: 0.5, cy: 0.75, r: 0.1 });
+  }
+  for (const p of [ana, beto]) await expect.poll(() => tinta(p, Q), { timeout: 10_000 }).toBeGreaterThan(1000);
+  for (const p of [ana, beto]) await p.locator('#onPtPronto').click();
+  await expect(ana.locator('#onPt')).toHaveAttribute('data-passo', 'revelar');
+  await ana.locator('#onPtProxima').click();
+  await ana.locator('#onPtProximaPartida').click();
+  await ana.locator('#onLobbyBtn').click();
+  await ana.locator('#onStart').click();
+  for (const p of [ana, beto]) {
+    await expect(p.locator('#onPt')).toHaveAttribute('data-passo', 'desenhar');
+    await expect(p.locator(`${Q}[data-pronto]`)).toHaveCount(1, { timeout: 15_000 });
+  }
+  await ana.waitForTimeout(1500); // tempo pra qualquer traço velho chegar, se fosse chegar
+  for (const p of [ana, beto]) expect(await tinta(p, Q)).toBe(0);
+});

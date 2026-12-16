@@ -380,7 +380,8 @@ function syncCustoms() {
   if (app.mode === 'trio' || app.mode === 'quartet') nextMulti(app.mode);
   emit();
 }
-export function statusText() { return KEYS.filter(k => app.st[k] != null).map(k => `${label(k)}: ${app.st[k]}`).join(' · '); }
+/** Franquias com lista (ou tentando): chave e quantos personagens, "carregando" ou "falhou". O Sujimon sai se faltar. */
+export function statusItens(): [string, string | number][] { return KEYS.filter(k => app.st[k] != null).map(k => [k, app.st[k]!]); }
 
 let started = false;
 export function init() {

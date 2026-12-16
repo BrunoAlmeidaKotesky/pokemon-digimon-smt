@@ -9,7 +9,7 @@ import { SpinButton } from '../../components/SpinButton';
 export function Duel() {
   return (
     <section id="duel" hidden={app.mode !== 'duel'}>
-      <div className="bar">
+      <div className="bar lados n2">
         <FranchiseSelect id="duelA" ariaLabel="Franquia da esquerda" value={app.duelFr[0]} onChange={k => setDuelFr(0, k)} />{' '}
         <span className="vsx">VS</span>{' '}
         <FranchiseSelect id="duelB" ariaLabel="Franquia da direita" value={app.duelFr[1]} onChange={k => setDuelFr(1, k)} />
