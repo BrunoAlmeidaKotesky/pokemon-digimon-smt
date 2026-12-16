@@ -13,6 +13,7 @@ import { desSettings } from '../../online/desenho';
 import { Mesa, Referencia } from './Referencia';
 import { CampoNome } from './CampoNome';
 import { AvisoEnvio, BotaoEnvio } from './Envio';
+import { Troca } from './Troca';
 import './vivos.css';
 
 const tempoTxt = (n: number) => (n > 0 ? `${n} s` : 'Sem limite');
@@ -66,7 +67,8 @@ export function TelefonePlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   return (
     <div className="stack" id="onTel" data-passo={g.passo} data-etapa={g.etapa}>
       <p className="draft-round" id="onTelEtapa">Etapa {g.etapa + 1} de {g.etapas} · <span className="mute">{g.tarefa?.tipo === 'texto' ? 'escreva o que é' : 'desenhe'}</span></p>
-      {g.tarefa ? <Tarefa key={g.etapa} g={g} frs={v.cfg.mode === 'desenho' ? desSettings(v.cfg.desenho).frs : telSettings(v.cfg.telefone).frs} />
+      {/* trocou o personagem da corrente (etapa 0): quadro novo, limpo */}
+      {g.tarefa ? <Tarefa key={`${g.etapa}.${g.tarefa.trocas ?? 0}`} g={g} frs={v.cfg.mode === 'desenho' ? desSettings(v.cfg.desenho).frs : telSettings(v.cfg.telefone).frs} />
         : <p className="note">Você entrou depois de começar: espere a apresentação no fim.</p>}
       <p className="mute" style={{ margin: 0 }} id="onTelStatus">Mandaram {g.enviados} de {g.jogadores}.</p>
       {isHost && (
@@ -95,6 +97,8 @@ function Tarefa({ g, frs }: { g: TelefoneView; frs: readonly string[] }) {
     <div className="stack">
       <div className="panel vv-faixa">
         <Base base={t.base} lote={g.lote ?? PARTIDA_TEL} />
+        {/* etapa 0, antes de mandar: trocar o personagem da minha corrente */}
+        {g.troca && <Troca t={g.troca} id="onTelTroca" />}
         <span className="grow" />
         {g.encerrando && <span className="vv-aviso">O host encerrou: mande o que fez!</span>}
         {seg !== null && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onTelTempoResta">{seg} s</span>}
@@ -140,7 +144,7 @@ function Desenhar({ g, resta }: { g: TelefoneView; resta: number | null }) {
     sujo.current = false;
     setMexeu(false);
     setEnvios(n => n + 1);
-    player.telefone(g.etapa, { data: q.exportar() });
+    player.telefone(g.etapa, { data: q.exportar() }, g.tarefa?.trocas ?? 0);
   };
   // o tempo acabando: manda o que tiver
   useEffect(() => {

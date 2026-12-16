@@ -16,12 +16,12 @@ import { fontesCarregadas, pedirGrupo } from '../adivinha/dados';
 import { grupoDe } from '../adivinha/grupos';
 import { DES_GRACA_MS } from './desenho';
 import { guardarArtes, limparArtes } from './artes';
-import { avPodeDesenhar } from './aovivo';
+import { avPodeDesenhar, canalAoVivo } from './aovivo';
 import { canalPartes, ptMostraTracos, ptPodeDesenhar } from './partes';
 import { TEL_GRACA_MS, telChaveDoEnvio, telImagensPara } from './telefone';
 import { PT_GRACA_MS } from './partes';
 import { MAX_OPS_QUADRO, type OpQuadro } from './ops';
-import { limparTracos, receberTracos } from './tracos';
+import { esquecerTracos, limparTracos, receberTracos } from './tracos';
 import { filtroDaSala, limparFiltrosDaConfig } from './filtros';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
 
@@ -154,11 +154,11 @@ function send(link: Link, msg: HostMsg) { try { link.send(msg); } catch { /* con
 const artesHost = new Map<string, string>();
 /** pacotes já mandados (partida -> imagens pela chave anônima), pra quem entrar ou voltar depois */
 const pacotes = new Map<number, { chave: string; data: string }[]>();
-/** Recebe o desenho de um jogador: a sala só conta; a imagem fica aqui se a sala aceitou. */
-function receberDesenho(pid: string, partida: number, data: string) {
+/** Recebe o desenho de um jogador: a sala só conta; a imagem fica aqui se a sala aceitou (não aceita o de antes de uma troca). */
+function receberDesenho(pid: string, partida: number, data: string, troca?: number) {
   if (!room) return;
   const antes = room;
-  room = reduce(room, { type: 'desenho', id: pid, partida }, ctx());
+  room = reduce(room, { type: 'desenho', id: pid, partida, ...(troca !== undefined ? { troca } : {}) }, ctx());
   if (room === antes) return;
   artesHost.set(`${partida}:${pid}`, data);
   broadcast();
@@ -214,7 +214,7 @@ function receberOps(pid: string, canal: string, ops: OpQuadro[]) {
 function revelarTracos() {
   const g = jogoAtual();
   if (g?.mode !== 'partes' || g.aoVivo || g.passo === 'desenhar') return;
-  const canal = canalPartes(g.rodada, g.base);
+  const canal = canalPartes(g.rodada, g.base, g.trocas);
   if (tracosRevelados.has(canal)) return;
   tracosRevelados.add(canal);
   const ops = tracosHost.get(canal) ?? [];
@@ -228,7 +228,7 @@ const imagensTel = new Map<string, string>();
 const loteTel = () => { const g = jogoAtual(); return g?.mode === 'telefone' ? g.lote : 0; };
 /** imagens já mandadas a cada jogador (pra não repetir) */
 const telMandadas = new Map<string, Set<string>>();
-function receberTelefone(pid: string, etapa: number, texto: string | undefined, data: string | undefined) {
+function receberTelefone(pid: string, etapa: number, texto: string | undefined, data: string | undefined, troca?: number) {
   const sala = salaAtual();
   if (!room || !sala) return;
   if (data !== undefined) {
@@ -236,7 +236,7 @@ function receberTelefone(pid: string, etapa: number, texto: string | undefined, 
     if (!chave) return;
     const lote = loteTel();
     const antes = room;
-    room = reduce(room, { type: 'telefone', id: pid, etapa, texto: '', desenho: true }, ctx());
+    room = reduce(room, { type: 'telefone', id: pid, etapa, texto: '', desenho: true, ...(troca !== undefined ? { troca } : {}) }, ctx());
     if (room === antes) return;
     imagensTel.set(`${lote}:${chave}`, data);
     broadcast();
@@ -276,8 +276,38 @@ function broadcast() {
 }
 function dispatch(a: Parameters<typeof reduce>[1]) {
   if (!room) return;
+  const antes = room;
   room = reduce(room, a, ctx());
+  esquecerTrocados(antes, room);
   broadcast();
+}
+
+/** O jogo de Ao vivo, Telefone ou Monstro deste estado (sozinho, ou a partida da vez do Desenho). */
+const jogoDe = (s: RoomState) => (s.game?.mode === 'desenho' && s.game.sub ? s.game.sub : s.game);
+/** O quadro compartilhado (Ao vivo, Monstro) do estado: a vez ou rodada e o canal, que muda quando o personagem é trocado. */
+function quadroDe(s: RoomState): { vez: string; canal: string } | null {
+  const g = jogoDe(s);
+  if (g?.mode === 'aovivo') return { vez: `av${g.base}${g.turno}`, canal: canalAoVivo(g.turno, g.base, g.trocas) };
+  if (g?.mode === 'partes') return { vez: `pt${g.base}${g.rodada}`, canal: canalPartes(g.rodada, g.base, g.trocas) };
+  return null;
+}
+/**
+ * Trocaram o personagem (troca de personagem dos modos de desenho): o que foi feito pro de antes sai do host. Ao vivo e
+ * Monstro: os traços do quadro antigo (o canal mudou na mesma vez ou rodada). Tema, Narração e Memória: os desenhos
+ * já mandados na partida (os autores mandam de novo).
+ */
+function esquecerTrocados(antes: RoomState, depois: RoomState) {
+  if (antes === depois) return;
+  const qa = quadroDe(antes), qd = quadroDe(depois);
+  if (qa && qd && qa.vez === qd.vez && qa.canal !== qd.canal) {
+    tracosHost.delete(qa.canal);
+    tracosRevelados.delete(qa.canal);
+    esquecerTracos(qa.canal);
+  }
+  const a = antes.game, d = depois.game;
+  if (a?.mode === 'desenho' && d?.mode === 'desenho' && a.partida === d.partida && d.trocas > a.trocas) {
+    for (const k of [...artesHost.keys()]) if (k.startsWith(`${d.partida}:`)) artesHost.delete(k);
+  }
 }
 
 function acceptLink(link: Link) {
@@ -315,13 +345,14 @@ function acceptLink(link: Link) {
     else if (msg.t === 'pick') dispatch({ type: 'pick', id: pid, round: msg.round, att: msg.att, idx: msg.idx });
     else if (msg.t === 'chute') dispatch({ type: 'chute', id: pid, rodada: msg.rodada, nome: msg.nome });
     else if (msg.t === 'nome') dispatch({ type: 'nome', id: pid, rodada: msg.rodada, nome: msg.nome });
-    else if (msg.t === 'desenho') receberDesenho(pid, msg.partida, msg.data);
+    else if (msg.t === 'desenho') receberDesenho(pid, msg.partida, msg.data, msg.troca);
     else if (msg.t === 'votoDesenho') dispatch({ type: 'votoDesenho', id: pid, partida: msg.partida, chave: msg.chave });
     else if (msg.t === 'chat') dispatch({ type: 'chat', id: pid, texto: msg.texto });
     else if (msg.t === 'ops') receberOps(pid, msg.canal, msg.ops);
     else if (msg.t === 'palpite') dispatch({ type: 'palpite', id: pid, turno: msg.turno, texto: msg.texto });
-    else if (msg.t === 'telefone') receberTelefone(pid, msg.etapa, msg.texto, msg.data);
+    else if (msg.t === 'telefone') receberTelefone(pid, msg.etapa, msg.texto, msg.data, msg.troca);
     else if (msg.t === 'pronto') dispatch({ type: 'pronto', id: pid, rodada: msg.rodada, pronto: msg.pronto });
+    else if (msg.t === 'trocar') dispatch({ type: 'trocar', id: pid, vez: msg.vez, troca: msg.troca, pedir: msg.pedir });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -552,10 +583,10 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'chute', id: room.hostId, rodada, nome });
     else clientSend({ t: 'chute', rodada, nome });
   },
-  /** Desenho: o meu desenho da partida (imagem em data URL) */
-  desenho: (partida: number, data: string) => {
-    if (online.stage === 'host' && room) receberDesenho(room.hostId, partida, data);
-    else clientSend({ t: 'desenho', partida, data });
+  /** Desenho: o meu desenho da partida (imagem em data URL), feito depois de `troca` trocas de personagem */
+  desenho: (partida: number, data: string, troca?: number) => {
+    if (online.stage === 'host' && room) receberDesenho(room.hostId, partida, data, troca);
+    else clientSend({ t: 'desenho', partida, data, ...(troca !== undefined ? { troca } : {}) });
   },
   /** Desenho: voto num desenho, pela chave anônima */
   votoDesenho: (partida: number, chave: string) => {
@@ -573,11 +604,19 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'palpite', id: room.hostId, turno, texto });
     else clientSend({ t: 'palpite', turno, texto });
   },
-  /** Telefone: o meu passo (texto, ou o desenho em data URL) */
-  telefone: (etapa: number, envio: { texto: string } | { data: string }) => {
+  /** Telefone: o meu passo (texto, ou o desenho em data URL, feito depois de `troca` trocas de personagem) */
+  telefone: (etapa: number, envio: { texto: string } | { data: string }, troca?: number) => {
     const texto = 'texto' in envio ? envio.texto : undefined, data = 'data' in envio ? envio.data : undefined;
-    if (online.stage === 'host' && room) receberTelefone(room.hostId, etapa, texto, data);
-    else clientSend(data !== undefined ? { t: 'telefone', etapa, data } : { t: 'telefone', etapa, texto });
+    if (online.stage === 'host' && room) receberTelefone(room.hostId, etapa, texto, data, troca);
+    else clientSend(data !== undefined ? { t: 'telefone', etapa, data, ...(troca !== undefined ? { troca } : {}) } : { t: 'telefone', etapa, texto });
+  },
+  /**
+   * Desenho e os tipos dele: trocar o personagem (quem troca sozinho) ou pedir outro / desistir (`pedir`, na votação).
+   * `vez` e `troca` vêm da visão (TrocaView: `vez` e `feitas`): pedido de antes de outra troca não vale.
+   */
+  trocar: (vez: number, troca: number, pedir = true) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'trocar', id: room.hostId, vez, troca, pedir });
+    else clientSend({ t: 'trocar', vez, troca, pedir });
   },
   /** Monstro em partes: terminei (ou voltei a mexer) */
   pronto: (rodada: number, pronto: boolean) => {

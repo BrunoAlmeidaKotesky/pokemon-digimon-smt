@@ -49,7 +49,8 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
       case 'nome':
         return isNat(x.rodada) && isStr(x.nome, MAX_CHUTE) && x.nome.trim() ? { t: 'nome', rodada: x.rodada, nome: x.nome } : null;
       case 'desenho':
-        return isNat(x.partida) && isDataImg(x.data) ? { t: 'desenho', partida: x.partida, data: x.data } : null;
+        if (!isNat(x.partida) || !isDataImg(x.data) || !(x.troca === undefined || isNat(x.troca))) return null;
+        return { t: 'desenho', partida: x.partida, data: x.data, ...(x.troca !== undefined ? { troca: x.troca } : {}) };
       case 'votoDesenho':
         return isNat(x.partida) && isStr(x.chave, 8) ? { t: 'votoDesenho', partida: x.partida, chave: x.chave } : null;
       case 'chat':
@@ -62,10 +63,15 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
         return isNat(x.turno) && isStr(x.texto, 400) && x.texto.trim() ? { t: 'palpite', turno: x.turno, texto: x.texto } : null;
       case 'telefone':
         if (!isNat(x.etapa)) return null;
-        if (x.data !== undefined) return isDataImg(x.data) ? { t: 'telefone', etapa: x.etapa, data: x.data } : null;
+        if (x.data !== undefined) {
+          if (!isDataImg(x.data) || !(x.troca === undefined || isNat(x.troca))) return null;
+          return { t: 'telefone', etapa: x.etapa, data: x.data, ...(x.troca !== undefined ? { troca: x.troca } : {}) };
+        }
         return isStr(x.texto, 400) && x.texto.trim() ? { t: 'telefone', etapa: x.etapa, texto: x.texto } : null;
       case 'pronto':
         return isNat(x.rodada) && isBool(x.pronto) ? { t: 'pronto', rodada: x.rodada, pronto: x.pronto } : null;
+      case 'trocar':
+        return isNat(x.vez) && isNat(x.troca) && isBool(x.pedir) ? { t: 'trocar', vez: x.vez, troca: x.troca, pedir: x.pedir } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -149,6 +155,10 @@ const isPista = (p: unknown): boolean => isRec(p) && isText(p.t) && ['certo', 'p
 /** chute do Adivinha: quem, o personagem (null = tempo esgotado) e as pistas do Clássico */
 const isChute = (c: unknown): boolean => isRec(c) && isText(c.por) && isText(c.porNome) && (c.alvo === null || isEntry(c.alvo)) &&
   (c.pistas === null || isArr(c.pistas, isPista)) && isBool(c.certo);
+/** a troca de personagem de quem pode trocar ou pedir (host antigo não manda: undefined) */
+const trocaOk = (t: unknown): boolean => t === undefined || t === null ||
+  (isRec(t) && (t.como === 'sozinho' || t.como === 'votacao') && isNat(t.feitas) && isNat(t.max) && isNat(t.pedidos) &&
+    isNat(t.podem) && isBool(t.pedi) && isNat(t.vez));
 
 /** O jogo, conferido pelo modo (o que a tela de cada modo usa direto). */
 function isGame(g: unknown): boolean {
@@ -230,7 +240,8 @@ function isGame(g: unknown): boolean {
         (r === null || (isRec(r) && (r.vencedor === null || isText(r.vencedor)) && ['votos', 'empate', 'unico', 'nenhum'].includes(r.como as string) && giroOk(r.giro))) &&
         isArr(g.chat, m => isRec(m) && isNat(m.n) && isText(m.de) && isText(m.nome) && isText(m.texto) && isBool(m.narrador)) &&
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
-        isArr(g.historico, h => isRec(h) && isNat(h.partida) && isText(h.tipo) && isEntry(h.alvo) && isText(h.autor) && (h.chave === null || isText(h.chave)));
+        isArr(g.historico, h => isRec(h) && isNat(h.partida) && isText(h.tipo) && isEntry(h.alvo) && isText(h.autor) && (h.chave === null || isText(h.chave))) &&
+        (g.trocas === undefined || isNat(g.trocas)) && trocaOk(g.troca);
     }
     case 'aovivo':
       return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && isNat(g.turno) && isNat(g.tempo) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) &&
@@ -239,12 +250,13 @@ function isGame(g: unknown): boolean {
         isArr(g.acertos, a => isRec(a) && isText(a.id) && isText(a.nome) && isNat(a.pontos)) &&
         isArr(g.msgs, m => isRec(m) && isNat(m.n) && isText(m.de) && isText(m.nome) && isText(m.texto) && ['chute', 'acerto', 'quase', 'sabe', 'chat'].includes(m.tipo as string)) &&
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
-        isArr(g.historico, h => isRec(h) && isNat(h.turno) && isText(h.desenhista) && isEntry(h.alvo) && isNat(h.acertos));
+        isArr(g.historico, h => isRec(h) && isNat(h.turno) && isText(h.desenhista) && isEntry(h.alvo) && isNat(h.acertos)) && trocaOk(g.troca);
     case 'telefone': {
       const tf = g.tarefa;
       const baseOk = (b: unknown) => isRec(b) && ((b.de === 'alvo' && isEntry(b.alvo)) || (b.de === 'texto' && isText(b.texto)) || (b.de === 'desenho' && isText(b.chave)));
       return (g.lote === undefined || isNat(g.lote)) && ['jogando', 'mostrar', 'fim'].includes(g.passo as string) && isNat(g.etapa) && isNat(g.etapas) && isNum(g.restante) && isBool(g.encerrando) &&
-        (tf === null || (isRec(tf) && isNat(tf.cadeia) && (tf.tipo === 'desenho' || tf.tipo === 'texto') && baseOk(tf.base) && isBool(tf.enviado) && (tf.texto === undefined || isText(tf.texto)))) &&
+        (tf === null || (isRec(tf) && isNat(tf.cadeia) && (tf.tipo === 'desenho' || tf.tipo === 'texto') && baseOk(tf.base) && isBool(tf.enviado) &&
+          (tf.texto === undefined || isText(tf.texto)) && (tf.trocas === undefined || isNat(tf.trocas)))) && trocaOk(g.troca) &&
         isNat(g.enviados) && isNat(g.jogadores) &&
         isArr(g.cadeias, c => isRec(c) && isText(c.dono) && isEntry(c.alvo) &&
           isArr(c.itens, it => isRec(it) && isText(it.autor) && (it.tipo === 'desenho' || it.tipo === 'texto') && isText(it.texto) && isText(it.chave))) &&
@@ -255,7 +267,7 @@ function isGame(g: unknown): boolean {
       return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) && isNat(g.tempo) &&
         isNum(g.restante) && isBool(g.encerrando) && isBool(g.aoVivo) && isEntry(g.alvo) && (g.minhaArea === null || area(g.minhaArea)) &&
         isArr(g.areas, a => area(a) && isRec(a) && isText(a.id) && isText(a.nome) && isBool(a.pronto)) &&
-        isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.alvo));
+        isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.alvo)) && trocaOk(g.troca);
     }
     default:
       return false;

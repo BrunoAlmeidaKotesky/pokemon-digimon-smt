@@ -4,9 +4,11 @@
 // passo a passo (o host avança). Sem pontos: é pra rir.
 // A corrente c, na etapa k, é de jogadores[(c + k) % n]. Os desenhos (imagens) ficam no runtime do host: cada um vai
 // só pra quem precisa dele (o próximo da corrente) e, na apresentação, pra todos. Aqui só se conta quem mandou.
+// Na etapa 0, antes de mandar o desenho, cada um pode trocar o personagem da própria corrente (trocas.ts).
 // Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now.
 import type { Entry, FranchiseKey, Item } from '../types';
 import type { Ctx, OnlineConfig, RoomState, TelefoneGame, TelefoneView } from './types';
+import { sortearOutro, TROCAS_MAX, trocaSozinho, type TrocaIO } from './trocas';
 
 export const TEL_TEMPOS_DESENHO = [60, 90, 120, 180, 0] as const;
 export const TEL_TEMPOS_TEXTO = [20, 30, 45, 60, 0] as const;
@@ -17,8 +19,7 @@ export const TEL_ENCERRAR_MS = 3000;
 export const MAX_TEL_TEXTO = 120;
 export const TEL_PADRAO: OnlineConfig['telefone'] = { frs: ['pokemon', 'digimon'], tempoDesenho: 90, tempoTexto: 30 };
 
-export interface TelIO {
-  sortear: (s: RoomState, ctx: Ctx, k: FranchiseKey, list: Item[]) => Entry;
+export interface TelIO extends TrocaIO {
   label: (k: FranchiseKey) => string;
 }
 
@@ -66,7 +67,7 @@ export function startTelefone(s: RoomState, ctx: Ctx, io: TelIO): boolean {
   const frs = cfg.frs.filter(k => ctx.lists[k]?.length);
   const cadeias = jogadores.map(() => {
     const k = frs[Math.floor(ctx.rand() * frs.length)] as string;
-    return { alvo: io.sortear(s, ctx, k, ctx.lists[k] as Item[]), itens: [] };
+    return { alvo: io.sortear(s, ctx, k, ctx.lists[k] as Item[]), itens: [], trocas: 0 };
   });
   const g: TelefoneGame = {
     mode: 'telefone', frs: cfg.frs, tempoDesenho: cfg.tempoDesenho, tempoTexto: cfg.tempoTexto,
@@ -103,13 +104,17 @@ function fecharEtapa(g: TelefoneGame, ctx: Ctx) {
   abrirEtapa(g, g.etapa + 1, ctx);
 }
 
-/** O passo do jogador: o texto (etapa de texto) ou "mandei o desenho" (a imagem foi pro runtime). Dá pra mandar de novo. */
-export function telEnviar(s: RoomState, a: { id: string; etapa: number; texto: string; desenho: boolean }, ctx: Ctx): boolean {
+/**
+ * O passo do jogador: o texto (etapa de texto) ou "mandei o desenho" (a imagem foi pro runtime). Dá pra mandar de novo.
+ * Na etapa 0, desenho de antes de trocar o personagem (`troca` diferente da conta da corrente) não vale.
+ */
+export function telEnviar(s: RoomState, a: { id: string; etapa: number; texto: string; desenho: boolean; troca?: number }, ctx: Ctx): boolean {
   const g = jogo(s);
   if (!g || g.passo !== 'jogando' || a.etapa !== g.etapa) return false;
   const c = cadeiaDe(g, a.id, g.etapa);
   const item = c >= 0 ? g.cadeias[c]?.itens[g.etapa] : undefined;
   if (!item) return false;
+  if (g.etapa === 0 && a.troca !== undefined && a.troca !== g.cadeias[c]?.trocas) return false;
   if (item.tipo === 'texto') {
     const texto = typeof a.texto === 'string' ? limparTexto(a.texto) : '';
     if (!texto || a.desenho || (item.enviado && item.texto === texto)) return false;
@@ -159,6 +164,32 @@ export function telNext(s: RoomState): boolean {
   return true;
 }
 
+/** A corrente que o jogador pode trocar agora: a dele, na etapa 0, antes de mandar o desenho (-1 = nenhuma). */
+function corrente0(g: TelefoneGame, pid: string): number {
+  if (g.passo !== 'jogando' || g.etapa !== 0 || g.encerrando) return -1;
+  const c = cadeiaDe(g, pid, 0);
+  const item = c >= 0 ? g.cadeias[c]?.itens[0] : undefined;
+  return item && !item.enviado ? c : -1;
+}
+
+/**
+ * O dono troca o personagem da própria corrente (etapa 0, antes de mandar o desenho; até TROCAS_MAX por corrente).
+ * O novo evita os personagens das outras correntes e `usados` (das partidas anteriores do Desenho). O tempo da etapa
+ * é de todos e continua.
+ */
+export function telTrocar(s: RoomState, a: { id: string; vez: number; troca: number }, ctx: Ctx, io: TelIO, usados: readonly Entry[] = []): boolean {
+  const g = jogo(s);
+  if (!g || a.vez !== 0) return false;
+  const c = corrente0(g, a.id);
+  const cad = c >= 0 ? g.cadeias[c] : undefined;
+  if (!cad || a.troca !== cad.trocas || cad.trocas >= TROCAS_MAX) return false;
+  const novo = sortearOutro(s, ctx, io, g.frs, cad.alvo, [...g.cadeias.map(x => x.alvo), ...usados]);
+  if (!novo) return false;
+  cad.alvo = novo;
+  cad.trocas++;
+  return true;
+}
+
 export function telMudou(s: RoomState, ctx: Ctx): void {
   const g = jogo(s);
   if (!g) return;
@@ -198,8 +229,14 @@ export function telView(s: RoomState, g: TelefoneGame, pid: string, now: number)
       : ant?.tipo === 'texto' ? { de: 'texto', texto: ant.texto || '(não escreveram nada)' }
       // desenho que não veio: chave vazia (a tela diz que não desenharam nada)
       : { de: 'desenho', chave: ant?.enviado ? chaveTel(c, g.etapa - 1) : '' };
-    tarefa = { cadeia: c, tipo: item.tipo, base, enviado: item.enviado, ...(item.tipo === 'texto' && item.enviado ? { texto: item.texto } : {}) };
+    const trocas = g.etapa === 0 ? g.cadeias[c]!.trocas : 0;
+    tarefa = {
+      cadeia: c, tipo: item.tipo, base, enviado: item.enviado,
+      ...(item.tipo === 'texto' && item.enviado ? { texto: item.texto } : {}),
+      ...(trocas > 0 ? { trocas } : {}),
+    };
   }
+  const minha = corrente0(g, pid);
   const mostrando = g.passo !== 'jogando';
   return {
     mode: 'telefone',
@@ -225,5 +262,6 @@ export function telView(s: RoomState, g: TelefoneGame, pid: string, now: number)
         })
       : [],
     mostra: { ...g.mostra },
+    troca: minha >= 0 ? trocaSozinho(g.cadeias[minha]!.trocas, 0) : null,
   };
 }

@@ -51,6 +51,25 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - Quem não apertou "Enviar" não perde o desenho: ele vai sozinho quando o tempo acaba (ou quando o host encerra, com 3
   segundos de aviso). Depois todo mundo vota no melhor desenho (anônimo; vale votar no seu); empate vai pra roleta.
   Cada voto vale 1 ponto e o vencedor ganha mais 2. Tem chat o tempo todo.
+- Trocar o personagem (pra quando parece impossível de desenhar), em todos os tipos: no máximo 2 trocas por partida
+  (por vez, no Ao vivo; por corrente, no Telefone). O novo sai do mesmo sorteio da partida (mesmas franquias e o mesmo
+  filtro), nunca é o atual e evita os já usados no jogo (o saco da sala e o histórico).
+  - Alvo de uma pessoa só: ela troca na hora, no botão "Trocar personagem". Na Narração, o narrador (os quadros dos
+    outros limpam e o tempo recomeça). No Ao vivo, quem desenha, enquanto ninguém acertou (quadro novo pra todos, e a
+    dica e o tempo da vez do começo). No Telefone, cada um troca o da própria corrente na etapa 1, antes de mandar o
+    desenho (o quadro dele limpa; o tempo da etapa, que é de todos, continua).
+  - Alvo da sala toda (Tema, Memória, Monstro em partes): cada um aperta "Pedir outro personagem" (e pode desistir) e
+    troca quando mais da metade dos jogadores no ar pede; aparece "1 de 3 pediu outro · troca com 2", e pedido de quem
+    caiu não conta. Trocou: todos os quadros limpam, os pedidos zeram e o tempo recomeça. Na Memória vale olhando ou
+    desenhando, e a troca volta pra fase de olhar, com a imagem nova. No Monstro, o quadro compartilhado é outro e as
+    áreas são repartidas de novo entre quem está no ar (o recorte de cada um muda); só pede quem tem área.
+  - Depois da 2ª troca o botão fica desabilitado: "Sem trocas nesta partida" ("nesta vez", no Ao vivo). O chat do
+    Desenho e o do Ao vivo avisam a troca.
+  - Por dentro: ação `trocar` (`vez` = nº da partida, turno, etapa ou rodada; `troca` = quantas trocas a tela viu, pra
+    clique repetido não trocar duas vezes), regras em `src/online/trocas.ts` e em cada modo, botão em
+    `src/modes/online/Troca.tsx`. No Ao vivo e no Monstro, a troca abre outro canal de quadro (`d1-t1-av:1`, sempre
+    terminando em `av:<turno>` ou `pt:<rodada>`), então traço atrasado do quadro antigo não entra; o host esquece os
+    traços do canal antigo. O desenho mandado leva a conta das trocas: o feito antes da troca não vale.
 - Tela da partida: a página usa a largura da janela e o quadro cresce até caber na altura. A imagem de referência (o
   personagem de quem desenha no Ao vivo e no Telefone, o recorte do Monstro em partes, o personagem do narrador e da
   Memória, o original na votação) fica à esquerda do quadro e amplia no clique (`src/modes/online/Referencia.tsx`).
@@ -65,7 +84,8 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 
 - Cada um corre como a partida da vez do Desenho (`sub` em `src/online/desenho.ts`), com as regras do próprio modo
   rodando uma vez: no Ao vivo, cada um desenha uma vez, e os pontos entram no placar do Desenho. No fim da partida, o host
-  segue pra próxima. Os canais dos quadros e as imagens do Telefone levam o nº da partida, pra não misturar partidas.
+  segue pra próxima. Os canais dos quadros e as imagens do Telefone levam o nº da partida, pra não misturar partidas
+  (e o canal muda quando o personagem é trocado; ver a troca na seção do Desenho).
 
 - **Ao vivo** (`src/online/aovivo.ts`, `src/modes/online/AoVivo.tsx`): na vez de cada um (cada rodada, todo mundo
   desenha uma vez), o host sorteia um personagem; quem desenha vê o nome e a imagem, os outros veem os traços chegando

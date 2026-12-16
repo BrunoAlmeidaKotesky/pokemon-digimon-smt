@@ -15,6 +15,8 @@ import { TelefonePlay } from './Telefone';
 import { PartesPlay } from './Partes';
 import { Referencia } from './Referencia';
 import { AvisoEnvio, BotaoEnvio } from './Envio';
+import { Troca } from './Troca';
+import { TROCAS_MAX } from '../../online/trocas';
 import { TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
 import { avSettings } from '../../online/aovivo';
 import { ptSettings } from '../../online/partes';
@@ -107,7 +109,9 @@ export function DesenhoConfig({ c, isHost, set, frs, parte }: {
         Todo mundo desenha o mesmo personagem; depois todos votam no melhor desenho, sem saber de quem é cada um (vale votar no seu).
         Empate vai pra roleta. Cada voto vale 1 ponto e o desenho vencedor ganha mais {DES_BONUS}. Com vários tipos, cada rodada passa por todos eles.
         Ao vivo, Telefone sem fio e Monstro em partes, quando marcados, são partidas com as regras deles (no Ao vivo, cada um desenha uma vez e
-        os acertos valem pontos no mesmo placar). Tem chat o tempo todo. Precisa de pelo menos {DES_MIN_JOGADORES} jogadores.
+        os acertos valem pontos no mesmo placar). Personagem impossível de desenhar? Dá pra trocar até {TROCAS_MAX} vezes por partida: quem vê sozinho
+        (o narrador, quem desenha no Ao vivo, cada um no começo do Telefone) troca na hora; no resto, troca quando mais da metade pede.
+        Tem chat o tempo todo. Precisa de pelo menos {DES_MIN_JOGADORES} jogadores.
       </p>
     </div>
   );
@@ -160,7 +164,8 @@ export function DesenhoPlay({ v }: { v: RoomView }) {
           {g.passo === 'sub' && g.sub?.mode === 'telefone' && <TelefonePlay v={{ ...v, game: g.sub }} dentro={{ ultima: g.partida >= g.partidas }} />}
           {g.passo === 'sub' && g.sub?.mode === 'partes' && <PartesPlay v={{ ...v, game: g.sub }} dentro={{ ultima: g.partida >= g.partidas }} />}
           {g.passo === 'olhar' && <Olhar g={g} isHost={isHost} />}
-          {g.passo === 'desenhar' && <Desenhar key={g.partida} g={g} isHost={isHost} narrador={nome(g.narrador)} />}
+          {/* trocou o personagem: quadro novo (limpo) */}
+          {g.passo === 'desenhar' && <Desenhar key={`${g.partida}.${g.trocas ?? 0}`} g={g} isHost={isHost} narrador={nome(g.narrador)} />}
           {g.passo === 'votar' && <Votar g={g} isHost={isHost} />}
           {g.passo === 'resultado' && <Resultado g={g} anim={anim} isHost={isHost} host={nome(v.hostId)} />}
           {g.passo === 'fim' && <Fim g={g} isHost={isHost} />}
@@ -172,12 +177,15 @@ export function DesenhoPlay({ v }: { v: RoomView }) {
   );
 }
 
-/** Memória: a imagem por uns segundos. */
+/** Memória: a imagem por uns segundos (dá pra pedir outra, se parecer impossível de desenhar). */
 function Olhar({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
   const resta = useResta(g);
   return (
     <div className="panel stack des-olhar" id="onDesOlhar">
-      <p className="des-pedido"><b>Memorize!</b> A imagem some em {resta !== null && <Relogio ms={resta} id="onDesTempoResta" />}</p>
+      <div className="des-pedido-box">
+        <p className="des-pedido"><b>Memorize!</b> A imagem some em {resta !== null && <Relogio ms={resta} id="onDesTempoResta" />}</p>
+        {g.troca && <Troca t={g.troca} id="onDesTroca" />}
+      </div>
       {g.alvo && <Referencia><img className="des-alvo-grande" src={resolveImg(g.alvo.img)} alt="" draggable={false} /></Referencia>}
       {isHost && <div className="bar host-ctl"><button className="btn" id="onDesPular" onClick={host.skip}>Esconder agora</button></div>}
     </div>
@@ -201,7 +209,8 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
     sujo.current = false;
     setMexeu(false);
     setEnvios(n => n + 1);
-    player.desenho(g.partida, q.exportar());
+    // com a conta das trocas: desenho de um personagem que já foi trocado não vale
+    player.desenho(g.partida, q.exportar(), g.trocas);
   };
   // o tempo está acabando: manda o que tiver (quem não apertou "Enviar" não perde o desenho)
   useEffect(() => {
@@ -214,6 +223,7 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
     <div className="stack" id="onDesDesenhar">
       <div className="panel des-pedido-box">
         <Pedido g={g} narrador={narrador} />
+        {g.troca && <Troca t={g.troca} id="onDesTroca" />}
         <span className="grow" />
         {g.encerrando && <span className="des-aviso">O host encerrou: mande o que fez!</span>}
         {resta !== null && <Relogio ms={resta} id="onDesTempoResta" />}
@@ -385,11 +395,12 @@ function Chat({ g, me }: { g: DesenhoView; me: string }) {
       <h3 style={{ margin: 0 }}>Chat {g.tipo === 'narracao' && g.passo === 'desenhar' && <small className="mute">· o narrador descreve aqui</small>}</h3>
       <ol ref={lista} className="des-msgs" aria-live="polite">
         {g.chat.length === 0 && <li className="mute">Ninguém falou nada ainda.</li>}
-        {g.chat.map(m => (
-          <li key={m.n} className={(m.narrador ? 'narrador' : '') + (m.de === me ? ' eu' : '')}>
-            <b>{m.nome}{m.narrador && <span className="tag">narrador</span>}</b> <span>{m.texto}</span>
-          </li>
-        ))}
+        {g.chat.map(m => (m.de
+          ? <li key={m.n} className={(m.narrador ? 'narrador' : '') + (m.de === me ? ' eu' : '')}>
+              <b>{m.nome}{m.narrador && <span className="tag">narrador</span>}</b> <span>{m.texto}</span>
+            </li>
+          // aviso da sala (o personagem foi trocado)
+          : <li key={m.n} className="sistema">{m.texto}</li>))}
       </ol>
       <form className="des-chat-campo" onSubmit={e => { e.preventDefault(); mandar(); }}>
         <input type="text" id="onDesChatCampo" value={txt} maxLength={MAX_CHAT} autoComplete="off"

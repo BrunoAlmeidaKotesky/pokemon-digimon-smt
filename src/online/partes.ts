@@ -3,10 +3,13 @@
 // desenha nela, num quadro compartilhado: os traços vão pelo canal de operações (fora do estado da sala), ao vivo pra
 // todos ou, com "ao vivo" desligado, só na revelação. Quando todos marcam "pronto" (ou o tempo acaba), aparece o
 // desenho montado ao lado do original. Sem pontos: é pra ver o monstro que saiu.
+// Enquanto desenham, cada um com área pode pedir outro personagem (trocas.ts); com mais da metade (dos no ar) pedindo,
+// troca: quadro novo (outro canal), áreas repartidas de novo (o recorte de cada um muda) e o tempo do começo.
 // Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now.
 import { shuffle } from '../core/random';
-import type { Entry, FranchiseKey, Item } from '../types';
+import type { Entry, FranchiseKey } from '../types';
 import type { Ctx, OnlineConfig, PartesGame, PartesView, RoomState } from './types';
+import { contarPedidos, marcarPedido, sortearOutro, TROCAS_MAX, trocaVotacao, type TrocaIO } from './trocas';
 
 export const PT_TEMPOS = [60, 90, 120, 180, 0] as const;
 export const PT_RODADAS = { min: 1, max: 10, def: 3 } as const;
@@ -16,8 +19,7 @@ export const PT_GRACA_MS = 2000;
 export const PT_ENCERRAR_MS = 3000;
 export const PT_PADRAO: OnlineConfig['partes'] = { frs: ['pokemon', 'digimon'], rodadas: PT_RODADAS.def, tempo: 120, aoVivo: true };
 
-export interface PtIO {
-  sortear: (s: RoomState, ctx: Ctx, k: FranchiseKey, list: Item[]) => Entry;
+export interface PtIO extends TrocaIO {
   label: (k: FranchiseKey) => string;
 }
 
@@ -54,8 +56,11 @@ export function dividir(n: number): Area[] {
   return out;
 }
 
-/** O canal do quadro da rodada. `base` separa as partidas do Desenho. */
-export const canalPartes = (rodada: number, base = '') => `${base}pt:${rodada}`;
+/**
+ * O canal do quadro da rodada. `base` separa as partidas do Desenho e `troca` (o personagem trocado) abre um quadro
+ * novo na mesma rodada. O canal sempre termina em "pt:<rodada>".
+ */
+export const canalPartes = (rodada: number, base = '', troca = 0) => `${base}${troca > 0 ? `t${troca}-` : ''}pt:${rodada}`;
 const jogo = (s: RoomState): PartesGame | null => (s.game?.mode === 'partes' ? s.game : null);
 const online = (s: RoomState) => s.players.filter(p => p.online);
 
@@ -69,7 +74,7 @@ export function startPartes(s: RoomState, ctx: Ctx, io: PtIO): boolean {
   const g: PartesGame = {
     mode: 'partes', frs: cfg.frs, rodadas: cfg.rodadas, tempo: cfg.tempo, aoVivo: cfg.aoVivo,
     rodada: 0, passo: 'desenhar', alvo: null as unknown as Entry, areas: {}, prazo: 0, encerrando: false, prontos: {},
-    apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])), historico: [], base: '',
+    apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])), historico: [], base: '', trocas: 0, pedidos: [],
   };
   s.game = g;
   s.phase = 'play';
@@ -86,13 +91,46 @@ function abrirRodada(s: RoomState, g: PartesGame, ctx: Ctx, io: PtIO) {
   const list = ctx.lists[k] ?? [];
   if (list.length) g.alvo = io.sortear(s, ctx, k, list);
   g.rodada++;
+  g.trocas = 0;
+  comecarDesenho(s, g, ctx);
+}
+
+/** Reparte as áreas (em ordem sorteada) entre quem está no ar e começa o desenho: ninguém pronto, tempo do começo. */
+function comecarDesenho(s: RoomState, g: PartesGame, ctx: Ctx) {
   const ids = shuffle(online(s).map(p => p.id), ctx.rand).slice(0, PT_MAX_AREAS);
   const areas = dividir(ids.length);
   g.areas = Object.fromEntries(ids.map((id, i) => [id, areas[i] as Area]));
   g.prontos = {};
+  g.pedidos = [];
   g.passo = 'desenhar';
   g.prazo = g.tempo > 0 ? ctx.now + g.tempo * 1000 : 0;
   g.encerrando = false;
+}
+
+/** quem pode pedir outro personagem: quem tem área e está no ar */
+const pedintes = (s: RoomState, g: PartesGame) => online(s).filter(p => g.areas[p.id]).map(p => p.id);
+const votaTroca = (g: PartesGame) => g.passo === 'desenhar' && !g.encerrando && g.trocas < TROCAS_MAX;
+
+/**
+ * Pedir outro personagem (ou desistir, com `pedir` false), enquanto desenham; até TROCAS_MAX por rodada. Mais da metade
+ * de quem desenha (no ar) pediu: troca. O novo evita os das outras rodadas e `usados` (das partidas do Desenho).
+ */
+export function ptTrocar(s: RoomState, a: { id: string; vez: number; troca: number; pedir: boolean }, ctx: Ctx, io: PtIO, usados: readonly Entry[] = []): boolean {
+  const g = jogo(s);
+  if (!g || !votaTroca(g) || a.vez !== g.rodada || a.troca !== g.trocas) return false;
+  if (!pedintes(s, g).includes(a.id) || !marcarPedido(g.pedidos, a.id, a.pedir)) return false;
+  conferirTroca(s, g, ctx, io, usados);
+  return true;
+}
+
+function conferirTroca(s: RoomState, g: PartesGame, ctx: Ctx, io: PtIO, usados: readonly Entry[]) {
+  if (!votaTroca(g) || !contarPedidos(g.pedidos, pedintes(s, g)).troca) return;
+  const novo = sortearOutro(s, ctx, io, g.frs, g.alvo, [...g.historico.map(h => h.alvo), ...usados]);
+  if (!novo) return;
+  g.alvo = novo;
+  g.trocas++;
+  // quadro novo (o canal muda) e áreas de novo, entre quem está no ar agora
+  comecarDesenho(s, g, ctx);
 }
 
 function revelar(g: PartesGame) {
@@ -145,17 +183,19 @@ export function ptNext(s: RoomState, ctx: Ctx, io: PtIO): boolean {
   return true;
 }
 
-export function ptMudou(s: RoomState): void {
+/** Alguém entrou, voltou, caiu ou saiu. Com o sorteio (`io`), a votação da troca confere de novo (quem caiu não conta). */
+export function ptMudou(s: RoomState, ctx?: Ctx, io?: PtIO): void {
   const g = jogo(s);
   if (!g) return;
   for (const p of s.players) g.apelidos[p.id] = p.name;
   conferir(s, g);
+  if (ctx && io) conferirTroca(s, g, ctx, io, []);
 }
 
 /** Pro runtime: pode mandar traços pra este canal agora (tem área nesta rodada e ainda está desenhando)? */
 export function ptPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
   const g = jogo(s);
-  return !!g && g.passo === 'desenhar' && !!g.areas[pid] && canal === canalPartes(g.rodada, g.base);
+  return !!g && g.passo === 'desenhar' && !!g.areas[pid] && canal === canalPartes(g.rodada, g.base, g.trocas);
 }
 /** Pro runtime: os traços dos outros vão pra todos agora (ao vivo, ou depois da revelação)? */
 export const ptMostraTracos = (g: PartesGame) => g.aoVivo || g.passo !== 'desenhar';
@@ -164,7 +204,7 @@ export function ptView(s: RoomState, g: PartesGame, pid: string, now: number): P
   const apelido = (id: string) => s.players.find(p => p.id === id)?.name ?? g.apelidos[id] ?? '?';
   return {
     mode: 'partes',
-    canal: canalPartes(g.rodada, g.base),
+    canal: canalPartes(g.rodada, g.base, g.trocas),
     rodadas: g.rodadas,
     rodada: g.rodada,
     passo: g.passo,
@@ -176,5 +216,7 @@ export function ptView(s: RoomState, g: PartesGame, pid: string, now: number): P
     minhaArea: g.areas[pid] ? { ...g.areas[pid] } : null,
     areas: Object.entries(g.areas).map(([id, a]) => ({ id, nome: apelido(id), ...a, pronto: !!g.prontos[id] })),
     historico: g.historico.map(h => ({ rodada: h.rodada, alvo: { ...h.alvo } })),
+    troca: g.passo === 'desenhar' && !g.encerrando && pedintes(s, g).includes(pid)
+      ? trocaVotacao(g.trocas, g.rodada, g.pedidos, pedintes(s, g), pid) : null,
   };
 }
