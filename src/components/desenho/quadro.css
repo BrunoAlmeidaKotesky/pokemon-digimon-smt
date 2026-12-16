@@ -103,11 +103,12 @@
 
 /* ---------- folha ---------- */
 .qd-folha{
-  position:relative;width:100%;aspect-ratio:1;overflow:hidden;
+  /* clip (não hidden): ninguém rola a folha, nem o foco do campo escondido do texto */
+  position:relative;width:100%;aspect-ratio:1;overflow:hidden;overflow:clip;
   background:color-mix(in srgb,var(--fg) 7%,var(--bg));border-radius:12px;
   box-shadow:0 0 0 1px var(--line),0 12px 28px -18px rgba(0,0,0,.55);
 }
-.qd-tela{position:absolute;inset:0;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.qd-tela{position:absolute;inset:0;overflow:hidden;overflow:clip;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .qd-tela .canvas-container{position:absolute!important;inset:0}
 .qd-tela canvas{display:block}
 .qd-sobre{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

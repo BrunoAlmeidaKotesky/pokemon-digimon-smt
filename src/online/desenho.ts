@@ -21,6 +21,7 @@ import { startTelefone, telMudou, telNext, telPular, telTempo, telTrocar, telVie
 import { ptMudou, ptNext, ptPular, ptTempo, ptTrocar, ptView, startPartes } from './partes';
 import { contarPedidos, marcarPedido, sortearOutro, TROCAS_MAX, trocaSozinho, trocaVotacao, type TrocaIO } from './trocas';
 import { limparFiltros } from '../filtros/facetas';
+import { limparLivre } from './texto';
 
 export const DES_TIPOS: { id: TipoDesenho; rotulo: string; desc: string }[] = [
   { id: 'tema', rotulo: 'Tema', desc: 'o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça' },
@@ -78,12 +79,8 @@ export function desSettings(c: Partial<OnlineConfig['desenho']> | null | undefin
 export const desPartidas = (g: { rodadas: number; tipos: readonly unknown[] }) => g.rodadas * Math.max(1, g.tipos.length);
 export const rotuloTipo = (t: TipoDesenho) => DES_TIPOS.find(x => x.id === t)?.rotulo ?? t;
 
-/** caracteres de controle e de direção de texto (bagunçam a exibição) */
-const INVISIVEL = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
-export function limparChat(s: string): string {
-  const plano = s.replace(/\s/g, ' ').replace(INVISIVEL, '').replace(/ +/g, ' ').trim();
-  return Array.from(plano).slice(0, MAX_CHAT).join('').trim();
-}
+/** Mensagem do chat: sem controle, direção de texto nem caracteres invisíveis ('' = só tinha isso), até MAX_CHAT. */
+export const limparChat = (s: string): string => limparLivre(s, MAX_CHAT);
 /** minúsculas, sem acento e só letras e números (pra comparar palavras) */
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 /**
