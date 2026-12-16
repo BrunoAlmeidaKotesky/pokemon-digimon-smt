@@ -4,10 +4,11 @@ import type { Item } from '../types';
 import { parseClientMsg, parseHostMsg } from './protocol';
 import { createRoom, DEFAULT_CONFIG, reduce } from './room';
 import {
-  cadeiaDe, chaveTel, donoDaEtapa, MAX_TEL_TEXTO, PARTIDA_TEL, TEL_ENCERRAR_MS, TEL_GRACA_MS, TEL_PADRAO,
-  telChaveDoEnvio, telImagensPara, telSettings, tipoDaEtapa,
+  cadeiaDe, chaveTel, donoDaEtapa, ehChaveTel, limparTexto, MAX_TEL_TEXTO, PARTIDA_TEL, TEL_ENCERRAR_MS, TEL_GRACA_MS,
+  TEL_PADRAO, telChaveDoEnvio, telImagensPara, telSettings, tipoDaEtapa,
 } from './telefone';
-import type { Action, Ctx, OnlineConfig, RoomState, TelefoneGame, TelefoneView } from './types';
+import { arte, esquecerArtes, guardarArtes, limparArtes } from './artes';
+import type { Action, Ctx, DesenhoGame, DesenhoView, OnlineConfig, RoomState, TelefoneGame, TelefoneView } from './types';
 import { viewFor } from './view';
 
 // ---------- fixtures ----------
@@ -194,6 +195,34 @@ describe('envio', () => {
     confere(s);
   });
 
+  it('limparTexto (exportado pra tela comparar): espaço repetido vira um; o mesmo texto limpo não muda nada', () => {
+    expect(limparTexto('  um  sapo\t de\n\ncartola ')).toBe('um sapo de cartola');
+    let s = started(['Ana', 'Bia']);
+    s = etapaToda(s);
+    s = texto(s, 'ana', 'um  sapo');
+    expect(V(s, 'ana').tarefa?.texto).toBe('um sapo');
+    // a tela compara limparTexto(campo) com o que vale: "um  sapo" no campo já é o que vale (nada de "Trocar")
+    expect(limparTexto('um  sapo')).toBe(V(s, 'ana').tarefa?.texto);
+    expect(texto(s, 'ana', 'um  sapo')).toBe(s);
+    expect(texto(s, 'ana', ' um sapo ')).toBe(s);
+  });
+
+  it('texto só com caracteres invisíveis (largura zero, Braille vazio, preenchimento do hangul) não vale', () => {
+    const invisiveis = ['\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF', '\u2800', '\u3164', '\u115F', '\u1160', '\uFFA0', '\u00AD', '\uFE0F', '\u0301'];
+    for (const x of invisiveis) expect(limparTexto(` ${x}${x} ${x} `), x.codePointAt(0)!.toString(16)).toBe('');
+    expect(limparTexto(invisiveis.join(' '))).toBe('');
+    // no meio de um texto de verdade, somem (o U+200D fica: junta os emojis compostos)
+    expect(limparTexto('um\u200B ga\u2800to\u3164')).toBe('um gato');
+    expect(limparTexto('👨\u200D👩\u200D👧')).toBe('👨\u200D👩\u200D👧');
+    expect(limparTexto('🐸🎩')).toBe('🐸🎩');
+    expect(limparTexto('é')).toBe('é');
+    let s = started(['Ana', 'Bia']);
+    s = etapaToda(s);
+    for (const x of ['\u200B', '\u200B\u2800\u3164', '\u200D', ' \u115F\u1160\uFFA0 ']) expect(texto(s, 'ana', x)).toBe(s);
+    s = texto(s, 'ana', '\u200Bum sapo\u2060');
+    expect(G(s).cadeias[cadeiaDe(G(s), 'ana', 1)]!.itens[1]!.texto).toBe('um sapo');
+  });
+
   it('fecha quando todos no ar mandaram; quem caiu não segura a etapa, e quem volta joga a próxima', () => {
     let s = started(['Ana', 'Bia']);
     s = desenho(s, 'h');
@@ -212,6 +241,31 @@ describe('envio', () => {
     expect(G(s).passo).toBe('jogando');
     s = desenho(s, 'bia');
     expect(G(s).passo).toBe('mostrar');
+    confere(s);
+  });
+
+  it('"Mandaram X de N": N = quem faz a etapa e está no ar; X = desses, quem mandou (quem caiu ou saiu não conta)', () => {
+    let s = started(['Ana', 'Bia', 'Cris']);
+    const conta = (id = 'ana') => ({ enviados: V(s, id).enviados, autores: V(s, id).autores });
+    expect(conta()).toEqual({ enviados: 0, autores: 4 });
+    s = desenho(s, 'bia');
+    s = R(s, { type: 'online', id: 'cris', online: false });
+    expect(conta()).toEqual({ enviados: 1, autores: 3 });
+    // quem mandou e caiu sai das duas contas
+    s = R(s, { type: 'online', id: 'bia', online: false });
+    expect(conta()).toEqual({ enviados: 0, autores: 2 });
+    s = desenho(s, 'h');
+    expect(conta()).toEqual({ enviados: 1, autores: 2 });
+    expect(V(s, 'ana').jogadores).toBe(4); // as correntes continuam 4
+    confere(s);
+    s = desenho(s, 'ana');
+    // a etapa fechou com os 2 no ar; a de texto começa do zero (o Cris volta e conta)
+    expect(G(s).etapa).toBe(1);
+    s = R(s, { type: 'online', id: 'cris', online: true });
+    expect(conta('cris')).toEqual({ enviados: 0, autores: 3 });
+    // quem saiu da sala também não conta
+    s = R(s, { type: 'kick', id: 'cris' });
+    expect(conta()).toEqual({ enviados: 0, autores: 2 });
     confere(s);
   });
 
@@ -252,6 +306,31 @@ describe('relógio', () => {
     expect(G(semLimite).prazo).toBe(0);
     expect(V(semLimite, 'ana').restante).toBe(0);
     expect(R(semLimite, { type: 'tempo' }, ctx({ now: now + 1e9 }))).toBe(semLimite);
+  });
+
+  it('na folga depois do prazo, a visão diz que a etapa tem relógio (0 s, quadro travado), e não "sem limite"', () => {
+    let s = started(['Ana', 'Bia'], { tempoDesenho: 60, tempoTexto: 20 });
+    expect(V(s, 'bia')).toMatchObject({ relogio: true, restante: 60_000 });
+    const prazo = G(s).prazo;
+    // 1 s depois do prazo, dentro da folga: alguém manda no último segundo e o host manda a visão de novo
+    now = prazo + 1000;
+    s = desenho(s, 'ana');
+    expect(G(s)).toMatchObject({ passo: 'jogando', etapa: 0 });
+    expect(V(s, 'bia')).toMatchObject({ relogio: true, restante: 0, encerrando: false });
+    confere(s);
+    // sem limite: sem relógio
+    const sem = started(['Ana', 'Bia'], { tempoDesenho: 0, tempoTexto: 0 });
+    expect(V(sem, 'bia')).toMatchObject({ relogio: false, restante: 0, encerrando: false });
+    // sem limite, o host encerra: o relógio aparece
+    expect(V(R(sem, { type: 'skip' }), 'bia')).toMatchObject({ relogio: true, restante: TEL_ENCERRAR_MS, encerrando: true });
+    // na apresentação, não tem relógio
+    now = prazo + TEL_GRACA_MS;
+    s = R(s, { type: 'tempo' });
+    expect(V(s, 'bia')).toMatchObject({ etapa: 1, relogio: true, restante: 20_000 });
+    s = etapaToda(s);
+    s = etapaToda(s);
+    expect(G(s).passo).toBe('mostrar');
+    expect(V(s, 'bia')).toMatchObject({ relogio: false, restante: 0 });
   });
 
   it("o host encerra ('skip'): uns segundos pra todos mandarem, depois fecha pelo relógio (mesmo sem limite)", () => {
@@ -393,6 +472,44 @@ describe('imagens (runtime)', () => {
     expect(telChaveDoEnvio(s, 'ana', 2)).toBeNull(); // apresentação
     expect(telChaveDoEnvio(room(), 'h', 0)).toBeNull();
   });
+
+  it('dentro do Desenho, as imagens do Telefone só valem enquanto a partida dele está na tela', () => {
+    // o Desenho com 2 rodadas de Telefone: o lote é o nº da partida
+    let s = createRoom('ABCD', HOST, { ...DEFAULT_CONFIG, mode: 'desenho', desenho: { ...DEFAULT_CONFIG.desenho, tipos: ['telefone'], rodadas: 2, tempo: 60 } });
+    s = R(s, { type: 'join', id: 'ana', name: 'Ana' });
+    s = R(s, { type: 'start' });
+    const D = () => s.game as DesenhoGame;
+    const sub = () => (viewFor(s, 'ana', now).game as DesenhoView).sub;
+    const jogarTelefone = () => {
+      for (let k = 0; k < 2; k++) for (const id of ['h', 'ana']) s = R(s, { type: 'telefone', id, etapa: k, texto: k ? 'um bicho' : '', desenho: !k });
+      for (let i = 0; i < 10 && D().sub?.passo !== 'fim'; i++) s = R(s, { type: 'next' });
+    };
+    expect(D()).toMatchObject({ partida: 1, passo: 'sub', sub: { mode: 'telefone', lote: 1 } });
+    jogarTelefone();
+    expect(sub()).toMatchObject({ mode: 'telefone', lote: 1, passo: 'fim' });
+    // o host segue: a partida 1 sai de cena (a galeria do Desenho não tem desenho dela) e a 2 tem outro lote
+    s = R(s, { type: 'next' });
+    expect(D()).toMatchObject({ partida: 2, passo: 'sub', sub: { mode: 'telefone', lote: 2 } });
+    expect(D().historico).toEqual([expect.objectContaining({ partida: 1, tipo: 'telefone', chave: null })]);
+    expect(sub()).toMatchObject({ mode: 'telefone', lote: 2, passo: 'jogando' });
+    jogarTelefone();
+    s = R(s, { type: 'next' });
+    expect(D()).toMatchObject({ passo: 'fim', sub: null });
+    expect(sub()).toBeNull();
+
+    // o que a tela do Desenho faz com a loja de imagens do aparelho: só fica o lote do Telefone em andamento
+    expect(['t0e0', 't12e3'].every(ehChaveTel)).toBe(true);
+    expect(['q1', 'tt', 't1', 'xt0e0'].some(ehChaveTel)).toBe(false);
+    limparArtes();
+    guardarArtes(1, [{ chave: 't0e0', data: PNG }, { chave: 't1e0', data: PNG }]);
+    guardarArtes(2, [{ chave: 'q1', data: PNG }, { chave: 't0e0', data: PNG }]);
+    const ficaSo = (lote: number | null) => esquecerArtes((partida, chave) => !ehChaveTel(chave) || partida === lote);
+    ficaSo(2);
+    expect([arte(1, 't0e0'), arte(1, 't1e0'), arte(2, 't0e0'), arte(2, 'q1')]).toEqual(['', '', PNG, PNG]);
+    ficaSo(null);
+    expect([arte(2, 't0e0'), arte(2, 'q1')]).toEqual(['', PNG]);
+    limparArtes();
+  });
 });
 
 describe('protocolo', () => {
@@ -460,5 +577,18 @@ describe('protocolo', () => {
       { texto: 'oi' },
     ];
     for (const m of ruins) expect(parseClientMsg({ t: 'telefone', ...m }), JSON.stringify(m)).toBeNull();
+  });
+
+  it('visão: `relogio` e `autores` conferidos; host antigo (sem eles) continua aceito', () => {
+    const s = started(['Ana']);
+    const view = viewFor(s, 'ana', now);
+    const msg = (game: unknown) => parseHostMsg({ t: 'state', view: { ...view, game } });
+    const g = view.game as TelefoneView;
+    expect(msg(g)).not.toBeNull();
+    const { relogio: _r, autores: _a, ...antigo } = g;
+    expect(msg(antigo)).not.toBeNull();
+    expect(msg({ ...g, relogio: 'sim' })).toBeNull();
+    expect(msg({ ...g, autores: -1 })).toBeNull();
+    expect(msg({ ...g, autores: 1.5 })).toBeNull();
   });
 });

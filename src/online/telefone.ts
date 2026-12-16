@@ -9,6 +9,7 @@
 import type { Entry, FranchiseKey, Item } from '../types';
 import type { Ctx, OnlineConfig, RoomState, TelefoneGame, TelefoneView } from './types';
 import { sortearOutro, TROCAS_MAX, trocaSozinho, type TrocaIO } from './trocas';
+import { limparLivre } from './texto';
 
 export const TEL_TEMPOS_DESENHO = [60, 90, 120, 180, 0] as const;
 export const TEL_TEMPOS_TEXTO = [20, 30, 45, 60, 0] as const;
@@ -41,8 +42,13 @@ export const PARTIDA_TEL = 0;
 /** Etapas pares são desenho (a 0 desenha o personagem); ímpares, texto. */
 export const tipoDaEtapa = (k: number): 'desenho' | 'texto' => (k % 2 === 0 ? 'desenho' : 'texto');
 
-const INVISIVEL = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
-const limparTexto = (s: string) => Array.from(s.replace(/\s/g, ' ').replace(INVISIVEL, '').replace(/ +/g, ' ').trim()).slice(0, MAX_TEL_TEXTO).join('').trim();
+/**
+ * O texto de uma etapa como o host guarda: espaços viram um só, sem o que não aparece, até MAX_TEL_TEXTO caracteres
+ * ('' = não vale). A tela compara com isto pra saber se o texto do campo é o que já está valendo.
+ */
+export const limparTexto = (s: string) => limparLivre(s, MAX_TEL_TEXTO);
+/** a chave é de uma imagem do Telefone (as do Desenho são "q1", "q2"...)? */
+export const ehChaveTel = (k: string) => /^t\d+e\d+$/.test(k);
 const jogo = (s: RoomState): TelefoneGame | null => (s.game?.mode === 'telefone' ? s.game : null);
 const online = (s: RoomState) => s.players.filter(p => p.online);
 /** de quem é a corrente c na etapa k */
@@ -238,16 +244,26 @@ export function telView(s: RoomState, g: TelefoneGame, pid: string, now: number)
   }
   const minha = corrente0(g, pid);
   const mostrando = g.passo !== 'jogando';
+  // "Mandaram X de N": N = quem faz esta etapa e está no ar; X = desses, quem já mandou (quem caiu não segura a etapa)
+  const on = new Set(online(s).map(p => p.id));
+  const autores = g.cadeias.flatMap(x => {
+    const it = x.itens[g.etapa];
+    return it && on.has(it.autor) ? [it] : [];
+  });
+  // a etapa tem prazo: depois dele, na folga pros envios do último segundo, `restante` é 0 mas o relógio continua (0 s)
+  const relogio = g.passo === 'jogando' && g.prazo > 0;
   return {
     mode: 'telefone',
     lote: g.lote,
     passo: g.passo,
     etapa: g.etapa,
     etapas: g.jogadores.length,
-    restante: g.passo === 'jogando' && g.prazo > 0 ? Math.max(0, g.prazo - now) : 0,
+    restante: relogio ? Math.max(0, g.prazo - now) : 0,
+    relogio,
     encerrando: g.encerrando,
     tarefa,
-    enviados: g.cadeias.filter(x => x.itens[g.etapa]?.enviado).length,
+    enviados: autores.filter(it => it.enviado).length,
+    autores: autores.length,
     jogadores: g.jogadores.length,
     // na apresentação, só até onde o host já mostrou (no fim, tudo)
     cadeias: mostrando

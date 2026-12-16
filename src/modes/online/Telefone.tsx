@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OnlineConfig, RoomView, TelefoneView } from '../../online/types';
 import { host, online, player } from '../../online/runtime';
-import { MAX_TEL_TEXTO, PARTIDA_TEL, TEL_TEMPOS_DESENHO, TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
+import { limparTexto, MAX_TEL_TEXTO, PARTIDA_TEL, TEL_TEMPOS_DESENHO, TEL_TEMPOS_TEXTO, telSettings, tipoDaEtapa } from '../../online/telefone';
 import type { Dentro } from './AoVivo';
 import { arte, useArtes } from '../../online/artes';
 import { frColor, label } from '../../state/app';
@@ -66,11 +66,13 @@ export function TelefonePlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   if (g.passo !== 'jogando') return <Mostrar g={g} isHost={isHost} dentro={dentro} />;
   return (
     <div className="stack" id="onTel" data-passo={g.passo} data-etapa={g.etapa}>
-      <p className="draft-round" id="onTelEtapa">Etapa {g.etapa + 1} de {g.etapas} · <span className="mute">{g.tarefa?.tipo === 'texto' ? 'escreva o que é' : 'desenhe'}</span></p>
+      {/* o tipo é o da etapa (quem entrou depois não tem tarefa, mas a etapa pode ser de texto) */}
+      <p className="draft-round" id="onTelEtapa">Etapa {g.etapa + 1} de {g.etapas} · <span className="mute">{tipoDaEtapa(g.etapa) === 'texto' ? 'escreva o que é' : 'desenhe'}</span></p>
       {/* trocou o personagem da corrente (etapa 0): quadro novo, limpo */}
       {g.tarefa ? <Tarefa key={`${g.etapa}.${g.tarefa.trocas ?? 0}`} g={g} frs={v.cfg.mode === 'desenho' ? desSettings(v.cfg.desenho).frs : telSettings(v.cfg.telefone).frs} />
         : <p className="note">Você entrou depois de começar: espere a apresentação no fim.</p>}
-      <p className="mute" style={{ margin: 0 }} id="onTelStatus">Mandaram {g.enviados} de {g.jogadores}.</p>
+      {/* de quem faz esta etapa e está no ar (quem caiu ou saiu não conta) */}
+      <p className="mute" style={{ margin: 0 }} id="onTelStatus">Mandaram {g.enviados} de {g.autores ?? g.jogadores}.</p>
       {isHost && (
         <div className="bar host-ctl">
           <button className="btn" id="onTelEncerrar" disabled={g.encerrando} title="Todo mundo tem 3 segundos pra mandar o que fez" onClick={host.skip}>
@@ -82,10 +84,15 @@ export function TelefonePlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   );
 }
 
-/** Quanto falta (ms), contado a partir da última visão que chegou do host; null = sem limite. */
+/**
+ * Quanto falta (ms), contado a partir da última visão que chegou do host; null = sem limite. Na folga depois do prazo
+ * (o host ainda aceita os envios do último segundo), a visão vem com `restante` 0: o relógio fica em 0 s e o quadro
+ * travado. Host antigo não manda `relogio`: aí só dá pra saber pelo `restante`.
+ */
 function useResta(g: TelefoneView): number | null {
   const agora = useAgora();
-  return g.restante > 0 || g.encerrando ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
+  const tem = g.relogio ?? (g.restante > 0 || g.encerrando);
+  return tem ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
 }
 
 function Tarefa({ g, frs }: { g: TelefoneView; frs: readonly string[] }) {
@@ -141,10 +148,13 @@ function Desenhar({ g, resta }: { g: TelefoneView; resta: number | null }) {
   const enviar = () => {
     const q = quadro.current;
     if (!q || q.vazio()) return;
+    // exportar fecha o que estiver em andamento (o texto sendo digitado) e isso avisa onMudou: vem antes de marcar
+    // "enviado", senão o botão volta na hora pra "Mandar a versão nova"
+    const data = q.exportar();
     sujo.current = false;
     setMexeu(false);
     setEnvios(n => n + 1);
-    player.telefone(g.etapa, { data: q.exportar() }, g.tarefa?.trocas ?? 0);
+    player.telefone(g.etapa, { data }, g.tarefa?.trocas ?? 0);
   };
   // o tempo acabando: manda o que tiver
   useEffect(() => {
@@ -170,8 +180,10 @@ function Escrever({ g, resta, frs }: { g: TelefoneView; resta: number | null; fr
   // o texto que vale agora é o que o host confirmou (vem na visão); mandar o mesmo de novo não faz nada
   const valendo = g.tarefa?.texto ?? '';
   const acabou = resta !== null && resta <= 0;
+  // o campo limpo como o host guarda (espaço repetido vira um, sem invisíveis): é isso que se compara com o que vale
+  const limpo = limparTexto(txt);
   const enviar = (t: string) => {
-    const x = t.trim();
+    const x = limparTexto(t);
     if (!x || x === valendo) return;
     player.telefone(g.etapa, { texto: x });
   };
@@ -187,13 +199,13 @@ function Escrever({ g, resta, frs }: { g: TelefoneView; resta: number | null; fr
         {/* os nomes das franquias como sugestão: a escolhida vai pro campo (dá pra completar antes de mandar) */}
         <CampoNome id="onTelTexto" frs={frs} valor={txt} mudar={setTxt} escolher={setTxt} max={MAX_TEL_TEXTO} autoFocus disabled={acabou}
           placeholder="O que você acha que é?" rotulo="O que é o desenho" />
-        <button type="submit" className="btn main" id="onTelEnviar" disabled={!txt.trim() || acabou || txt.trim() === valendo}>
-          {!valendo ? 'Enviar' : txt.trim() === valendo ? '✓ Enviado' : 'Trocar'}
+        <button type="submit" className="btn main" id="onTelEnviar" disabled={!limpo || acabou || limpo === valendo}>
+          {!valendo ? 'Enviar' : limpo === valendo ? '✓ Enviado' : 'Trocar'}
         </button>
       </form>
       {valendo
         ? <p className="envio-aviso" id="onTelEnviado" key={valendo} role="status" style={{ margin: 0 }}>✓ Valendo: <b>“{valendo}”</b>
-            {txt.trim() !== valendo && txt.trim() && <span className="mute"> · aperte Trocar pra valer o texto novo</span>}</p>
+            {limpo !== valendo && limpo && <span className="mute"> · aperte Trocar pra valer o texto novo</span>}</p>
         : <p className="mute" style={{ margin: 0 }}>Ninguém vê o que você escreveu até a apresentação no fim.</p>}
     </div>
   );

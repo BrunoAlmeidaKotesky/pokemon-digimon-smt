@@ -46,8 +46,10 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   (caneta com pressão, lápis, marcador, marca-texto, caligrafia, spray, giz, pontilhado, neon), borracha, balde,
   conta-gotas, formas (linha, seta, retângulo, elipse, triângulo), texto, seleção (mover, girar, redimensionar,
   recortar/copiar/colar/duplicar só dentro do quadro, espelhar, ordem), zoom e mão, cor 1 e 2, opacidade, desfazer e
-  refazer, e atalhos de teclado (a lista abre com "?"). Funciona no dedo (pinça pra zoom). Pros modos ao vivo, cada ação
-  vira uma operação (`OpQuadro`) que o quadro dos outros aplica.
+  refazer, e atalhos de teclado (a lista abre com "?"). Funciona no dedo (pinça pra zoom, com qualquer ferramenta, até
+  a Mão). O texto ainda sendo digitado já conta como desenho (liga o "Enviar" e vai no fim do tempo); o campo escondido
+  onde o teclado digita fica no cursor, dentro da folha, pra ela não sair do lugar. Pros modos ao vivo, cada ação vira
+  uma operação (`OpQuadro`) que o quadro dos outros aplica.
 - Quem não apertou "Enviar" não perde o desenho: ele vai sozinho quando o tempo acaba (ou quando o host encerra, com 3
   segundos de aviso). Depois todo mundo vota no melhor desenho (anônimo; vale votar no seu); empate vai pra roleta.
   Cada voto vale 1 ponto e o vencedor ganha mais 2. Tem chat o tempo todo.
@@ -96,7 +98,11 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - **Telefone sem fio** (`src/online/telefone.ts`, `src/modes/online/Telefone.tsx`): cada jogador começa uma corrente
   desenhando um personagem sorteado; o desenho vai pro próximo, que escreve o que acha que é; o seguinte desenha esse
   texto; e assim até a corrente passar por todo mundo. No fim, o host mostra cada corrente passo a passo. Cada desenho
-  vai só pra quem vai descrevê-lo (e pra todos na apresentação, em lotes de até 30 imagens por mensagem). Com o Desenho sem limite de tempo, escrever também fica sem limite.
+  vai só pra quem vai descrevê-lo (e pra todos na apresentação, em lotes de até 30 imagens por mensagem); quando o
+  Desenho segue pra próxima partida, as imagens daquele Telefone saem do host e dos aparelhos. Com o Desenho sem limite
+  de tempo, escrever também fica sem limite. Depois do prazo da etapa, o relógio fica em 0 s (e o quadro travado) nos 3 s
+  de folga pros envios do último segundo. "Mandaram X de N" conta só quem faz a etapa e está no ar. O texto vale como o
+  host guarda (espaço repetido vira um, caractere invisível some; texto só de invisível não vale), igual no chat.
 - **Monstro em partes** (`src/online/partes.ts`, `src/modes/online/Partes.tsx`): a imagem do sorteado é dividida em
   tantas áreas quanto jogadores no ar, sem sobrar pedaço (2: metades; 3: faixas; 4: 2×2; 5: 2 + 3...); cada um vê só o
   recorte dele e desenha na sua área de um quadro compartilhado (fora da área não pinta). Com "ao vivo", os traços dos

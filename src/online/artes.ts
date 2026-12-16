@@ -2,7 +2,8 @@
 // chegam uma vez por partida, quando a votação abre (mensagem 'desenhos' do host), e ficam até a sala acabar.
 // A chave de cada desenho é anônima ("q1", "q2"...) e só vale dentro da partida. Aqui ficam também os monstros
 // montados do Monstro em partes (cada aparelho exporta o próprio quadro na revelação), pelo canal do quadro.
-// Tudo isso é apagado quando o jogo recomeça: o nº da partida e o canal voltam a valer no jogo seguinte.
+// Tudo isso é apagado quando o jogo recomeça: o nº da partida e o canal voltam a valer no jogo seguinte. As imagens de
+// uma partida do Telefone sem fio saem antes, quando ela acaba (a galeria do Desenho não tem desenho dele).
 import { useSyncExternalStore } from 'react';
 
 const artes = new Map<string, string>();
@@ -29,6 +30,17 @@ export function guardarMontado(canal: string, data: string): void {
 }
 /** O monstro montado do canal (data URL), ou '' se não tem. */
 export const montado = (canal: string): string => montados.get(canal) ?? '';
+/** Esquece as imagens que `fica` não quer mais (pela partida e pela chave). */
+export function esquecerArtes(fica: (partida: number, chave: string) => boolean): void {
+  let mudou = false;
+  for (const k of [...artes.keys()]) {
+    const i = k.indexOf(':');
+    if (fica(Number(k.slice(0, i)), k.slice(i + 1))) continue;
+    artes.delete(k);
+    mudou = true;
+  }
+  if (mudou) avisar();
+}
 /** Esquece tudo (a sala acabou, voltou pro lobby ou o jogo recomeçou). */
 export function limparArtes(): void {
   if (!artes.size && !montados.size) return;

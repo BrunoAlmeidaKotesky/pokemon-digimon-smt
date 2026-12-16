@@ -255,8 +255,16 @@ function receberTelefone(pid: string, etapa: number, texto: string | undefined, 
   }
   dispatch({ type: 'telefone', id: pid, etapa, texto: texto ?? '', desenho: false });
 }
+/** Só as imagens da partida do Telefone em andamento (`lote`; null = nenhuma) ficam: as das que acabaram saem. */
+function esquecerTelMenos(lote: number | null) {
+  const fica = (k: string) => lote !== null && k.startsWith(`${lote}:`);
+  for (const k of [...imagensTel.keys()]) if (!fica(k)) imagensTel.delete(k);
+  for (const ja of telMandadas.values()) for (const k of [...ja]) if (!fica(k)) ja.delete(k);
+}
 function mandarImagensTel() {
   const sala = salaAtual();
+  // a partida do Telefone acabou (o Desenho seguiu): as imagens dela não servem mais
+  esquecerTelMenos(sala?.game?.mode === 'telefone' ? sala.game.lote : null);
   if (!room || !sala || sala.game?.mode !== 'telefone') return;
   const lote = loteTel();
   const para = (pid: string) => telImagensPara(sala, pid).filter(k => imagensTel.has(`${lote}:${k}`));

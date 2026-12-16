@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesenhoView, OnlineConfig, RoomView, TipoDesenho } from '../../online/types';
 import { host, online, player } from '../../online/runtime';
-import { DES_BONUS, DES_MIN_JOGADORES, DES_OLHAR, DES_RODADAS, DES_TEMPOS, DES_TIPOS, MAX_CHAT, desPartidas, desSettings, rotuloTipo } from '../../online/desenho';
-import { arte, useArtes } from '../../online/artes';
+import { DES_BONUS, DES_MIN_JOGADORES, DES_OLHAR, DES_RODADAS, DES_TEMPOS, DES_TIPOS, MAX_CHAT, desPartidas, desSettings, limparChat, rotuloTipo } from '../../online/desenho';
+import { arte, esquecerArtes, useArtes } from '../../online/artes';
 import { frColor, label } from '../../state/app';
 import { resolveImg } from '../../customs/store';
 import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Controls';
@@ -17,7 +17,7 @@ import { Referencia } from './Referencia';
 import { AvisoEnvio, BotaoEnvio } from './Envio';
 import { Troca } from './Troca';
 import { TROCAS_MAX } from '../../online/trocas';
-import { TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
+import { ehChaveTel, PARTIDA_TEL, TEL_TEMPOS_TEXTO, telSettings } from '../../online/telefone';
 import { avSettings } from '../../online/aovivo';
 import { ptSettings } from '../../online/partes';
 import { FiltroFranquias, resumoDoFiltro } from '../../components/FiltroFranquias';
@@ -144,6 +144,12 @@ export function DesenhoPlay({ v }: { v: RoomView }) {
   const isHost = v.me === v.hostId;
   // empate: a roleta anima igual em todos os aparelhos; o vencedor só aparece quando ela para
   const anim = useSpinAnim(g.resultado?.giro ?? null, v.code);
+  // Telefone: as imagens de uma partida dele só servem enquanto ela está na tela (a galeria do Desenho não tem desenho
+  // dele); quando o Desenho segue, as dela saem deste aparelho
+  const loteTel = g.passo === 'sub' && g.sub?.mode === 'telefone' ? (g.sub.lote ?? PARTIDA_TEL) : null;
+  useEffect(() => {
+    esquecerArtes((partida, chave) => !ehChaveTel(chave) || partida === loteTel);
+  }, [loteTel]);
   const nome = (id: string | null) => (id ? v.players.find(p => p.id === id)?.name ?? '?' : '');
   // Ao vivo: a tela dele inteira (com o chat de chutes e o placar, que é o do Desenho)
   if (g.passo === 'sub' && g.sub?.mode === 'aovivo') {
@@ -209,11 +215,14 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
   const enviar = () => {
     const q = quadro.current;
     if (!q || q.vazio()) return;
+    // exportar fecha o que estiver em andamento (o texto sendo digitado) e isso avisa onMudou: vem antes de marcar
+    // "enviado", senão o botão volta na hora pra "Mandar a versão nova"
+    const data = q.exportar();
     sujo.current = false;
     setMexeu(false);
     setEnvios(n => n + 1);
     // com a conta das trocas: desenho de um personagem que já foi trocado não vale
-    player.desenho(g.partida, q.exportar(), g.trocas);
+    player.desenho(g.partida, data, g.trocas);
   };
   // o tempo está acabando: manda o que tiver (quem não apertou "Enviar" não perde o desenho)
   useEffect(() => {
@@ -388,8 +397,9 @@ function Chat({ g, me }: { g: DesenhoView; me: string }) {
     const el = lista.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [ultimo]);
+  // limpa como o host (sem invisíveis): mensagem só de caractere invisível não vai
   const mandar = () => {
-    const t = txt.trim();
+    const t = limparChat(txt);
     if (!t) return;
     player.chat(t);
     setTxt('');
@@ -409,7 +419,7 @@ function Chat({ g, me }: { g: DesenhoView; me: string }) {
       <form className="des-chat-campo" onSubmit={e => { e.preventDefault(); mandar(); }}>
         <input type="text" id="onDesChatCampo" value={txt} maxLength={MAX_CHAT} autoComplete="off"
           placeholder={g.souNarrador && g.passo === 'desenhar' ? 'Descreva o personagem…' : 'Mensagem'} aria-label="Mensagem" onChange={e => setTxt(e.target.value)} />
-        <button type="submit" className="btn" id="onDesChatEnviar" disabled={!txt.trim()}>Enviar</button>
+        <button type="submit" className="btn" id="onDesChatEnviar" disabled={!limparChat(txt)}>Enviar</button>
       </form>
     </aside>
   );

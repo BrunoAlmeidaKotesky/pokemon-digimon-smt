@@ -2,7 +2,7 @@
 // sorteado; o desenho vai pro próximo, que escreve o que acha que é; o seguinte desenha o texto. No fim, o host mostra
 // cada corrente passo a passo. A corrente c, na etapa k, é de jogadores[(c + k) % 3] (Ana, Beto, Caio).
 import { test, expect, type Page } from '@playwright/test';
-import { rabiscar, sala } from './online-quadro';
+import { abrir, rabiscar, sala } from './online-quadro';
 
 const Q = '#onTelQuadro';
 const tel = (p: Page) => p.locator('#onTel');
@@ -132,4 +132,93 @@ test('Telefone sem fio com 3 jogadores: desenho, texto e desenho, e a apresenta�
     }
   }
   await expect(ana.locator('#onTelProximo')).toHaveCount(0);
+});
+
+test('Telefone com tempo: na folga depois do prazo o relógio fica em 0 s e o quadro travado; o texto em edição vai no fim do tempo', async ({ context }) => {
+  test.setTimeout(180_000);
+  const todos = await sala(context, ['Ana', 'Beto', 'Caio'], 'telefone');
+  const [ana, beto, caio] = todos as [Page, Page, Page];
+  await ana.locator('#onDesRodadasMenos').click();
+  await ana.locator('#onDesTempo button[data-n="45"]').click();
+  await ana.locator('#onStart').click();
+  for (const p of todos) await expect(tel(p)).toHaveAttribute('data-etapa', '0');
+  await rabiscar(ana, Q);
+  await ana.locator('#onTelEnviar').click();
+  // Beto só escreve um texto no quadro, sem sair da edição; Caio não faz nada (segura a etapa até o tempo acabar)
+  await beto.bringToFront();
+  await expect(beto.locator(`${Q}[data-pronto]`)).toHaveCount(1, { timeout: 15000 });
+  await beto.locator(`${Q} button[aria-label="Texto"]`).click();
+  const b = (await beto.locator(`${Q} .qd-folha`).boundingBox())!;
+  await beto.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.3);
+  await beto.keyboard.type('Pikachu');
+
+  // o tempo acaba: 0 s e o quadro travado
+  await expect(caio.locator('#onTelTempoResta')).toHaveText('0 s', { timeout: 60_000 });
+  await expect(caio.locator(Q)).toHaveAttribute('data-travado', 'true');
+  // na folga pros envios do último segundo, o host manda a visão de novo (uma mensagem no chat): nada destrava
+  await ana.locator('#onDesChatCampo').fill('oi');
+  await ana.locator('#onDesChatCampo').press('Enter');
+  await expect(caio.locator('#onDesChat .des-msgs li').last()).toContainText('oi');
+  await expect(tel(caio)).toHaveAttribute('data-etapa', '0');
+  for (const p of [caio, beto]) {
+    await expect(p.locator('#onTelTempoResta')).toHaveText('0 s');
+    await expect(p.locator(Q)).toHaveAttribute('data-travado', 'true');
+    await expect(p.locator('#onTelEnviar')).toBeDisabled();
+  }
+
+  // a etapa fecha: o desenho do Beto (só o texto, que foi sozinho no fim do tempo) chegou pro Caio descrever
+  for (const p of todos) await expect(tel(p)).toHaveAttribute('data-etapa', '1', { timeout: 10_000 });
+  await expect(caio.locator('#onTelBase img')).toHaveAttribute('src', /^data:image\//);
+  await expect(ana.locator('#onTelBase')).toContainText('Quem estava antes não desenhou nada');
+});
+
+test('Telefone: espaço repetido e texto invisível, quem entra depois vê a etapa certa e o "Mandaram" só conta quem está no ar', async ({ context }) => {
+  test.setTimeout(180_000);
+  const todos = await sala(context, ['Ana', 'Beto', 'Caio'], 'telefone');
+  const [ana, beto, caio] = todos as [Page, Page, Page];
+  const code = (await ana.locator('#onRoomCode').textContent())!;
+  await ana.locator('#onDesRodadasMenos').click();
+  await ana.locator('#onDesTempo button[data-n="0"]').click();
+  await ana.locator('#onStart').click();
+  for (const p of todos) await expect(tel(p)).toHaveAttribute('data-etapa', '0');
+  for (const p of todos) {
+    await rabiscar(p, Q);
+    await p.locator('#onTelEnviar').click();
+  }
+  for (const p of todos) await expect(tel(p)).toHaveAttribute('data-etapa', '1');
+
+  // Dani entra na etapa de texto: assiste, e o rótulo é o da etapa (escrever), não "desenhe"
+  const dani = await abrir(context, 4, code);
+  await dani.locator('#onName').fill('Dani');
+  await dani.locator('#onJoin').click();
+  await expect(tel(dani)).toHaveAttribute('data-etapa', '1');
+  await expect.soft(dani.locator('#onTelEtapa')).toHaveText('Etapa 2 de 3 · escreva o que é');
+  await expect.soft(dani.locator('#onTel .note')).toContainText('Você entrou depois de começar');
+  await expect.soft(ana.locator('#onTelStatus')).toHaveText('Mandaram 0 de 3.'); // quem entrou depois não faz a etapa
+
+  // espaço repetido: o host guarda "um sapo", e o campo com "um  sapo" já é o que vale (nada de "Trocar" preso)
+  await ana.locator('#onTelTexto').fill('um  sapo');
+  await ana.locator('#onTelTexto').press('Escape'); // fecha as sugestões
+  await ana.locator('#onTelTexto').press('Enter');
+  await expect.soft(ana.locator('#onTelEnviado')).toHaveText('✓ Valendo: “um sapo”');
+  await expect.soft(ana.locator('#onTelEnviar')).toHaveText('✓ Enviado');
+  await expect.soft(ana.locator('#onTelEnviar')).toBeDisabled();
+
+  // só caracteres invisíveis (largura zero, Braille vazio, preenchimento do hangul): não dá pra mandar
+  await beto.locator('#onTelTexto').fill('\u200B\u2800\u3164');
+  await expect.soft(beto.locator('#onTelEnviar')).toBeDisabled();
+  await beto.locator('#onTelTexto').press('Enter');
+  await expect.soft(ana.locator('#onTelStatus')).toHaveText('Mandaram 1 de 3.');
+  await expect.soft(beto.locator('#onTelEnviado')).toHaveCount(0);
+
+  // Caio cai: o "Mandaram" conta só quem faz a etapa e está no ar
+  await caio.close();
+  await expect.soft(ana.locator('#onTelStatus')).toHaveText('Mandaram 1 de 2.', { timeout: 15_000 });
+  await beto.locator('#onTelTexto').fill('uma nuvem brava');
+  await beto.locator('#onTelTexto').press('Escape');
+  await beto.locator('#onTelTexto').press('Enter');
+  // os dois no ar mandaram: a etapa fecha; na de desenho, quem entrou depois lê "desenhe"
+  for (const p of [ana, beto, dani]) await expect(tel(p)).toHaveAttribute('data-etapa', '2');
+  await expect.soft(dani.locator('#onTelEtapa')).toHaveText('Etapa 3 de 3 · desenhe');
+  await expect.soft(ana.locator('#onTelStatus')).toHaveText('Mandaram 0 de 2.');
 });

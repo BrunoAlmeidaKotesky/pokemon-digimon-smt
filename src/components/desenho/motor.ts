@@ -87,6 +87,17 @@ function prepararFabric(): void {
   instalarRecorte();
   // no array da classe base (o toObject de todas as classes junta este com o da própria classe)
   for (const p of PROPS_EXTRAS) if (!FabricObject.customProperties.includes(p)) FabricObject.customProperties.push(p);
+  // O campo escondido do texto (onde o teclado digita) fica dentro do quadro (.qd-tela, via hiddenTextareaContainer),
+  // mas o Fabric calcula a posição dele na página: soma a do canvas. Dentro do quadro, isso joga o campo pra longe da
+  // folha, e o foco rola o .qd-tela pra mostrar o campo (a folha escorrega e, no celular, some). Com contêiner, a
+  // posição fica relativa ao canvas, que ocupa o contêiner inteiro: o campo fica no cursor do texto, dentro da folha.
+  const calcular = IText.prototype._calcTextareaPosition;
+  IText.prototype._calcTextareaPosition = function (this: IText) {
+    const pos = calcular.call(this);
+    const c = this.canvas;
+    if (!this.hiddenTextareaContainer || !c) return pos;
+    return { ...pos, left: `${parseFloat(pos.left) - c._offset.left}px`, top: `${parseFloat(pos.top) - c._offset.top}px` };
+  };
 }
 
 /** Canvas do Fabric com a folha branca só no quadrado da folha (fora dela aparece a mesa, o fundo do CSS). */
@@ -249,6 +260,11 @@ export class Motor {
       this.emitirEstado();
     });
     c.on('text:editing:exited', o => this.aoSairDoTexto(o.target));
+    // digitando: o texto em edição já conta (vazio(), o botão de enviar e o envio no fim do tempo)
+    c.on('text:changed', () => {
+      this.versao++;
+      this.op.aoMudar();
+    });
     c.on('after:render', o => {
       if (o.ctx === c.getContext()) this.desenharSobre();
     });
@@ -406,11 +422,15 @@ export class Motor {
     return exportarImagem(this.renderizarFolha(1));
   }
 
-  /** Sem tinta visível (na área do jogador, se tiver área). */
+  /**
+   * Sem tinta visível (na área do jogador, se tiver área). O texto novo que ainda está sendo digitado conta, se já tem
+   * letra: exportar() fecha a edição e ele vai junto.
+   */
   vazio(): boolean {
     if (this.cacheVazio.versao === this.versao) return this.cacheVazio.valor;
     const area = this.area;
-    const objs = [...this.objetos.values()].filter(o => !this.provisorios.has(o) && (!area || this.proprio(o)));
+    const emEdicao = (o: FabricObject) => o === this.textoAtivo && !!this.textoAtivo.isEditing;
+    const objs = [...this.objetos.values()].filter(o => (!this.provisorios.has(o) || emEdicao(o)) && !this.descartados.has(o) && (!area || this.proprio(o)));
     let valor = true;
     if (objs.length) {
       const visivel = (o: FabricObject) => !area || cruza(this.caixa(o), area);
@@ -829,7 +849,15 @@ export class Motor {
     if (this.sinteticos.has(e)) return;
     if (e.pointerType === 'touch') {
       this.toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.gesto) {
+      const g = this.gesto;
+      // arrastando a vista com um dedo (a Mão, a folha ampliada, o quadro travado) e chegou o segundo: vira pinça
+      if (g?.tipo === 'arraste' && this.toques.has(g.id) && this.toques.size >= 2) {
+        this.pararArraste(g.id);
+        this.comecarPinca();
+        this.engolir(e);
+        return;
+      }
+      if (g) {
         this.engolir(e);
         return;
       }
@@ -864,6 +892,17 @@ export class Motor {
     this.host.setAttribute('data-arrastando', '');
     try {
       this.host.setPointerCapture(e.pointerId);
+    } catch {
+      // ponteiro já solto
+    }
+  }
+
+  /** Fim do arraste da vista (o dedo ou botão soltou, ou o arraste virou pinça). */
+  private pararArraste(id: number): void {
+    this.gesto = null;
+    this.host.removeAttribute('data-arrastando');
+    try {
+      if (this.host.hasPointerCapture(id)) this.host.releasePointerCapture(id);
     } catch {
       // ponteiro já solto
     }
@@ -963,8 +1002,7 @@ export class Motor {
     if (!g) return;
     if (g.tipo === 'arraste') {
       if (e.pointerId !== g.id) return;
-      this.gesto = null;
-      this.host.removeAttribute('data-arrastando');
+      this.pararArraste(g.id);
       this.engolir(e);
       return;
     }

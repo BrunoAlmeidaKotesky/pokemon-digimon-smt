@@ -847,7 +847,13 @@ export interface TelefoneView {
   passo: TelefoneGame['passo'];
   etapa: number;
   etapas: number;
+  /** ms que faltavam pro prazo da etapa quando o host mandou (0 também na folga depois do prazo) */
   restante: number;
+  /**
+   * a etapa tem prazo (o tempo dela ou o "Encerrar etapa" do host): com `restante` 0, o relógio fica em 0 s e o quadro
+   * trava, em vez de virar "sem limite" (host antigo não manda: sem limite é `restante` 0 sem `encerrando`)
+   */
+  relogio?: boolean;
   encerrando: boolean;
   /** a minha tarefa nesta etapa (null = não jogo: entrei depois) */
   tarefa: {
@@ -861,7 +867,11 @@ export interface TelefoneView {
     /** etapa 0: quantas vezes troquei o personagem da minha corrente (sem o campo: nenhuma) */
     trocas?: number;
   } | null;
+  /** dos que fazem esta etapa e estão no ar, quantos já mandaram */
   enviados: number;
+  /** quantos fazem esta etapa e estão no ar (host antigo não manda: use `jogadores`) */
+  autores?: number;
+  /** quantos começaram (uma corrente pra cada) */
   jogadores: number;
   /** na apresentação: as correntes até onde já foram mostradas */
   cadeias: { dono: string; alvo: Entry; itens: { autor: string; tipo: 'desenho' | 'texto'; texto: string; chave: string }[] }[];

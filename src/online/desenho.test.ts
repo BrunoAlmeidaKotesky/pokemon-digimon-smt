@@ -488,6 +488,13 @@ describe('chat', () => {
     expect(Array.from(limparChat('😀'.repeat(250)))).toHaveLength(MAX_CHAT);
   });
 
+  it('mensagem só de caracteres invisíveis (largura zero, Braille vazio, preenchimento do hangul) não vai', () => {
+    for (const x of ['\u200B', '\u200D', '\u2060', '\uFEFF', '\u2800', '\u3164', '\u115F\u1160', '\uFFA0']) expect(limparChat(` ${x} `)).toBe('');
+    expect(limparChat('o\u200Bi\u2800 gente')).toBe('oi gente');
+    const s = started();
+    expect(fala(s, 'ana', '\u200B\u2800\u3164')).toBe(s);
+  });
+
   it('mensagem de qualquer um em qualquer passo; vazia, de desconhecido ou fora do jogo é ignorada', () => {
     const lobby = room();
     expect(fala(lobby, 'ana', 'oi')).toBe(lobby);

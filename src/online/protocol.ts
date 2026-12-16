@@ -255,6 +255,8 @@ function isGame(g: unknown): boolean {
       const tf = g.tarefa;
       const baseOk = (b: unknown) => isRec(b) && ((b.de === 'alvo' && isEntry(b.alvo)) || (b.de === 'texto' && isText(b.texto)) || (b.de === 'desenho' && isText(b.chave)));
       return (g.lote === undefined || isNat(g.lote)) && ['jogando', 'mostrar', 'fim'].includes(g.passo as string) && isNat(g.etapa) && isNat(g.etapas) && isNum(g.restante) && isBool(g.encerrando) &&
+        // o relógio da etapa e quantos fazem a etapa no ar (host antigo não manda)
+        (g.relogio === undefined || isBool(g.relogio)) && (g.autores === undefined || isNat(g.autores)) &&
         (tf === null || (isRec(tf) && isNat(tf.cadeia) && (tf.tipo === 'desenho' || tf.tipo === 'texto') && baseOk(tf.base) && isBool(tf.enviado) &&
           (tf.texto === undefined || isText(tf.texto)) && (tf.trocas === undefined || isNat(tf.trocas)))) && trocaOk(g.troca) &&
         isNat(g.enviados) && isNat(g.jogadores) &&
