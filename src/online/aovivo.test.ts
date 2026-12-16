@@ -599,3 +599,11 @@ describe('protocolo', () => {
     confere(s);
   });
 });
+
+describe('texto só com caracteres invisíveis', () => {
+  it('chute ou conversa sem nada visível é ignorado (não vira mensagem vazia)', () => {
+    const s = started(['Ana']);
+    expect(palpite(s, 'ana', '​⠀ㅤ')).toBe(s);
+    expect(palpite(s, 'ana', '   ')).toBe(s);
+  });
+});

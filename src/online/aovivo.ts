@@ -11,6 +11,7 @@ import { shuffle } from '../core/random';
 import type { Entry, FranchiseKey } from '../types';
 import type { AoVivoGame, AoVivoMsg, AoVivoView, Ctx, OnlineConfig, RoomState } from './types';
 import { sortearOutro, TROCAS_MAX, trocaSozinho, type TrocaIO } from './trocas';
+import { limparLivre } from './texto';
 
 export const AV_TEMPOS = [60, 80, 100, 120, 150] as const;
 export const AV_RODADAS = { min: 1, max: 5, def: 2 } as const;
@@ -131,8 +132,8 @@ export function avaliarChute(chute: string, nome: string, lista?: readonly { nam
   return 'errado';
 }
 
-const INVISIVEL = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
-const limparTexto = (s: string) => Array.from(s.replace(/\s/g, ' ').replace(INVISIVEL, '').replace(/ +/g, ' ').trim()).slice(0, MAX_TEXTO).join('').trim();
+/** o chute ou a conversa: a mesma limpeza dos outros textos livres (sem nada visível, vira vazio e é ignorado) */
+const limparTexto = (s: string) => limparLivre(s, MAX_TEXTO);
 
 const jogo = (s: RoomState): AoVivoGame | null => (s.game?.mode === 'aovivo' ? s.game : null);
 const online = (s: RoomState) => s.players.filter(p => p.online);
