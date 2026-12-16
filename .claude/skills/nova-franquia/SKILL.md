@@ -70,8 +70,9 @@ Depois de pronto, publique com a skill `publicar`.
 ## Verificação
 
 - `tsc -b --noEmit`, `eslint .`, Vitest, build e Playwright inteiros (comandos na skill `publicar`).
-- Olhe de verdade: `vite --port 5299` e um script Playwright com janela que escolhe a franquia no Trio e tira
-  screenshot nos temas claro e escuro (`colorScheme: 'dark'`). Imagens da Fandom só aparecem com janela.
+- Olhe de verdade: `vite --port 5299` e um script Playwright sem janela (Chromium do Playwright) que escolhe a franquia
+  no Trio e tira screenshot nos temas claro e escuro (`colorScheme: 'dark'`). Imagens da Fandom não carregam sem
+  janela: avise que não deu pra conferir. Pare o `vite` no fim (skill `sem-rastros`).
 
 ## Dividir o trabalho
 

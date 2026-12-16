@@ -31,7 +31,8 @@ não precisa de CORS, só a lista (JSON).
    ```sh
    node .claude/skills/fontes-e-imagens/comparar-imagens.mjs grade.json saida.png
    ```
-   O formato do `grade.json` está no começo do script. Ele abre o Chromium com janela (a Fandom bloqueia sem janela).
+   O formato do `grade.json` está no começo do script. Roda sem janela (Chromium do Playwright): imagem da Fandom
+   falha ali; nesse caso diga ao usuário que aquela opção não deu pra mostrar, em vez de abrir janela.
 7. **Fallback.** Se a imagem melhor vem de uma fonte extra (wiki), a franquia não pode depender dela: use
    `.catch(() => new Map())` e caia na imagem da API (veja `overwatch.ts` e `deadlock.ts`).
 
@@ -40,7 +41,8 @@ não precisa de CORS, só a lista (JSON).
 - **Fandom** (`*.fandom.com`, imagens em `static.wikia.nocookie.net`): o Cloudflare responde "Just a moment..." (403)
   pra `curl` e pro Chromium headless. No navegador de verdade carrega normal (Bakugan, Overwatch e o Sujimon da wiki
   dependem disso). O `api.php` costuma responder ao `curl`/Node, mas às vezes devolve o desafio: trate resposta que não
-  começa com `{` como falha e tente de novo. Pra ver as imagens, use navegador com janela (`headless: false`).
+  começa com `{` como falha e tente de novo. As imagens não dá pra ver daqui (nunca abra navegador com janela): diga
+  que não foram conferidas.
 - **Data Dragon (LoL):** `cdn/img/champion/tiles/{id}_0.jpg` e `centered/{id}_0.jpg` dão 403 pro Fiddlesticks. O
   CommunityDragon pelo número (`key`) cobre os 173: `https://cdn.communitydragon.org/latest/champion/{key}/splash-art/centered`
   (também `/tile` e `/splash-art`). Essas URLs não têm extensão.

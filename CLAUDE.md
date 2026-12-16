@@ -20,6 +20,8 @@ testes e publicação: [README.md](README.md).
 - `nova-franquia`: checklist de todos os arquivos ao adicionar, separar ou renomear uma franquia.
 - `fontes-e-imagens`: como avaliar uma fonte (CORS, cobertura de imagem), comparar artes e as pegadinhas de cada API.
 - `publicar`: checagens, `react` → CI → `main` → deploy → teste de fumaça no site no ar.
+- `sem-rastros`: não deixar nada temporário (navegador de teste, servidor, worktree de agente, branch ou stash
+  provisório, saída de teste no repositório). Rode antes de dizer que terminou.
 
 ## Autobatalha (modo estilo TFT)
 
@@ -46,4 +48,6 @@ testes e publicação: [README.md](README.md).
 - `core.autocrlf=true`: arquivos novos com LF viram CRLF no checkout; o aviso do git é esperado.
 - No Git Bash daqui, heredoc às vezes come barras invertidas: script com regex vai melhor escrito com a ferramenta de
   arquivo do que com `cat <<EOF`.
-- Imagens da Fandom não carregam no Chromium headless (Cloudflare): pra olhar, use Playwright com `headless: false`.
+- Navegador de teste: sempre headless e com o Chromium do Playwright (`chromium-headless-shell`), nunca com janela e
+  nunca `channel: 'msedge'` (o Edge headless aparece no Alt+Tab do usuário). Imagens da Fandom não carregam headless
+  (Cloudflare): diga que não deu pra conferir.
