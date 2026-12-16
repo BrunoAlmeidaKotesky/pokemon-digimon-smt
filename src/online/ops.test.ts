@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isDataImg, MAX_DESENHO } from './artes';
-import { lerOp, lerOps, MAX_OPS, MAX_OPS_BYTES, objetoSeguro, type OpQuadro } from './ops';
+import { emLotes, lerOp, lerOps, MAX_IDS_DEL, MAX_OPS, MAX_OPS_BYTES, objetoSeguro, QuadroGuardado, type OpQuadro } from './ops';
 import { parseClientMsg, parseHostMsg } from './protocol';
 
 // ---------- fixtures: objetos como o quadro (Fabric) serializa ----------
@@ -185,6 +185,8 @@ describe('lerOps: um lote vindo da rede', () => {
 
   it('lote vazio, que não é lista, ou com uma operação ruim: tudo recusado', () => {
     expect(lerOps([])).toBeNull();
+    // a lista inteira de um quadro (`tudo`) pode vir vazia: o quadro está em branco
+    expect(lerOps([], true)).toEqual([]);
     for (const x of [null, undefined, 'x', 3, { t: 'limpar' }]) expect(lerOps(x)).toBeNull();
     expect(lerOps([...lote, { t: 'add', id: 'b', obj: { type: 'image', src: 'blob:x' } }])).toBeNull();
     expect(lerOps([{ t: 'limpar' }, null])).toBeNull();
@@ -243,7 +245,11 @@ describe("mensagens 'ops' e 'desenhos' no protocolo", () => {
 
   it("'ops' do jogador: canal de até 40 caracteres e lote válido; só os campos conhecidos", () => {
     expect(parseClientMsg({ t: 'ops', canal: 'av:3', ops })).toEqual({ t: 'ops', canal: 'av:3', ops });
-    expect(parseClientMsg({ t: 'ops', canal: 'pt:1', ops, tudo: true, id: 'outro' })).toEqual({ t: 'ops', canal: 'pt:1', ops });
+    expect(parseClientMsg({ t: 'ops', canal: 'pt:1', ops, id: 'outro' })).toEqual({ t: 'ops', canal: 'pt:1', ops });
+    // `tudo` (o quadro inteiro de quem voltou) só quando é true, e aí pode vir vazio
+    expect(parseClientMsg({ t: 'ops', canal: 'pt:1', ops, tudo: true })).toEqual({ t: 'ops', canal: 'pt:1', ops, tudo: true });
+    expect(parseClientMsg({ t: 'ops', canal: 'pt:1', ops, tudo: 1 })).toEqual({ t: 'ops', canal: 'pt:1', ops });
+    expect(parseClientMsg({ t: 'ops', canal: 'pt:1', ops: [], tudo: true })).toEqual({ t: 'ops', canal: 'pt:1', ops: [], tudo: true });
     expect(parseClientMsg({ t: 'ops', canal: 'x'.repeat(40), ops })).not.toBeNull();
     expect(parseClientMsg({ t: 'ops', canal: 'x'.repeat(41), ops })).toBeNull();
     expect(parseClientMsg({ t: 'ops', canal: 3, ops })).toBeNull();
@@ -261,6 +267,18 @@ describe("mensagens 'ops' e 'desenhos' no protocolo", () => {
     expect(semTudo && 'tudo' in semTudo).toBe(false);
     expect(parseHostMsg({ t: 'ops', canal: 'av:3', ops: [{ t: 'add', id: 'a', obj: { ...retangulo, fill: { type: 'pattern', source: PNG } } }] })).toBeNull();
     expect(parseHostMsg({ t: 'ops', canal: 'x'.repeat(41), ops })).toBeNull();
+    // a lista inteira vazia (o quadro em branco) passa; lote vazio sem `tudo`, não
+    expect(parseHostMsg({ t: 'ops', canal: 'av:3', ops: [], tudo: true })).toEqual({ t: 'ops', canal: 'av:3', ops: [], tudo: true });
+    expect(parseHostMsg({ t: 'ops', canal: 'av:3', ops: [] })).toBeNull();
+  });
+
+  it("'montado' do host: chave de até 40 e só imagem embutida", () => {
+    expect(parseHostMsg({ t: 'montado', chave: 'd1-pt:2', data: WEBP, x: 1 })).toEqual({ t: 'montado', chave: 'd1-pt:2', data: WEBP });
+    expect(parseHostMsg({ t: 'montado', chave: 'x'.repeat(41), data: PNG })).toBeNull();
+    expect(parseHostMsg({ t: 'montado', chave: 3, data: PNG })).toBeNull();
+    for (const data of ['https://x/y.png', 'data:image/svg+xml;base64,PHN2Zz4=', '', null]) expect(parseHostMsg({ t: 'montado', chave: 'pt:1', data })).toBeNull();
+    // só o host manda
+    expect(parseClientMsg({ t: 'montado', chave: 'pt:1', data: PNG })).toBeNull();
   });
 
   it("'desenhos' do host: partida, até 32 desenhos com chave de até 8 e imagem embutida", () => {
@@ -279,5 +297,93 @@ describe("mensagens 'ops' e 'desenhos' no protocolo", () => {
     expect(parseHostMsg({ t: 'desenhos', partida: 1, lista: [null] })).toBeNull();
     for (const partida of [-1, 1.5, '1', null, undefined]) expect(parseHostMsg({ t: 'desenhos', partida, lista })).toBeNull();
     expect(parseHostMsg({ t: 'desenhos', partida: 1, lista: { 0: lista[0] } })).toBeNull();
+  });
+});
+
+// ---------- lotes e o quadro guardado no host ----------
+
+const add = (id: string, extra: Record<string, unknown> = {}): OpQuadro => ({ t: 'add', id, obj: { ...traco, ...extra } });
+
+describe('emLotes: o que vai numa mensagem passa no lerOps do outro lado', () => {
+  it(`lista grande vai em lotes de até ${MAX_OPS}, na ordem`, () => {
+    const ops = Array.from({ length: 2 * MAX_OPS + 5 }, (_, i) => add(`a:${i}`));
+    const lotes = emLotes(ops);
+    expect(lotes.map(l => l.length)).toEqual([MAX_OPS, MAX_OPS, 5]);
+    expect(lotes.flat()).toEqual(ops);
+    for (const l of lotes) expect(lerOps(l)).toEqual(l);
+    // lista que cabe: um lote só; vazia: nenhum
+    expect(emLotes(ops.slice(0, 3))).toEqual([ops.slice(0, 3)]);
+    expect(emLotes([])).toEqual([]);
+  });
+
+  it(`e de até ${MAX_OPS_BYTES} caracteres; operação que sozinha não cabe fica de fora`, () => {
+    const img = (id: string, n: number): OpQuadro => ({ t: 'add', id, obj: { type: 'image', src: `data:image/png;base64,${'A'.repeat(n)}` } });
+    const ops = [img('a', 250_000), img('b', 250_000), img('c', 250_000), img('grande', MAX_OPS_BYTES)];
+    const lotes = emLotes(ops);
+    expect(lotes.map(l => l.map(o => (o as { id: string }).id))).toEqual([['a', 'b'], ['c']]);
+    for (const l of lotes) {
+      expect(JSON.stringify(l).length).toBeLessThanOrEqual(MAX_OPS_BYTES);
+      expect(lerOps(l)).not.toBeNull();
+    }
+  });
+
+  it(`'del' com mais de ${MAX_IDS_DEL} ids (Ctrl+A + Delete) vai em pedaços`, () => {
+    const ids = Array.from({ length: 1234 }, (_, i) => `a:${i}`);
+    expect(lerOps([{ t: 'del', ids }])).toBeNull();
+    const lotes = emLotes([{ t: 'del', ids }]);
+    expect(lotes.flat().map(o => (o as { ids: string[] }).ids.length)).toEqual([500, 500, 234]);
+    expect(lotes.flat().flatMap(o => (o as { ids: string[] }).ids)).toEqual(ids);
+    for (const l of lotes) expect(lerOps(l)).not.toBeNull();
+  });
+});
+
+describe('QuadroGuardado: o quadro no host, só o último estado de cada objeto', () => {
+  it("'mod' substitui o 'add'; 'del' e 'limpar' tiram (a lista não cresce com cada mudança)", () => {
+    const q = new QuadroGuardado();
+    q.aplicar([add('a:1'), add('a:2'), add('a:3')]);
+    for (let i = 0; i < 50; i++) q.aplicar([{ t: 'mod', id: 'a:1', obj: { ...traco, left: i } }]);
+    q.aplicar([{ t: 'del', ids: ['a:2'] }]);
+    expect(q.tamanho).toBe(2);
+    expect(q.lista()).toEqual([{ t: 'limpar' }, { t: 'add', id: 'a:1', obj: { ...traco, left: 49 } }, add('a:3')]);
+    q.aplicar([{ t: 'limpar' }, add('a:4')]);
+    expect(q.lista()).toEqual([{ t: 'limpar' }, add('a:4')]);
+  });
+
+  it('a lista inteira começa com limpar (o aparelho tira o que era dos outros e foi apagado) e filtra pelo autor', () => {
+    const q = new QuadroGuardado();
+    q.aplicar([add('ana:x:1'), add('bia:y:1'), add('ana:x:2')]);
+    expect(q.lista('ana:')).toEqual([{ t: 'limpar' }, add('ana:x:1'), add('ana:x:2')]);
+    expect(q.lista('caio:')).toEqual([{ t: 'limpar' }]);
+    expect(new QuadroGuardado().lista()).toEqual([{ t: 'limpar' }]);
+  });
+
+  it('limite de objetos: o novo além dele fica de fora, mas mudar ou apagar um que existe vale', () => {
+    const q = new QuadroGuardado(3);
+    expect(q.aplicar([add('a:1'), add('a:2'), add('a:3'), add('a:4')])).toEqual([add('a:1'), add('a:2'), add('a:3')]);
+    expect(q.aplicar([{ t: 'mod', id: 'a:1', obj: { ...traco, left: 5 } }])).toHaveLength(1);
+    q.aplicar([{ t: 'del', ids: ['a:2'] }]);
+    expect(q.aplicar([add('a:4')])).toEqual([add('a:4')]);
+    expect(q.tamanho).toBe(3);
+  });
+
+  it('muitas operações num quadro de poucos objetos não esbarram no limite (antes eram contadas as operações)', () => {
+    const q = new QuadroGuardado(10);
+    for (let i = 0; i < 1000; i++) q.aplicar([{ t: 'mod', id: `a:${i % 5}`, obj: { ...traco, left: i } }]);
+    expect(q.aplicar([add('a:novo')])).toHaveLength(1);
+    expect(q.tamanho).toBe(6);
+  });
+
+  it('substituir: os objetos do autor passam a ser os mandados; volta só a diferença (apagados e mudados)', () => {
+    const q = new QuadroGuardado();
+    q.aplicar([add('ana:x:1'), add('ana:x:2'), add('ana:x:3'), add('bia:y:1')]);
+    // a Ana voltou: apagou o 2, mudou o 3 e fez o 4 com a conexão fora (o 1 ficou igual)
+    const dif = q.substituir('ana:', [add('ana:x:1'), add('ana:x:3', { left: 9 }), add('ana:x:4'), add('bia:y:1', { left: 7 })]);
+    expect(dif).toEqual([{ t: 'del', ids: ['ana:x:2'] }, add('ana:x:3', { left: 9 }), add('ana:x:4')]);
+    // o da Bia não muda (só os do autor contam)
+    expect(q.lista()).toEqual([{ t: 'limpar' }, add('ana:x:1'), add('ana:x:3', { left: 9 }), add('bia:y:1'), add('ana:x:4')]);
+    // nada mudou: nada volta; quadro dele vazio: apaga tudo que era dele
+    expect(q.substituir('ana:', [add('ana:x:1'), add('ana:x:3', { left: 9 }), add('ana:x:4')])).toEqual([]);
+    expect(q.substituir('ana:', [])).toEqual([{ t: 'del', ids: ['ana:x:1', 'ana:x:3', 'ana:x:4'] }]);
+    expect(q.lista()).toEqual([{ t: 'limpar' }, add('bia:y:1')]);
   });
 });

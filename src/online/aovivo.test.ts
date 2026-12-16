@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { makeList, mulberry32 } from '../core/test-helpers';
 import type { Item } from '../types';
-import { AV_PADRAO, AV_REVELAR_MS, AV_RODADAS, avaliarChute, avPodeDesenhar, avSettings, canalAoVivo, normalNome } from './aovivo';
+import { AV_PADRAO, AV_REVELAR_MS, AV_RODADAS, avaliarChute, avLetrasAbertas, avPodeDesenhar, avSettings, canalAoVivo, normalNome } from './aovivo';
 import { parseClientMsg, parseHostMsg } from './protocol';
 import { createRoom, DEFAULT_CONFIG, reduce } from './room';
 import type { Action, AoVivoGame, AoVivoView, Ctx, OnlineConfig, RoomState } from './types';
@@ -29,6 +29,8 @@ const LISTS: Record<string, Item[] | null> = deepFreeze({
   mew: [{ name: 'Mew', img: 'img/mew.png' }],
   // nome de 2 letras (como Vi, do LoL)
   vi: [{ name: 'Vi', img: 'img/vi.png' }],
+  // um nome que é o começo do outro: o sorteado pode ser qualquer um
+  porygon: [{ name: 'Porygon', img: 'img/p.png' }, { name: 'Porygon-Z', img: 'img/pz.png' }],
 });
 const ALVO = 'Charizard';
 
@@ -106,13 +108,63 @@ describe('avaliarChute', () => {
     expect(avaliarChute('Pikac', 'Pikachu')).toBe('errado'); // 7 letras: duas já é errado
     expect(avaliarChute('flabeb', 'Flabébé')).toBe('quase');
     expect(avaliarChute('Abr', 'Abra')).toBe('quase'); // 4 letras ainda tem quase
+    expect(avaliarChute('Pikahcu', 'Pikachu')).toBe('quase'); // duas vizinhas trocadas contam como uma
+    expect(avaliarChute('Pkiahcu', 'Pikachu')).toBe('errado'); // duas trocas, 7 letras
   });
 
-  it('nunca quase em nome com menos de 4 letras', () => {
+  it('nome com menos de 4 letras: quase só se o nome aparece inteiro no chute (letra trocada ou faltando é errado)', () => {
     expect(avaliarChute('Me', 'Mew')).toBe('errado');
-    expect(avaliarChute('Mewe', 'Mew')).toBe('errado');
     expect(avaliarChute('Muc', 'Muk')).toBe('errado');
     expect(avaliarChute('mew', 'Mew')).toBe('certo');
+    expect(avaliarChute('Mewe', 'Mew')).toBe('quase');
+    expect(avaliarChute('mewww', 'Mew')).toBe('quase');
+    // nome de 2 letras não conta dentro de outra palavra ("vivo" não é quase do "Vi")
+    expect(avaliarChute('vivo', 'Vi')).toBe('errado');
+  });
+
+  it('errou mas o nome aparece no chute (letras a mais, junto de outra palavra, numa frase): quase, nunca pra todos', () => {
+    const casos: [string, string][] = [
+      ['pikachuuu', 'Pikachu'],
+      ['é o pikachuu', 'Pikachu'],
+      ['acho q é charizar', 'Charizard'],
+      ['megacharizard', 'Charizard'],
+      ['MEGA CHARIZARDX', 'Charizard'],
+      ['mewww', 'Mew'],
+      ['agumonnn', 'Agumon'],
+      ['será que é o pikahcu?', 'Pikachu'],
+      ['mr mimee', 'Mr. Mime'],
+    ];
+    for (const [chute, nome] of casos) expect(avaliarChute(chute, nome), `${chute} / ${nome}`).toBe('quase');
+    // longe do nome continua errado (e aparece pra todos)
+    for (const chute of ['pikachu ou raichu', 'é um dragão laranja', 'charmander']) expect(avaliarChute(chute, 'Charizard'), chute).toBe('errado');
+  });
+
+  it('com a lista da franquia, outro personagem não conta como acerto (nem numa frase): vira quase', () => {
+    const lista = [{ name: 'Porygon' }, { name: 'Porygon-Z' }, { name: 'Porygon2' }, { name: 'Mime Jr.' }, { name: 'Mr. Mime' }, { name: 'Mime' },
+      { name: 'Star Platinum' }, { name: 'Star Platinum: The World' }, { name: 'Nidoran♀' }, { name: 'Nidoran♂' }];
+    const casos: [string, string][] = [
+      ['Porygon-Z', 'Porygon'],
+      ['porygon z', 'Porygon'],
+      ['é o porygon-z!', 'Porygon'],
+      ['Porygon2', 'Porygon'],
+      ['Mime Jr.', 'Mime'],
+      ['acho que é o mr. mime', 'Mime'],
+      ['Star Platinum: The World', 'Star Platinum'],
+      ['Nidoran♂', 'Nidoran♀'],
+    ];
+    for (const [chute, nome] of casos) {
+      // sem a lista, a regra da frase achava o nome dentro do outro
+      expect(avaliarChute(chute, nome, lista), `${chute} / ${nome}`).toBe('quase');
+    }
+    expect(avaliarChute('Porygon-Z', 'Porygon')).toBe('certo');
+    // o próprio nome (e frase com ele, e sem o símbolo) continua certo
+    for (const [chute, nome] of [['porygon', 'Porygon'], ['acho que é porygon', 'Porygon'], ['Porygon-Z', 'Porygon-Z'], ['porygon z', 'Porygon-Z'],
+      ['mime', 'Mime'], ['é o mime', 'Mime'], ['mr mime', 'Mr. Mime'], ['Nidoran♀', 'Nidoran♀'], ['nidoran', 'Nidoran♀'],
+      ['star platinum!', 'Star Platinum']] as const) {
+      expect(avaliarChute(chute, nome, lista), `${chute} / ${nome}`).toBe('certo');
+    }
+    // lista vazia ou sem o outro: como antes
+    expect(avaliarChute('Porygon-Z', 'Porygon', [])).toBe('certo');
   });
 
   it('vazio ou só pontuação é errado', () => {
@@ -397,6 +449,9 @@ describe('revelar', () => {
     s = palpite(s, 'bia', ALVO);
     expect(G(s).acertos).toEqual([]);
     expect(G(s).msgs.at(-1)).toMatchObject({ de: 'bia', texto: '•••', tipo: 'chat' });
+    // o "quase" dele também sumiria do chute, mas vai pra todos como conversa: some
+    s = palpite(s, 'bia', 'charizarddd');
+    expect(G(s).msgs.at(-1)).toMatchObject({ de: 'bia', texto: '•••', tipo: 'chat' });
     s = palpite(s, 'ana', ALVO);
     expect(G(s).passo).toBe('revelar');
   });
@@ -465,7 +520,43 @@ describe('visão', () => {
   });
 });
 
+describe('chute com outro personagem da franquia', () => {
+  it('"Porygon-Z" pro Porygon (ou o contrário) não pontua: é quase, só quem chutou vê', () => {
+    const s0 = started(['Ana'], { frs: ['porygon'] });
+    const alvo = G(s0).alvo.name;
+    const outro = alvo === 'Porygon' ? 'Porygon-Z' : 'Porygon';
+    const s = palpite(s0, 'ana', outro);
+    expect(G(s).acertos).toEqual([]);
+    expect(G(s).msgs.at(-1)).toMatchObject({ de: 'ana', texto: outro, tipo: 'quase' });
+    expect(V(s, 'h').msgs.some(m => m.texto === outro)).toBe(false);
+    expect(G(palpite(s, 'ana', alvo)).acertos).toHaveLength(1);
+  });
+});
+
+describe('dica pelo relógio do host', () => {
+  it('avLetrasAbertas: 0 antes da metade; muda na metade, em 70% e em 85% (o host manda o estado de novo nessas horas)', () => {
+    const s = started(['Ana'], { tempo: 100 });
+    const g = G(s);
+    const n = (seg: number) => avLetrasAbertas(g, now + seg * 1000);
+    expect([0, 49.9, 50, 69.9, 70, 84.9, 85, 100].map(n)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    // é o que a visão mostra
+    expect(fichas(V(s, 'ana', now + 70_000).dica).filter(c => c !== '_')).toHaveLength(2);
+    expect(avLetrasAbertas(G(started(['Ana'], { tempo: 100, dicas: false })), now + 99_000)).toBe(0);
+  });
+});
+
 describe('avPodeDesenhar', () => {
+  it('logo depois da revelação (atrasado), o traço que estava no meio ainda vale; na próxima vez, não', () => {
+    let s = started();
+    s = R(s, { type: 'skip' });
+    expect(G(s).passo).toBe('revelar');
+    expect(avPodeDesenhar(s, 'h', canalAoVivo(1))).toBe(false);
+    expect(avPodeDesenhar(s, 'h', canalAoVivo(1), true)).toBe(true);
+    expect(avPodeDesenhar(s, 'ana', canalAoVivo(1), true)).toBe(false);
+    s = R(s, { type: 'next' });
+    expect(avPodeDesenhar(s, 'h', canalAoVivo(1), true)).toBe(false);
+  });
+
   it('só o desenhista da vez, só no canal do turno e só enquanto desenha', () => {
     expect(canalAoVivo(3)).toBe('av:3');
     let s = started();

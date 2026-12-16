@@ -15,12 +15,12 @@ import type { CustomOp } from '../customs/types';
 import { fontesCarregadas, pedirGrupo } from '../adivinha/dados';
 import { grupoDe } from '../adivinha/grupos';
 import { DES_GRACA_MS } from './desenho';
-import { guardarArtes, limparArtes } from './artes';
-import { avPodeDesenhar, canalAoVivo } from './aovivo';
-import { canalPartes, ptMostraTracos, ptPodeDesenhar } from './partes';
+import { guardarArtes, guardarMontado, isDataImg, limparArtes } from './artes';
+import { avLetrasAbertas, avPodeDesenhar, canalAoVivo } from './aovivo';
+import { canalPartes, ptFiltrarOps, ptMostraTracos, ptPodeDesenhar } from './partes';
 import { TEL_GRACA_MS, telChaveDoEnvio, telImagensPara } from './telefone';
 import { PT_GRACA_MS } from './partes';
-import { MAX_OPS_QUADRO, type OpQuadro } from './ops';
+import { QuadroGuardado, emLotes, type OpQuadro } from './ops';
 import { esquecerTracos, limparTracos, receberTracos } from './tracos';
 import { filtroDaSala, limparFiltrosDaConfig } from './filtros';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
@@ -188,10 +188,37 @@ function mandarDesenhos() {
 }
 
 // ---------- Ao vivo e Monstro em partes: traços dos quadros compartilhados ----------
-/** operações de cada canal (quadro), pra quem entra no meio e pra revelação do Monstro sem "ao vivo" */
-const tracosHost = new Map<string, OpQuadro[]>();
+/** cada quadro (canal) como está agora, pra quem entra no meio ou volta e pra revelação do Monstro sem "ao vivo" */
+const tracosHost = new Map<string, QuadroGuardado>();
 /** canais cujos traços já foram mandados inteiros a todos (Monstro sem "ao vivo", na revelação) */
 const tracosRevelados = new Set<string>();
+/** quando cada quadro foi revelado (Date.now): o traço que estava no meio chega logo depois e ainda vale */
+const revelacoes = new Map<string, number>();
+/** margem pro traço que estava no meio na hora da revelação (fechado pelo quadro de quem desenhava) */
+const TRACO_ATRASADO_MS = 3000;
+/** Monstro em partes: a imagem do monstro montado de cada rodada (exportada pelo quadro do host), pela chave da rodada */
+const montadosHost = new Map<string, string>();
+/** Ao vivo: a dica que o relógio já mandou (vez, troca e letras abertas), pra mandar o estado de novo quando muda */
+let dicaMandada = '';
+/** Manda operações em lotes que cabem numa mensagem ('del' grande em pedaços). */
+function mandarOps(link: Link, canal: string, ops: readonly OpQuadro[]) {
+  for (const lote of emLotes(ops)) send(link, { t: 'ops', canal, ops: lote });
+}
+/** Manda a lista inteira de um quadro: o primeiro lote substitui a do aparelho (`tudo`), os outros juntam. */
+function mandarTudo(link: Link, canal: string, ops: readonly OpQuadro[]) {
+  const lotes = emLotes(ops);
+  if (!lotes.length) lotes.push([]);
+  lotes.forEach((lote, i) => send(link, { t: 'ops', canal, ops: lote, ...(i === 0 ? { tudo: true } : {}) }));
+}
+/** O quadro guardado de um canal (cria vazio). */
+function quadroHost(canal: string): QuadroGuardado {
+  let q = tracosHost.get(canal);
+  if (!q) {
+    q = new QuadroGuardado();
+    tracosHost.set(canal, q);
+  }
+  return q;
+}
 /** O jogo de Ao vivo, Telefone ou Monstro em andamento: sozinho, ou como a partida da vez do Desenho. */
 function jogoAtual() {
   const g = room?.game;
@@ -208,18 +235,27 @@ function tracosVisiveis(_canal: string): boolean {
   if (g?.mode === 'partes') return ptMostraTracos(g);
   return false;
 }
-/** Traços de um jogador (ou do host): só se ele pode desenhar nesse canal agora; guarda e repassa. */
-function receberOps(pid: string, canal: string, ops: OpQuadro[]) {
+/**
+ * Traços de um jogador (ou do host): só se ele pode desenhar nesse canal agora (ou acabou de ser revelado: o traço
+ * que estava no meio); guarda e repassa. No Monstro, só os objetos dele, na área dele. `tudo`: os objetos inteiros
+ * dele (voltou depois de cair): substituem os que o host tinha, e a diferença vai pra todos, ele inclusive (o
+ * aparelho dele recebeu ao voltar a lista do host, que podia estar velha).
+ */
+function receberOps(pid: string, canal: string, ops: OpQuadro[], tudo = false) {
   const sala = salaAtual();
   if (!room || !sala) return;
-  if (!avPodeDesenhar(sala, pid, canal) && !ptPodeDesenhar(sala, pid, canal)) return;
-  const lista = tracosHost.get(canal) ?? [];
-  if (lista.length + ops.length > MAX_OPS_QUADRO) return;
-  lista.push(...ops);
-  tracosHost.set(canal, lista);
-  if (!tracosVisiveis(canal)) return;
-  if (pid !== room.hostId) receberTracos(canal, ops);
-  for (const [id, link] of links) if (id !== pid) send(link, { t: 'ops', canal, ops });
+  const revelou = revelacoes.get(canal);
+  const atrasado = revelou !== undefined && Date.now() - revelou <= TRACO_ATRASADO_MS;
+  if (!avPodeDesenhar(sala, pid, canal, atrasado) && !ptPodeDesenhar(sala, pid, canal, atrasado)) return;
+  const g = jogoAtual();
+  const validas = g?.mode === 'partes' ? ptFiltrarOps(g, pid, ops) : ops;
+  const quadro = quadroHost(canal);
+  const repassar = tudo ? quadro.substituir(`${pid}:`, validas) : quadro.aplicar(validas);
+  if (!repassar.length) return;
+  const visivel = tracosVisiveis(canal);
+  // o host desenha no próprio quadro: o que é dele já está lá
+  if (visivel && pid !== room.hostId) receberTracos(canal, repassar);
+  for (const [id, link] of links) if (id === pid ? tudo : visivel) mandarOps(link, canal, repassar);
 }
 /** Monstro sem "ao vivo": na revelação, todos recebem o quadro inteiro, uma vez. */
 function revelarTracos() {
@@ -228,9 +264,35 @@ function revelarTracos() {
   const canal = canalPartes(g.rodada, g.base, g.trocas);
   if (tracosRevelados.has(canal)) return;
   tracosRevelados.add(canal);
-  const ops = tracosHost.get(canal) ?? [];
+  const ops = quadroHost(canal).lista();
   receberTracos(canal, ops, true);
-  for (const link of links.values()) send(link, { t: 'ops', canal, ops, tudo: true });
+  for (const link of links.values()) mandarTudo(link, canal, ops);
+}
+/** Anota quando o quadro da vez (rodada) foi revelado. */
+function marcarRevelacao() {
+  if (!room) return;
+  const g = jogoDe(room), q = quadroDe(room);
+  if (q && (g?.mode === 'aovivo' || g?.mode === 'partes') && g.passo === 'revelar' && !revelacoes.has(q.canal)) revelacoes.set(q.canal, Date.now());
+}
+/**
+ * Quem entra ou volta: o quadro da vez como está agora, se já pode ver; no Monstro escondido, só os traços dele (ele
+ * recarregou a página e o quadro voltou em branco). E as imagens dos monstros montados deste Monstro.
+ */
+function mandarQuadrosPraQuemEntra(link: Link, pid: string) {
+  if (!room) return;
+  const q = quadroDe(room), jg = jogoDe(room);
+  // no fim do Ao vivo ou do Monstro não tem quadro na tela
+  if (q && (jg?.mode === 'aovivo' || jg?.mode === 'partes') && jg.passo !== 'fim') {
+    const quadro = tracosHost.get(q.canal);
+    if (tracosVisiveis(q.canal) || tracosRevelados.has(q.canal)) mandarTudo(link, q.canal, quadro?.lista() ?? [{ t: 'limpar' }]);
+    else {
+      const meus = quadro?.lista(`${pid}:`) ?? [];
+      if (meus.length > 1) mandarTudo(link, q.canal, meus);
+    }
+  }
+  const g = jogoAtual();
+  if (g?.mode !== 'partes') return;
+  for (const [chave, data] of montadosHost) if (chave.startsWith(`${g.base}pt:`)) send(link, { t: 'montado', chave, data });
 }
 
 // ---------- Telefone: cada desenho vai só pra quem precisa (e pra todos na apresentação) ----------
@@ -284,6 +346,7 @@ function mandarImagensTel() {
 
 function broadcast() {
   if (!room) return;
+  marcarRevelacao();
   mandarDesenhos();
   revelarTracos();
   mandarImagensTel();
@@ -318,10 +381,12 @@ function quadroDe(s: RoomState): { vez: string; canal: string } | null {
 function esquecerTrocados(antes: RoomState, depois: RoomState) {
   if (antes === depois) return;
   const qa = quadroDe(antes), qd = quadroDe(depois);
-  if (qa && qd && qa.vez === qd.vez && qa.canal !== qd.canal) {
+  // o quadro passou pra outro canal (personagem trocado, vez ou rodada nova, a partida acabou): o antigo sai do host
+  if (qa && qa.canal !== qd?.canal) {
     tracosHost.delete(qa.canal);
     tracosRevelados.delete(qa.canal);
-    esquecerTracos(qa.canal);
+    revelacoes.delete(qa.canal);
+    if (qd && qa.vez === qd.vez) esquecerTracos(qa.canal);
   }
   const a = antes.game, d = depois.game;
   if (a?.mode === 'desenho' && d?.mode === 'desenho' && a.partida === d.partida && d.trocas > a.trocas) {
@@ -353,8 +418,8 @@ function acceptLink(link: Link) {
       send(link, { t: 'customs', list: customs.getMine() });
       // Desenho: quem entra ou volta recebe as imagens das partidas que já foram pra votação
       for (const [partida, lista] of pacotesPraQuemEntra()) send(link, { t: 'desenhos', partida, lista });
-      // Ao vivo e Monstro: o quadro como está agora (se já pode ver); Telefone: as imagens de novo
-      for (const [canal, ops] of tracosHost) if (tracosVisiveis(canal) || tracosRevelados.has(canal)) send(link, { t: 'ops', canal, ops, tudo: true });
+      // Ao vivo e Monstro: o quadro da vez e os monstros montados; Telefone: as imagens de novo
+      mandarQuadrosPraQuemEntra(link, pid);
       telMandadas.delete(pid);
       dispatch({ type: 'join', id: pid, name });
       return;
@@ -367,7 +432,7 @@ function acceptLink(link: Link) {
     else if (msg.t === 'desenho') receberDesenho(pid, msg.partida, msg.data, msg.troca);
     else if (msg.t === 'votoDesenho') dispatch({ type: 'votoDesenho', id: pid, partida: msg.partida, chave: msg.chave });
     else if (msg.t === 'chat') dispatch({ type: 'chat', id: pid, texto: msg.texto });
-    else if (msg.t === 'ops') receberOps(pid, msg.canal, msg.ops);
+    else if (msg.t === 'ops') receberOps(pid, msg.canal, msg.ops, msg.tudo === true);
     else if (msg.t === 'palpite') dispatch({ type: 'palpite', id: pid, turno: msg.turno, texto: msg.texto });
     else if (msg.t === 'telefone') receberTelefone(pid, msg.etapa, msg.texto, msg.data, msg.troca);
     else if (msg.t === 'pronto') dispatch({ type: 'pronto', id: pid, rodada: msg.rodada, pronto: msg.pronto });
@@ -430,6 +495,16 @@ export async function hostRoom(name: string) {
     if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
     if (sub?.mode === 'telefone' && sub.passo === 'jogando' && sub.prazo > 0 && Date.now() >= sub.prazo + TEL_GRACA_MS) dispatch({ type: 'tempo' });
     if (sub?.mode === 'partes' && sub.passo === 'desenhar' && sub.prazo > 0 && Date.now() >= sub.prazo + PT_GRACA_MS) dispatch({ type: 'tempo' });
+    // Ao vivo: a dica é calculada na visão; quando uma letra nova aparece, todos recebem o estado de novo
+    const av = jogoAtual();
+    if (av?.mode === 'aovivo' && av.passo === 'desenhar') {
+      const n = avLetrasAbertas(av, Date.now());
+      const k = `${av.base}${av.turno}:${av.trocas}:${n}`;
+      if (k !== dicaMandada) {
+        dicaMandada = k;
+        if (n > 0) broadcast();
+      }
+    }
     if (g?.mode === 'desenho') {
       const agora = Date.now();
       if ((g.passo === 'olhar' && agora >= g.prazo) ||
@@ -440,7 +515,8 @@ export async function hostRoom(name: string) {
 }
 
 function limparDesenhosAoVivo() {
-  tracosHost.clear(); tracosRevelados.clear(); imagensTel.clear(); telMandadas.clear();
+  tracosHost.clear(); tracosRevelados.clear(); revelacoes.clear(); montadosHost.clear(); imagensTel.clear(); telMandadas.clear();
+  dicaMandada = '';
   limparTracos(); limparArtes();
 }
 
@@ -496,6 +572,17 @@ let clientTimer: ReturnType<typeof setInterval> | null = null;
 let lastHostMsg = 0;
 let retrying = false;
 let leaving = false;
+/** a conexão caiu e está voltando: o próximo 'welcome' é de uma volta (a tela manda o quadro de novo) */
+let voltando = false;
+const aoVoltarSubs = new Set<() => void>();
+/**
+ * Avisa quando o jogador volta depois de a conexão cair, na hora do 'welcome': antes de chegar qualquer coisa do host
+ * (a tela tira dali o retrato do próprio quadro e manda pro host).
+ */
+export function aoVoltar(fn: () => void): () => void {
+  aoVoltarSubs.add(fn);
+  return () => { aoVoltarSubs.delete(fn); };
+}
 
 function clientSend(msg: ClientMsg) { if (link) { try { link.send(msg); } catch { /* caiu */ } } }
 
@@ -508,10 +595,19 @@ async function connect(code: string): Promise<void> {
     if (!msg || link !== l) return;
     lastHostMsg = Date.now();
     switch (msg.t) {
-      case 'welcome': break;
+      case 'welcome':
+        // o host manda de novo o que vale agora (imagens, quadros): o que ficou de antes sai, inclusive de um jogo que
+        // acabou enquanto a conexão estava fora
+        limparArtes(); limparTracos();
+        if (voltando) {
+          voltando = false;
+          for (const fn of Array.from(aoVoltarSubs)) fn();
+        }
+        break;
       case 'customs': customs.setRoom(msg.list); break;
       case 'desenhos': guardarArtes(msg.partida, msg.lista); break;
       case 'ops': receberTracos(msg.canal, msg.ops, msg.tudo === true); break;
+      case 'montado': guardarMontado(msg.chave, msg.data); break;
       case 'state':
         // de volta ao lobby: traços e imagens do jogo que acabou saem (o próximo recomeça o nº da partida e os canais)
         if (!msg.view.game) { limparArtes(); limparTracos(); }
@@ -546,6 +642,7 @@ function finish(ended: string, error = '') {
 async function lost() {
   if (retrying) return;
   retrying = true;
+  voltando = true;
   online.banner = 'A conexão com o host caiu. Tentando reconectar…'; emit();
   let ultimo: unknown = null;
   for (let i = 0; i < T.tries && !leaving && !link; i++) {
@@ -570,7 +667,7 @@ export async function joinRoom(code: string, name: string) {
   if (c.length !== 4) { online.error = 'O código da sala tem 4 letras.'; emit(); return; }
   if (!nome) { online.error = 'Escolha um apelido.'; emit(); return; }
   online.code = c; online.name = nome; ls.set(NAME_KEY, nome);
-  online.stage = 'conectando'; online.error = ''; online.ended = ''; online.banner = ''; leaving = false; emit();
+  online.stage = 'conectando'; online.error = ''; online.ended = ''; online.banner = ''; leaving = false; voltando = false; emit();
   try { await connect(c); } catch (e) {
     online.stage = 'fora'; online.error = errorText(e, c); emit(); return;
   }
@@ -616,7 +713,27 @@ export const player = {
   ops: (canal: string, ops: OpQuadro[]) => {
     if (!ops.length) return;
     if (online.stage === 'host' && room) receberOps(room.hostId, canal, ops);
-    else clientSend({ t: 'ops', canal, ops });
+    else for (const lote of emLotes(ops)) clientSend({ t: 'ops', canal, ops: lote });
+  },
+  /**
+   * Ao vivo e Monstro em partes: voltei depois de a conexão cair; os meus objetos inteiros deste quadro (o que eu fiz
+   * ou apaguei com a conexão fora não chegou). O host troca os meus objetos por estes. O primeiro lote leva `tudo`.
+   */
+  quadroInteiro: (canal: string, ops: OpQuadro[]) => {
+    if (online.stage === 'host') return;
+    const lotes = emLotes(ops);
+    if (!lotes.length) lotes.push([]);
+    lotes.forEach((lote, i) => clientSend({ t: 'ops', canal, ops: lote, ...(i === 0 ? { tudo: true } : {}) }));
+  },
+  /**
+   * Monstro em partes: a imagem do monstro montado de uma rodada, exportada do meu quadro na revelação. Cada aparelho
+   * guarda a sua; a do host vai pra todos e pra quem entrar depois (galeria do fim).
+   */
+  montado: (chave: string, data: string) => {
+    guardarMontado(chave, data);
+    if (online.stage !== 'host' || !room || !isDataImg(data)) return;
+    montadosHost.set(chave, data);
+    for (const link of links.values()) send(link, { t: 'montado', chave, data });
   },
   /** Ao vivo: chute ou conversa */
   palpite: (turno: number, texto: string) => {

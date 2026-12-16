@@ -141,7 +141,9 @@ export function startDesenho(s: RoomState, ctx: Ctx, io: DesIO): boolean {
   const falta = cfg.frs.find(k => !ctx.lists[k]?.length);
   if (falta !== undefined) return aviso(`Lista de ${io.label(falta)} ainda não carregou.`);
   if (online(s).length < DES_MIN_JOGADORES) return aviso(`O Desenho precisa de pelo menos ${DES_MIN_JOGADORES} jogadores no ar.`);
+  s.jogos = (s.jogos ?? 0) + 1;
   const g: DesenhoGame = {
+    jogo: s.jogos,
     mode: 'desenho', frs: cfg.frs, tipos: cfg.tipos, rodadas: cfg.rodadas, tempo: cfg.tempo, olhar: cfg.olhar,
     partida: 1, tipo: cfg.tipos[0] as TipoDesenho, passo: 'desenhar', alvo: null as unknown as Entry, narrador: null,
     ordem: s.players.map(p => p.id), ultimoNarrador: null, prazo: 0, encerrando: false, enviados: {}, chaves: {}, ordemQuadros: [],
@@ -224,10 +226,13 @@ function iniciarSub(s: RoomState, g: DesenhoGame, ctx: Ctx, io: DesIO) {
     coroar(g, null, 'nenhum');
     return;
   }
+  // do 2º jogo da sala em diante, o canal leva também o nº do jogo: quem estava fora quando o host voltou ao lobby não
+  // mistura os quadros (nem as imagens dos monstros) do jogo anterior com os deste, que teriam o mesmo canal
+  const base = `${(g.jogo ?? 1) > 1 ? `j${g.jogo}-` : ''}d${g.partida}-`;
   if (sub.mode === 'aovivo') {
-    sub.base = `d${g.partida}-`;
+    sub.base = base;
     sub.placar = { ...g.placar };
-  } else if (sub.mode === 'partes') sub.base = `d${g.partida}-`;
+  } else if (sub.mode === 'partes') sub.base = base;
   else sub.lote = g.partida;
   g.sub = sub;
   g.passo = 'sub';

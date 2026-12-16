@@ -92,9 +92,12 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - **Ao vivo** (`src/online/aovivo.ts`, `src/modes/online/AoVivo.tsx`): na vez de cada um (cada rodada, todo mundo
   desenha uma vez), o host sorteia um personagem; quem desenha vê o nome e a imagem, os outros veem os traços chegando
   ao vivo e chutam o nome. Acerto vale 10, 8, 6... até 4 (quanto antes, mais) e o desenhista ganha 2 por acerto. Chute
-  errado aparece pra todos, o certo aparece sem o nome, "quase" (1 ou 2 letras de diferença) só pra quem chutou, e frase
-  com o nome inteiro conta como acerto. Quem já sabe conversa só com quem também sabe. Dicas: letras aparecem com o
-  tempo (opcional). Acaba a vez quando todos acertam ou o tempo acaba; mostra quem era por 5 s e segue sozinho.
+  errado aparece pra todos, o certo aparece sem o nome, e frase com o nome inteiro conta como acerto. "Quase" só quem
+  chutou vê: 1 ou 2 letras de diferença (no chute ou numa palavra dele) ou o nome dentro do chute ("pikachuuu",
+  "megacharizard"), pra não entregar a resposta. Outro personagem da franquia não conta como acerto ("Porygon-Z" pro
+  Porygon, "Mime Jr." pro Mime; a conferência usa a lista inteira, sem o filtro). Quem já sabe conversa só com quem
+  também sabe. Dicas: letras aparecem com o tempo (opcional; o host manda o estado de novo quando uma letra abre).
+  Acaba a vez quando todos acertam ou o tempo acaba; mostra quem era por 5 s e segue sozinho.
 - **Telefone sem fio** (`src/online/telefone.ts`, `src/modes/online/Telefone.tsx`): cada jogador começa uma corrente
   desenhando um personagem sorteado; o desenho vai pro próximo, que escreve o que acha que é; o seguinte desenha esse
   texto; e assim até a corrente passar por todo mundo. No fim, o host mostra cada corrente passo a passo. Cada desenho
@@ -107,11 +110,20 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   tantas áreas quanto jogadores no ar, sem sobrar pedaço (2: metades; 3: faixas; 4: 2×2; 5: 2 + 3...); cada um vê só o
   recorte dele e desenha na sua área de um quadro compartilhado (fora da área não pinta). Com "ao vivo", os traços dos
   outros aparecem na hora; sem, só na revelação. Quando todos terminam (ou o tempo acaba), o monstro montado aparece ao
-  lado do original; no fim, a galeria de todas as rodadas.
+  lado do original; no fim, a galeria de todas as rodadas. A imagem do monstro montado sai do quadro do host na
+  revelação e vai pra todos (mensagem `montado`), inclusive quem entra depois ou recarrega a página.
 - Os traços ao vivo (Ao vivo e Monstro) viajam como operações do quadro (`src/online/ops.ts`): o host confere (só
-  objetos de desenho conhecidos, imagem só embutida, nada de padrão nem filtro) e repassa, sem guardar no estado da
-  sala; cada aparelho junta as do canal em `src/online/tracos.ts` e o quadro aplica (`src/modes/online/quadroVivo.ts`).
-  Quem entra no meio recebe o quadro inteiro.
+  objetos de desenho conhecidos, imagem só embutida, nada de padrão nem filtro; no Monstro, só os objetos do próprio
+  jogador, com o recorte da área dele, e nada de limpar o quadro de todos) e repassa, sem guardar no estado da sala;
+  cada aparelho junta as do canal em `src/online/tracos.ts` e o quadro aplica (`src/modes/online/quadroVivo.ts`).
+  - O host guarda cada quadro só com o último estado de cada objeto (`QuadroGuardado`) e manda listas grandes em lotes
+    que cabem numa mensagem (`emLotes`: até 200 operações e 600 mil caracteres; 'del' com muitos ids em pedaços).
+  - Quem entra no meio recebe o quadro da vez inteiro; no Monstro sem "ao vivo", quem recarrega recebe só a própria
+    parte. Quem cai e volta manda o próprio quadro de novo (o que fez ou apagou com a conexão fora), e o host repassa a
+    diferença. O traço que estava no meio na hora da revelação ainda vale por uns segundos.
+  - Do 2º jogo da sala em diante, o canal leva o nº do jogo (`j2-d1-pt:1`): quem estava fora quando o host voltou ao
+    lobby não mistura o quadro do jogo anterior. Ao (re)entrar, o aparelho esquece traços e imagens e o host manda de
+    novo o que vale.
 
 ### Filtro por franquia (Desenho, Campeonato, Draft e Ranking)
 

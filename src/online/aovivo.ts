@@ -1,7 +1,8 @@
 // Ao vivo (só online): na vez de cada um, o host sorteia um personagem; quem desenha vê o nome e a imagem, os outros
 // veem os traços chegando ao vivo (pelo canal de operações do quadro, fora do estado da sala) e chutam o nome.
 // Acertou: pontos (quanto antes, mais: 10, 8, 6... até 4) e o desenhista ganha 2 por acerto. O chute certo não
-// aparece pra ninguém; chute errado aparece pra todos; "quase" (uma ou duas letras de diferença) só pra quem chutou.
+// aparece pra ninguém; chute errado aparece pra todos; "quase" (uma ou duas letras de diferença, ou o nome no meio do
+// chute) só pra quem chutou.
 // Quem já acertou (e o desenhista) conversa só entre si. A vez acaba quando todos acertam ou o tempo acaba; aí mostra
 // quem era por alguns segundos e passa pro próximo sozinho. Enquanto ninguém acertou, quem desenha pode trocar o
 // personagem (trocas.ts): quadro novo pra todos (outro canal), dica e tempo da vez do começo.
@@ -51,42 +52,83 @@ function formasDoNome(nome: string): string[] {
   const sem = normalNome(nome.replace(/\([^)]*\)/g, ''));
   return [...new Set([inteiro, sem].filter(Boolean))];
 }
-/** Distância de edição (até um limite, pra não gastar à toa). */
+/** Distância de edição, com duas letras vizinhas trocadas valendo uma ("pikahcu"), até um limite (pra não gastar à toa). */
 function distancia(a: string, b: string, limite = 3): number {
   if (Math.abs(a.length - b.length) > limite) return limite + 1;
+  let antes: number[] = [];
   let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const atual = [i];
     let menor = i;
     for (let j = 1; j <= b.length; j++) {
-      const v = Math.min(ant[j]! + 1, atual[j - 1]! + 1, ant[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      let v = Math.min(ant[j]! + 1, atual[j - 1]! + 1, ant[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, antes[j - 2]! + 1);
       atual.push(v);
       menor = Math.min(menor, v);
     }
     if (menor > limite) return limite + 1;
+    antes = ant;
     ant = atual;
   }
   return ant[b.length]!;
 }
+/** Pra comparar com outro nome exato: como normalNome, mas os símbolos ficam ("Nidoran♀" não é "Nidoran♂"). */
+const chaveNome = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\p{S}]/gu, '');
+/** Os nomes de uma lista da franquia, prontos pra comparar (a lista é grande e não muda: fica guardado). */
+const nomesDasListas = new WeakMap<readonly { name: string }[], { normais: Set<string>; chaves: Set<string> }>();
+function nomesDa(lista: readonly { name: string }[]) {
+  let n = nomesDasListas.get(lista);
+  if (!n) {
+    n = { normais: new Set(lista.flatMap(x => formasDoNome(x.name))), chaves: new Set(lista.map(x => chaveNome(x.name))) };
+    nomesDasListas.set(lista, n);
+  }
+  return n;
+}
+/** Quantas palavras vizinhas o chute junta no máximo, pra achar o nome numa frase. */
+const MAX_JUNTAS = 6;
+
 /**
- * O chute: 'certo', 'quase' (1 letra de diferença, ou 2 em nome comprido) ou 'errado'. Frase com o nome inteiro
- * ("acho que é charizard", "é o mr mime") também vale como certo: uma palavra do chute, ou uma sequência delas, é o
- * nome. Assim o chute com o nome nunca aparece pros outros (o que entregaria a resposta).
+ * O chute: 'certo', 'quase' (só quem chutou vê) ou 'errado' (aparece pra todos).
+ * - Certo: o nome, ou uma frase com o nome inteiro ("acho que é charizard", "é o mr mime"): uma palavra do chute, ou
+ *   uma sequência delas, é o nome. Com a lista da franquia (`lista`), outro personagem não conta: o chute que é
+ *   exatamente outro nome dela ("Porygon-Z" quando é o Porygon), ou a frase em que o nome faz parte de outro nome
+ *   ("é o porygon z", "mr mime" quando é o Mime).
+ * - Quase: não acertou, mas o nome aparece no chute ("pikachuuu", "é o pikachuu", "megacharizard"), ou o chute (ou
+ *   uma palavra dele, ou palavras vizinhas juntas) fica a uma letra do nome (duas, em nome comprido): mostrar pra
+ *   todos entregaria a resposta.
  */
-export function avaliarChute(chute: string, nome: string): 'certo' | 'quase' | 'errado' {
+export function avaliarChute(chute: string, nome: string, lista?: readonly { name: string }[] | null): 'certo' | 'quase' | 'errado' {
   const c = normalNome(chute);
   if (!c) return 'errado';
   const formas = formasDoNome(nome);
-  if (formas.includes(c)) return 'certo';
+  const outros = lista?.length ? nomesDa(lista) : null;
+  const k = chaveNome(chute);
+  const outroExato = !!outros && outros.chaves.has(k) && k !== chaveNome(nome) && k !== chaveNome(nome.replace(/\([^)]*\)/g, ''));
+  const ehOutro = (x: string) => !!outros && outros.normais.has(x) && !formas.includes(x);
   const palavras = chute.split(/[^\p{L}\p{N}]+/u).map(normalNome).filter(Boolean);
-  for (let i = 0; i < palavras.length; i++) {
-    let junto = '';
-    for (let j = i; j < palavras.length && junto.length < 64; j++) {
-      junto += palavras[j];
-      if (formas.includes(junto)) return 'certo';
+  const junto = (i: number, j: number) => palavras.slice(i, j + 1).join('');
+  /** o trecho i..j faz parte de um trecho maior (até 3 palavras pra cada lado) que é outro personagem */
+  const dentroDeOutro = (i: number, j: number) => {
+    if (!outros) return false;
+    for (let a = Math.max(0, i - 3); a <= i; a++) {
+      for (let b = j; b < Math.min(palavras.length, j + 4); b++) if ((a !== i || b !== j) && ehOutro(junto(a, b))) return true;
+    }
+    return false;
+  };
+  if (!outroExato) {
+    if (formas.includes(c)) return 'certo';
+    for (let i = 0; i < palavras.length; i++) {
+      for (let j = i; j < palavras.length && j - i < MAX_JUNTAS; j++) if (formas.includes(junto(i, j)) && !dentroDeOutro(i, j)) return 'certo';
     }
   }
-  return formas.some(f => f.length >= 4 && distancia(c, f, 2) <= (f.length >= 8 ? 2 : 1)) ? 'quase' : 'errado';
+  // errou: se o nome aparece no chute, ou quase (letra a mais, a menos ou trocada), só quem chutou vê
+  if (formas.some(f => f.length >= 3 && c.includes(f))) return 'quase';
+  const perto = (x: string) => formas.some(f => f.length >= 4 && distancia(x, f, 2) <= (f.length >= 8 ? 2 : 1));
+  if (perto(c)) return 'quase';
+  for (let i = 0; i < palavras.length; i++) {
+    for (let j = i; j < palavras.length && j - i < MAX_JUNTAS; j++) if (perto(junto(i, j))) return 'quase';
+  }
+  return 'errado';
 }
 
 const INVISIVEL = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
@@ -195,8 +237,11 @@ function revelar(g: AoVivoGame, ctx: Ctx) {
   msg(g, { de: '', nome: '', texto: `Era ${g.alvo.name}.`, tipo: 'chat' });
 }
 
-/** Chute ou conversa. Quem ainda não acertou chuta; quem já sabe (e o desenhista) conversa entre si. */
-export function avPalpite(s: RoomState, a: { id: string; turno: number; texto: string }, ctx: Ctx): boolean {
+/**
+ * Chute ou conversa. Quem ainda não acertou chuta; quem já sabe (e o desenhista) conversa entre si. `listas`: as da
+ * franquia inteira (sem o filtro da sala), pra outro personagem não contar como acerto.
+ */
+export function avPalpite(s: RoomState, a: { id: string; turno: number; texto: string }, ctx: Ctx, listas: Ctx['lists'] = ctx.lists): boolean {
   const g = jogo(s);
   const p = s.players.find(x => x.id === a.id);
   const texto = typeof a.texto === 'string' ? limparTexto(a.texto) : '';
@@ -209,12 +254,13 @@ export function avPalpite(s: RoomState, a: { id: string; turno: number; texto: s
     msg(g, { de: p.id, nome: p.name, texto, tipo: 'sabe' });
     return true;
   }
-  // quem entrou no meio da vez só assiste: a mensagem vai como conversa (e, se acertar o nome, ele some)
+  const lista = listas[g.alvo.fr] ?? null;
+  // quem entrou no meio da vez só assiste: a mensagem vai como conversa (e, se tiver o nome ou quase, ele some)
   if (!joga(g, p.id)) {
-    msg(g, { de: p.id, nome: p.name, texto: avaliarChute(texto, g.alvo.name) === 'certo' ? '•••' : texto, tipo: 'chat' });
+    msg(g, { de: p.id, nome: p.name, texto: avaliarChute(texto, g.alvo.name, lista) !== 'errado' ? '•••' : texto, tipo: 'chat' });
     return true;
   }
-  const r = avaliarChute(texto, g.alvo.name);
+  const r = avaliarChute(texto, g.alvo.name, lista);
   if (r === 'certo') {
     const pontos = Math.max(4, 10 - 2 * g.acertos.length);
     g.acertos.push({ id: p.id, pontos });
@@ -273,23 +319,33 @@ export function avMudou(s: RoomState, ctx: Ctx): void {
   if (!desenhistaNoAr || (cs.length > 0 && cs.every(x => acertou(g, x.id)))) revelar(g, ctx);
 }
 
-/** O runtime pergunta: este jogador pode mandar traços pra este canal agora? */
-export function avPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
+/**
+ * O runtime pergunta: este jogador pode mandar traços pra este canal agora? `atrasado`: a vez acabou de ser revelada
+ * e o traço que estava no meio ainda chega (o runtime decide a margem de tempo).
+ */
+export function avPodeDesenhar(s: RoomState, pid: string, canal: string, atrasado = false): boolean {
   const g = jogo(s);
-  return !!g && g.passo === 'desenhar' && g.desenhista === pid && canal === canalAoVivo(g.turno, g.base, g.trocas);
+  return !!g && (g.passo === 'desenhar' || (atrasado && g.passo === 'revelar')) && g.desenhista === pid &&
+    canal === canalAoVivo(g.turno, g.base, g.trocas);
 }
 
-/** Dica: "_ _ a _ _" com as letras que já apareceram (metade do tempo: 1; três quartos: mais), espaços visíveis. */
-function dica(g: AoVivoGame, now: number): string {
-  const nome = [...g.alvo.name];
+/**
+ * Quantas letras da dica já apareceram: metade do tempo, 1 (se o nome tiver mais de uma); 70%, até 2; 85%, até 3, sem
+ * passar de um terço do nome e sem nunca diminuir. O relógio do host manda o estado de novo quando isto muda.
+ */
+export function avLetrasAbertas(g: AoVivoGame, now: number): number {
+  if (!g.dicas || !g.alvo) return 0;
   const frac = g.passo === 'desenhar' ? Math.min(1, Math.max(0, (now - g.inicio) / (g.prazo - g.inicio || 1))) : 1;
   const total = g.letras.length;
-  // metade do tempo: 1 letra (se o nome tiver mais de uma); depois até 2 e 3, sem passar de um terço do nome e sem
-  // nunca diminuir
   const n1 = frac >= 0.5 ? Math.min(1, total - 1) : 0;
   const n2 = frac >= 0.7 ? Math.max(n1, Math.min(2, Math.floor(total / 3))) : n1;
-  const n = !g.dicas ? 0 : frac >= 0.85 ? Math.max(n2, Math.min(3, Math.floor(total / 3))) : n2;
-  const abertas = new Set(g.letras.slice(0, Math.max(0, n)));
+  return Math.max(0, frac >= 0.85 ? Math.max(n2, Math.min(3, Math.floor(total / 3))) : n2);
+}
+
+/** Dica: "_ _ a _ _" com as letras que já apareceram (avLetrasAbertas), espaços visíveis. */
+function dica(g: AoVivoGame, now: number): string {
+  const nome = [...g.alvo.name];
+  const abertas = new Set(g.letras.slice(0, avLetrasAbertas(g, now)));
   return nome.map((c, i) => (/[\p{L}\p{N}]/u.test(c) ? (abertas.has(i) ? c : '_') : c)).join(' ');
 }
 

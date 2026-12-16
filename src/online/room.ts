@@ -215,8 +215,9 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
     case 'chat':
       return desChat(s, a);
     // Ao vivo, Telefone e Monstro: sozinhos ou como a partida da vez do Desenho
+    // o chute confere com a franquia inteira (sem o filtro): outro personagem dela não conta como acerto
     case 'palpite':
-      return s.game?.mode === 'desenho' ? desDelegar(s, x => avPalpite(x, a, ctx)) : avPalpite(s, a, ctx);
+      return s.game?.mode === 'desenho' ? desDelegar(s, x => avPalpite(x, a, ctx, cru.lists)) : avPalpite(s, a, ctx, cru.lists);
     case 'telefone':
       return s.game?.mode === 'desenho' ? desDelegar(s, x => telEnviar(x, a, ctx)) : telEnviar(s, a, ctx);
     case 'pronto':

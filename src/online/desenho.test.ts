@@ -752,6 +752,24 @@ describe('Ao vivo, Telefone sem fio e Monstro em partes dentro do Desenho', () =
     expect(parseHostMsg({ t: 'state', view: viewFor(s, 'bia', now) })).not.toBeNull();
   });
 
+  it('do 2º jogo da sala em diante, o canal dos quadros leva o nº do jogo (quem estava fora no lobby não mistura)', () => {
+    let s = started(['Ana', 'Bia'], { tipos: ['aovivo', 'partes'], rodadas: 1 });
+    expect(s.jogos).toBe(1);
+    expect(V(s, 'ana').sub).toMatchObject({ mode: 'aovivo', canal: 'd1-av:1' });
+    s = R(R(s, { type: 'lobby' }), { type: 'start' });
+    expect(s.jogos).toBe(2);
+    expect(G(s).sub).toMatchObject({ mode: 'aovivo', base: 'j2-d1-' });
+    expect(V(s, 'ana').sub).toMatchObject({ mode: 'aovivo', canal: 'j2-d1-av:1' });
+    s = ateOFimDaSub(s);
+    s = R(s, { type: 'next' });
+    expect(V(s, 'ana').sub).toMatchObject({ mode: 'partes', canal: 'j2-d2-pt:1' });
+    expect(parseHostMsg({ t: 'state', view: viewFor(s, 'ana', now) })).not.toBeNull();
+    // aviso no lobby (não começou) não conta jogo
+    const sem = R(R(R(s, { type: 'lobby' }), { type: 'config', patch: { desenho: { ...DES_PADRAO, frs: [] } } }), { type: 'start' });
+    expect(sem.game).toBeNull();
+    expect(sem.jogos).toBe(2);
+  });
+
   it('Ao vivo de dentro: o chute certo vale pontos no placar do Desenho', () => {
     let s = started(['Ana', 'Bia'], { tipos: ['aovivo'], rodadas: 1 });
     const sub = G(s).sub!;
