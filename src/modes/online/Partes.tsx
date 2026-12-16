@@ -68,8 +68,12 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   const quadro = useRef<QuadroHandle>(null);
   useAplicarTracos(canal, quadro);
   const agora = useAgora();
-  const resta = g.restante > 0 || g.encerrando ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
+  // com relógio, `restante` 0 é o tempo que acabou (a folga pros últimos traços chegarem), não "sem limite"
+  const comRelogio = g.passo === 'desenhar' && (g.relogio ?? (g.restante > 0 || g.encerrando));
+  const resta = comRelogio ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
   const seg = resta === null ? null : Math.ceil(resta / 1000);
+  /** o tempo acabou: o quadro trava (o traço que estava no meio termina e vai) até a revelação */
+  const acabou = resta !== null && resta <= 0;
   const area = g.minhaArea;
   const desenhando = g.passo === 'desenhar' && !!area;
   const pronto = !!g.areas.find(a => a.id === v.me)?.pronto;
@@ -112,10 +116,10 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
       </>}>
         <Quadro key={canal} id="onPtQuadro" ref={quadro} autor={v.me} area={desenhando ? area : null}
           divisoes={g.areas.map(a => ({ x: a.x, y: a.y, w: a.w, h: a.h, rotulo: a.nome }))}
-          somenteVer={!desenhando} disabled={!desenhando || pronto} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
+          somenteVer={!desenhando} disabled={!desenhando || pronto || acabou} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
       </Mesa>
       <div className="bar">
-        {desenhando && <button className={'btn big' + (pronto ? '' : ' main')} id="onPtPronto" onClick={() => player.pronto(g.rodada, !pronto)}>{pronto ? 'Voltar a mexer' : 'Terminei a minha parte'}</button>}
+        {desenhando && <button className={'btn big' + (pronto ? '' : ' main')} id="onPtPronto" disabled={acabou} onClick={() => player.pronto(g.rodada, !pronto)}>{pronto ? 'Voltar a mexer' : 'Terminei a minha parte'}</button>}
         {isHost && g.passo === 'desenhar' && <button className="btn" id="onPtEncerrar" disabled={g.encerrando} onClick={host.skip}>{g.encerrando ? 'Encerrando…' : 'Encerrar'}</button>}
         {isHost && g.passo === 'revelar' && <button className="btn main big" id="onPtProxima" onClick={host.next}>{g.rodada >= g.rodadas ? 'Ver todos os monstros' : 'Próxima rodada'}</button>}
       </div>

@@ -204,11 +204,12 @@ test('quem entra no meio da vez depois de mais de 200 traços vê o quadro intei
 test('as letras da dica aparecem com o tempo, sem ninguém fazer nada', async ({ context }) => {
   test.setTimeout(120_000);
   const { beto, alvo } = await comecar(context, 45);
-  const dica = () => beto.locator('#onAvDica .vv-dica').innerText();
-  expect(await dica()).toBe(dicaVazia(alvo));
-  // na metade do tempo (22,5 s) aparece uma letra, sem ninguém mandar nada
-  await expect.poll(async () => [...(await dica())].filter(c => c !== '_' && c.trim() && dicaVazia(alvo).indexOf(c) < 0).length,
-    { timeout: 30_000, intervals: [1000] }).toBeGreaterThan(0);
+  const dica = beto.locator('#onAvDica .vv-dica');
+  await expect(dica).toHaveText(dicaVazia(alvo));
+  // na metade do tempo (22,5 s) aparece uma letra, sem ninguém mandar nada (as escondidas são "_")
+  const abertas = async () => [...((await dica.textContent()) ?? '')].filter(c => /[\p{L}\p{N}]/u.test(c)).length;
+  expect(await abertas()).toBe(0);
+  await expect.poll(abertas, { timeout: 30_000, intervals: [1000] }).toBeGreaterThan(0);
   expect(await beto.locator('#onAvTempoResta').innerText()).toMatch(/^(2[0-3]|1\d) s$/);
 });
 

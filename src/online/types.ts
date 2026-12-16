@@ -892,6 +892,11 @@ export interface PartesView {
   passo: PartesGame['passo'];
   tempo: number;
   restante: number;
+  /**
+   * o desenho desta rodada tem relógio (tempo, ou o host encerrando): com `restante` 0, o tempo acabou (a folga de
+   * envio está correndo), não é "sem limite" (host antigo não manda)
+   */
+  relogio?: boolean;
   encerrando: boolean;
   aoVivo: boolean;
   /** o personagem (cada um mostra só o recorte da sua área enquanto desenha) */

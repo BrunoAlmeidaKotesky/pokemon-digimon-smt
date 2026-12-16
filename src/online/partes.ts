@@ -245,6 +245,7 @@ export function ptView(s: RoomState, g: PartesGame, pid: string, now: number): P
     passo: g.passo,
     tempo: g.tempo,
     restante: g.passo === 'desenhar' && g.prazo > 0 ? Math.max(0, g.prazo - now) : 0,
+    relogio: g.passo === 'desenhar' && g.prazo > 0,
     encerrando: g.encerrando,
     aoVivo: g.aoVivo,
     alvo: { ...g.alvo },

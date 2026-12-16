@@ -269,7 +269,8 @@ function isGame(g: unknown): boolean {
     case 'partes': {
       const area = (a: unknown) => isRec(a) && isNum(a.x) && isNum(a.y) && isNum(a.w) && isNum(a.h);
       return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) && isNat(g.tempo) &&
-        isNum(g.restante) && isBool(g.encerrando) && isBool(g.aoVivo) && isEntry(g.alvo) && (g.minhaArea === null || area(g.minhaArea)) &&
+        isNum(g.restante) && (g.relogio === undefined || isBool(g.relogio)) &&
+        isBool(g.encerrando) && isBool(g.aoVivo) && isEntry(g.alvo) && (g.minhaArea === null || area(g.minhaArea)) &&
         isArr(g.areas, a => area(a) && isRec(a) && isText(a.id) && isText(a.nome) && isBool(a.pronto)) &&
         isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.alvo)) && trocaOk(g.troca);
     }

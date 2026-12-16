@@ -442,6 +442,39 @@ describe('ptFiltrarOps: no Monstro, cada um só mexe no que é dele, na área de
   });
 });
 
+describe('relógio na visão', () => {
+  it('com tempo, o relógio vale até a revelação, inclusive na folga depois do prazo (restante 0 não é "sem limite")', () => {
+    let s = started(['Ana'], { tempo: 60 });
+    expect(V(s, 'ana')).toMatchObject({ relogio: true, restante: 60_000 });
+    // o prazo passou e a folga pros últimos traços está correndo: a rodada ainda não revelou
+    now += 60_000 + PT_GRACA_MS - 1;
+    s = R(s, { type: 'tempo' });
+    expect(G(s).passo).toBe('desenhar');
+    expect(V(s, 'ana')).toMatchObject({ relogio: true, restante: 0 });
+    protocoloOk(s);
+    now += 1;
+    s = R(s, { type: 'tempo' });
+    expect(G(s).passo).toBe('revelar');
+    expect(V(s, 'ana')).toMatchObject({ relogio: false, restante: 0 });
+  });
+
+  it('sem limite de tempo, sem relógio, até o host encerrar (aí tem: os segundos pra terminar o traço)', () => {
+    const s = started(['Ana'], { tempo: 0 });
+    expect(V(s, 'ana')).toMatchObject({ relogio: false, restante: 0 });
+    const enc = R(s, { type: 'skip' });
+    expect(V(enc, 'ana')).toMatchObject({ relogio: true, encerrando: true, restante: PT_ENCERRAR_MS });
+    protocoloOk(enc);
+  });
+
+  it('protocolo: `relogio` só booleano; host antigo (sem ele) continua valendo', () => {
+    const v = viewFor(started(['Ana'], { tempo: 60 }), 'ana', now);
+    const com = (relogio: unknown) => parseHostMsg({ t: 'state', view: { ...v, game: { ...v.game, relogio } } });
+    expect(com(true)).not.toBeNull();
+    expect(com(undefined)).not.toBeNull();
+    for (const x of ['sim', 1, null]) expect(com(x)).toBeNull();
+  });
+});
+
 describe('a chave do monstro montado (galeria do fim)', () => {
   it('é o canal sem a troca de personagem: vale a rodada inteira; baseDoCanal tira a troca e a rodada', () => {
     expect(chaveMontado(2, 'd3-')).toBe('d3-pt:2');

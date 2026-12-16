@@ -310,3 +310,25 @@ test('quem estava fora quando o host voltou ao lobby não traz o quadro do jogo 
   await caio.waitForTimeout(1500);
   expect(await tinta(caio, Q)).toBe(0);
 });
+
+test('Monstro com tempo: no fim do tempo o relógio fica em 0 e o quadro trava até a revelação, mesmo com o estado chegando de novo', async ({ context }) => {
+  test.setTimeout(150_000);
+  const [ana, beto] = await sala(context, ['Ana', 'Beto'], 'partes') as [Page, Page];
+  await ana.locator('#onDesRodadasMenos').click(); // 1 rodada
+  await ana.locator('#onDesTempo button[data-n="45"]').click();
+  await ana.locator('#onStart').click();
+  for (const p of [ana, beto]) await expect(p.locator('#onPt')).toHaveAttribute('data-passo', 'desenhar');
+  await rabiscarNaArea(beto, await areaDe(beto));
+  await expect(beto.locator(`${Q}[data-travado]`)).toHaveCount(0);
+  // o tempo acaba: 0 s, quadro travado, "Terminei" desligado; a folga (2 s) corre antes da revelação
+  await expect(beto.locator('#onPtTempoResta')).toHaveText('0 s', { timeout: 60_000 });
+  await expect(beto.locator(`${Q}[data-travado]`)).toHaveCount(1);
+  await expect(beto.locator('#onPtPronto')).toBeDisabled();
+  // na folga, um pedido de troca faz o host mandar o estado de novo (com restante 0): o relógio continua e o quadro, travado
+  await beto.locator('#onPtTroca').click();
+  await expect(beto.locator('#onPtTrocaStatus')).toContainText('1 de 2');
+  await expect(beto.locator('#onPt')).toHaveAttribute('data-passo', 'desenhar');
+  await expect(beto.locator('#onPtTempoResta')).toHaveText('0 s');
+  await expect(beto.locator(`${Q}[data-travado]`)).toHaveCount(1);
+  for (const p of [ana, beto]) await expect(p.locator('#onPt')).toHaveAttribute('data-passo', 'revelar');
+});

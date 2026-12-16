@@ -110,7 +110,9 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   tantas áreas quanto jogadores no ar, sem sobrar pedaço (2: metades; 3: faixas; 4: 2×2; 5: 2 + 3...); cada um vê só o
   recorte dele e desenha na sua área de um quadro compartilhado (fora da área não pinta). Com "ao vivo", os traços dos
   outros aparecem na hora; sem, só na revelação. Quando todos terminam (ou o tempo acaba), o monstro montado aparece ao
-  lado do original; no fim, a galeria de todas as rodadas. A imagem do monstro montado sai do quadro do host na
+  lado do original; no fim, a galeria de todas as rodadas. Com tempo, no zero o relógio fica em "0 s" e o quadro trava
+  (o traço no meio termina e vai) durante a folga de 2 s antes da revelação (a visão diz se a rodada tem relógio:
+  `relogio`). A imagem do monstro montado sai do quadro do host na
   revelação e vai pra todos (mensagem `montado`), inclusive quem entra depois ou recarrega a página.
 - Os traços ao vivo (Ao vivo e Monstro) viajam como operações do quadro (`src/online/ops.ts`): o host confere (só
   objetos de desenho conhecidos, imagem só embutida, nada de padrão nem filtro; no Monstro, só os objetos do próprio
