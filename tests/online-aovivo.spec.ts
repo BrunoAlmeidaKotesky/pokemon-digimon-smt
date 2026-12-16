@@ -3,7 +3,7 @@
 // quem já acertou conversa só com quem sabe. Pontos: 10, 8... pra quem acerta e +2 por acerto pra quem desenha.
 // Todos acertaram: revela; depois de 5 s, a vez passa sozinha.
 import { test, expect, type Page } from '@playwright/test';
-import { rabiscar, sala, tinta } from './online-quadro';
+import { entrar, muitosTracos, rabiscar, sala, tinta } from './online-quadro';
 
 const Q = '#onAvQuadro';
 /** O que a dica mostra no começo: cada letra ou número vira "_", o resto fica (separados por espaço). */
@@ -169,4 +169,67 @@ test('Ao vivo com 3 jogadores: traços ao vivo, chutes, pontos, revelação e a 
     await expect(p.locator('#onDesFinal h3')).toHaveText('Beto venceu com 10 pontos!');
   }
   expect(await beto.locator('#onDesPlacar li b').allTextContents()).toEqual(['10', '8', '4']);
+});
+
+/** Sala de 2 no Ao vivo, 1 rodada, com o tempo pedido; devolve quem desenha a primeira vez, quem chuta e o personagem. */
+async function comecar(context: Parameters<typeof sala>[0], tempo: number) {
+  const [ana, beto] = await sala(context, ['Ana', 'Beto'], 'aovivo') as [Page, Page];
+  await ana.locator('#onDesRodadasMenos').click();
+  await ana.locator(`#onDesTempo button[data-n="${tempo}"]`).click();
+  const code = (await ana.locator('#onRoomCode').textContent())!;
+  await ana.locator('#onStart').click();
+  for (const p of [ana, beto]) await expect(p.locator('#onAv')).toHaveAttribute('data-passo', 'desenhar');
+  // a primeira vez é da Ana (a primeira da sala)
+  await expect(ana.locator('#onAvPedido')).toContainText('Desenhe:');
+  const alvo = (await ana.locator('#onAvPedido b').textContent())!.trim();
+  return { ana, beto, code, alvo };
+}
+
+test('quem entra no meio da vez depois de mais de 200 traços vê o quadro inteiro', async ({ context }) => {
+  test.setTimeout(240_000);
+  const { ana, beto, code } = await comecar(context, 180);
+  await muitosTracos(ana, Q, 210);
+  await expect.poll(() => tinta(beto, Q), { timeout: 15_000 }).toBeGreaterThan(1000);
+  const caio = await entrar(context, 3, code, 'Caio');
+  await expect(caio.locator('#onAv')).toHaveAttribute('data-passo', 'desenhar');
+  await expect(caio.locator(`${Q}[data-pronto]`)).toHaveCount(1, { timeout: 15_000 });
+  const doBeto = await tinta(beto, Q);
+  await expect.poll(() => tinta(caio, Q), { timeout: 10_000 }).toBeGreaterThan(doBeto * 0.97);
+  // e os traços seguintes chegam pra ele também
+  const antes = await tinta(caio, Q);
+  await rabiscar(ana, Q, { cx: 0.5, cy: 0.5, r: 0.3 });
+  await expect.poll(() => tinta(caio, Q), { timeout: 10_000 }).toBeGreaterThan(antes);
+});
+
+test('as letras da dica aparecem com o tempo, sem ninguém fazer nada', async ({ context }) => {
+  test.setTimeout(120_000);
+  const { beto, alvo } = await comecar(context, 45);
+  const dica = beto.locator('#onAvDica .vv-dica');
+  await expect(dica).toHaveText(dicaVazia(alvo));
+  // na metade do tempo (22,5 s) aparece uma letra, sem ninguém mandar nada (as escondidas são "_")
+  const abertas = async () => [...((await dica.textContent()) ?? '')].filter(c => /[\p{L}\p{N}]/u.test(c)).length;
+  expect(await abertas()).toBe(0);
+  await expect.poll(abertas, { timeout: 30_000, intervals: [1000] }).toBeGreaterThan(0);
+  expect(await beto.locator('#onAvTempoResta').innerText()).toMatch(/^(2[0-3]|1\d) s$/);
+});
+
+test('o traço que estava no meio quando a vez foi revelada chega pra todos', async ({ context }) => {
+  test.setTimeout(120_000);
+  const { ana, beto, alvo } = await comecar(context, 180);
+  await expect(ana.locator(`${Q}[data-pronto]`)).toHaveCount(1, { timeout: 15_000 });
+  expect(await tinta(beto, Q)).toBe(0);
+  // a Ana começa um traço e não solta
+  await ana.bringToFront();
+  const b = (await ana.locator(`${Q} .qd-folha`).boundingBox())!;
+  await ana.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.5);
+  await ana.mouse.down();
+  await ana.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.55, { steps: 15 });
+  // o Beto acerta (sem trazer a aba dele pra frente): todos acertaram, a vez é revelada no meio do traço
+  await beto.locator('#onAvChute').fill(alvo);
+  await beto.locator('#onAvChute').press('Enter');
+  await expect(beto.locator('#onAv')).toHaveAttribute('data-passo', 'revelar');
+  await expect(ana.locator('#onAv')).toHaveAttribute('data-passo', 'revelar');
+  await expect.poll(() => tinta(beto, Q), { timeout: 10_000 }).toBeGreaterThan(100);
+  expect(await tinta(ana, Q)).toBeGreaterThan(100);
+  await ana.mouse.up();
 });

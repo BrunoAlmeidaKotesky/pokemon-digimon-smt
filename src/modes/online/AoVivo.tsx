@@ -8,7 +8,7 @@ import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Co
 import { Card } from '../../components/Card';
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
-import { useAplicarTracos } from './quadroVivo';
+import { useAplicarTracos, useReenviarAoVoltar } from './quadroVivo';
 import { Mesa, Referencia } from './Referencia';
 import { CampoNome } from './CampoNome';
 import { Troca } from './Troca';
@@ -76,11 +76,13 @@ export function AoVivoPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   const canal = g.canal ?? canalAoVivo(g.turno);
   const quadro = useRef<QuadroHandle>(null);
   useAplicarTracos(canal, quadro);
+  const desenhando = g.passo === 'desenhar' && g.souDesenhista;
+  // a conexão caiu e voltou: o que eu desenhei nesse tempo vai de novo
+  useReenviarAoVoltar(canal, quadro, desenhando, v.me);
   const resta = useResta(g.restante);
   const seg = Math.ceil(resta / 1000);
   const nome = (id: string) => v.players.find(p => p.id === id)?.name ?? '?';
   if (g.passo === 'fim') return <Fim g={g} isHost={isHost} dentro={dentro} />;
-  const desenhando = g.passo === 'desenhar' && g.souDesenhista;
   return (
     <div className="stack" id="onAv" data-passo={g.passo} data-turno={g.turno}>
       <p className="draft-round" id="onAvRodada">{!dentro && <>Rodada {g.rodada} de {g.rodadas} · </>}<span className="mute">vez de {nome(g.desenhista)}</span></p>

@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import type { OnlineConfig, PartesView, RoomView } from '../../online/types';
 import { host, online, player } from '../../online/runtime';
-import { PT_RODADAS, PT_TEMPOS, canalPartes, ptSettings } from '../../online/partes';
+import { PT_RODADAS, PT_TEMPOS, baseDoCanal, canalPartes, chaveMontado, ptSettings } from '../../online/partes';
 import { label } from '../../state/app';
-import { guardarMontado, montado, useArtes } from '../../online/artes';
+import { montado, useArtes } from '../../online/artes';
 import { resolveImg } from '../../customs/store';
 import { FranchiseToggle, Segmented, Stepper, Switch } from '../../components/Controls';
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
-import { useAplicarTracos } from './quadroVivo';
+import { useAplicarTracos, useReenviarAoVoltar } from './quadroVivo';
 import type { Dentro } from './AoVivo';
 import { Mesa, Referencia } from './Referencia';
 import { Troca } from './Troca';
@@ -68,23 +68,30 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
   const quadro = useRef<QuadroHandle>(null);
   useAplicarTracos(canal, quadro);
   const agora = useAgora();
-  const resta = g.restante > 0 || g.encerrando ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
+  // com relógio, `restante` 0 é o tempo que acabou (a folga pros últimos traços chegarem), não "sem limite"
+  const comRelogio = g.passo === 'desenhar' && (g.relogio ?? (g.restante > 0 || g.encerrando));
+  const resta = comRelogio ? Math.max(0, g.restante - Math.max(0, agora - online.recebido)) : null;
   const seg = resta === null ? null : Math.ceil(resta / 1000);
+  /** o tempo acabou: o quadro trava (o traço que estava no meio termina e vai) até a revelação */
+  const acabou = resta !== null && resta <= 0;
   const area = g.minhaArea;
   const desenhando = g.passo === 'desenhar' && !!area;
   const pronto = !!g.areas.find(a => a.id === v.me)?.pronto;
+  // a conexão caiu e voltou: o que eu desenhei nesse tempo vai de novo
+  useReenviarAoVoltar(canal, quadro, desenhando, v.me);
   useArtes(); // a galeria redesenha quando um monstro montado é guardado
-  // na revelação, guarda a imagem do monstro montado (pra galeria do fim)
+  // na galeria, cada rodada pela chave dela (o canal sem a troca de personagem)
+  const base = baseDoCanal(canal);
+  const chave = chaveMontado(g.rodada, base);
+  // na revelação, guarda a imagem do monstro montado (pra galeria do fim); a do host vai pra todos e pra quem entrar
   useEffect(() => {
-    if (g.passo !== 'revelar' || montado(canal)) return;
+    if (g.passo !== 'revelar' || montado(chave)) return;
     const t = setTimeout(() => {
       const q = quadro.current;
-      if (q && !q.vazio()) guardarMontado(canal, q.exportar());
+      if (q && !q.vazio()) player.montado(chave, q.exportar());
     }, 600);
     return () => clearTimeout(t);
-  }, [g.passo, canal]);
-  // na galeria, cada rodada pelo canal dela
-  const base = canal.slice(0, canal.length - `pt:${g.rodada}`.length);
+  }, [g.passo, chave]);
   if (g.passo === 'fim') return <Fim g={g} isHost={isHost} dentro={dentro} base={base} />;
   return (
     <div className="stack" id="onPt" data-passo={g.passo} data-rodada={g.rodada}>
@@ -109,10 +116,10 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
       </>}>
         <Quadro key={canal} id="onPtQuadro" ref={quadro} autor={v.me} area={desenhando ? area : null}
           divisoes={g.areas.map(a => ({ x: a.x, y: a.y, w: a.w, h: a.h, rotulo: a.nome }))}
-          somenteVer={!desenhando} disabled={!desenhando || pronto} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
+          somenteVer={!desenhando} disabled={!desenhando || pronto || acabou} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
       </Mesa>
       <div className="bar">
-        {desenhando && <button className={'btn big' + (pronto ? '' : ' main')} id="onPtPronto" onClick={() => player.pronto(g.rodada, !pronto)}>{pronto ? 'Voltar a mexer' : 'Terminei a minha parte'}</button>}
+        {desenhando && <button className={'btn big' + (pronto ? '' : ' main')} id="onPtPronto" disabled={acabou} onClick={() => player.pronto(g.rodada, !pronto)}>{pronto ? 'Voltar a mexer' : 'Terminei a minha parte'}</button>}
         {isHost && g.passo === 'desenhar' && <button className="btn" id="onPtEncerrar" disabled={g.encerrando} onClick={host.skip}>{g.encerrando ? 'Encerrando…' : 'Encerrar'}</button>}
         {isHost && g.passo === 'revelar' && <button className="btn main big" id="onPtProxima" onClick={host.next}>{g.rodada >= g.rodadas ? 'Ver todos os monstros' : 'Próxima rodada'}</button>}
       </div>
@@ -143,8 +150,8 @@ function Fim({ g, isHost, dentro, base }: { g: PartesView; isHost: boolean; dent
         <div className="vv-galeria">
           {g.historico.map(h => (
             <figure key={h.rodada} className="vv-par">
-              {montado(canalPartes(h.rodada, base))
-                ? <Referencia legenda={`Rodada ${h.rodada}: o monstro`}><img src={montado(canalPartes(h.rodada, base))} alt="" /></Referencia>
+              {montado(chaveMontado(h.rodada, base))
+                ? <Referencia legenda={`Rodada ${h.rodada}: o monstro`}><img src={montado(chaveMontado(h.rodada, base))} alt="" /></Referencia>
                 : <span className="vv-carregando">sem imagem</span>}
               <Referencia legenda={h.alvo.name}><img src={resolveImg(h.alvo.img)} alt="" /></Referencia>
               <figcaption>Rodada {h.rodada}: <b>{h.alvo.name}</b></figcaption>

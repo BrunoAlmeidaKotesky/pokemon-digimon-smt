@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { makeList, mulberry32 } from '../core/test-helpers';
 import type { Item } from '../types';
 import {
-  type Area, canalPartes, dividir, PT_ENCERRAR_MS, PT_GRACA_MS, PT_MAX_AREAS, PT_PADRAO, PT_RODADAS, ptMostraTracos,
-  ptPodeDesenhar, ptSettings,
+  type Area, baseDoCanal, canalPartes, chaveMontado, dividir, PT_ENCERRAR_MS, PT_GRACA_MS, PT_MAX_AREAS, PT_PADRAO, PT_RODADAS,
+  ptFiltrarOps, ptMostraTracos, ptPodeDesenhar, ptSettings,
 } from './partes';
+import type { OpQuadro } from './ops';
+import { LADO } from '../components/desenho/pincel';
 import { parseClientMsg, parseHostMsg } from './protocol';
 import { createRoom, DEFAULT_CONFIG, reduce } from './room';
 import type { Action, Ctx, OnlineConfig, PartesGame, PartesView, RoomState } from './types';
@@ -364,10 +366,13 @@ describe('quem desenha e quem vê os traços', () => {
     // canal de outra rodada ou de outro modo
     expect(ptPodeDesenhar(s, 'ana', canalPartes(2))).toBe(false);
     expect(ptPodeDesenhar(s, 'ana', 'av:1')).toBe(false);
-    // revelado: ninguém mais desenha
+    // revelado: ninguém mais desenha (logo depois, o traço que estava no meio ainda vale: `atrasado`)
     s = todosProntos(s);
     expect(ptPodeDesenhar(s, 'ana', canal)).toBe(false);
+    expect(ptPodeDesenhar(s, 'ana', canal, true)).toBe(true);
+    expect(ptPodeDesenhar(s, 'caio', canal, true)).toBe(false);
     s = R(s, { type: 'next' });
+    expect(ptPodeDesenhar(s, 'ana', canal, true)).toBe(false);
     expect(ptPodeDesenhar(s, 'caio', canalPartes(2))).toBe(true);
     expect(ptPodeDesenhar(s, 'caio', canal)).toBe(false);
     // fora do jogo
@@ -385,6 +390,99 @@ describe('quem desenha e quem vê os traços', () => {
     expect(ptMostraTracos(G(revelado))).toBe(true);
     expect(ptMostraTracos(G(R(revelado, { type: 'next' })))).toBe(true);
     expect(V(cego, 'ana').aoVivo).toBe(false);
+  });
+});
+
+describe('ptFiltrarOps: no Monstro, cada um só mexe no que é dele, na área dele', () => {
+  /** um objeto como o quadro com área manda: recorte = a área em unidades da folha */
+  const obj = (a: Area, extra: Record<string, unknown> = {}) =>
+    ({ type: 'TracoQuadro', left: 10, top: 10, recorte: { x: a.x * LADO, y: a.y * LADO, w: a.w * LADO, h: a.h * LADO }, ...extra });
+
+  it('aceita add, mod e del dos próprios objetos dentro da própria área', () => {
+    const s = started(['Ana', 'Bia']);
+    const a = G(s).areas.ana!;
+    const ops: OpQuadro[] = [
+      { t: 'add', id: 'ana:x1:1', obj: obj(a) },
+      { t: 'mod', id: 'ana:x1:1', obj: obj(a, { left: 30 }) },
+      { t: 'del', ids: ['ana:x1:1'] },
+    ];
+    expect(ptFiltrarOps(G(s), 'ana', ops)).toEqual(ops);
+  });
+
+  it('recusa limpar, objetos e ids de outro jogador e recorte diferente da área (ou sem recorte)', () => {
+    const s = started(['Ana', 'Bia']);
+    const a = G(s).areas.ana!, b = G(s).areas.bia!;
+    const ops: OpQuadro[] = [
+      { t: 'limpar' },
+      { t: 'add', id: 'bia:y1:1', obj: obj(a) },
+      { t: 'mod', id: 'bia:y1:1', obj: obj(b) },
+      { t: 'add', id: 'ana:x1:2', obj: obj(b) },
+      { t: 'add', id: 'ana:x1:3', obj: { type: 'TracoQuadro' } },
+      { t: 'add', id: 'ana:x1:4', obj: obj({ x: 0, y: 0, w: 1, h: 1 }) },
+      { t: 'add', id: 'ana:x1:5', obj: { ...obj(a), recorte: { ...obj(a).recorte, w: '384' } } },
+      { t: 'add', id: 'anabela:1', obj: obj(a) },
+      { t: 'del', ids: ['bia:y1:1', 'ana:x1:1', 'h:z:1'] },
+      { t: 'del', ids: ['bia:y1:2'] },
+    ];
+    expect(ptFiltrarOps(G(s), 'ana', ops)).toEqual([{ t: 'del', ids: ['ana:x1:1'] }]);
+    // quem não tem área (entrou no meio) não mexe em nada
+    const comCaio = R(s, { type: 'join', id: 'caio', name: 'Caio' });
+    expect(ptFiltrarOps(G(comCaio), 'caio', [{ t: 'add', id: 'caio:c:1', obj: obj(a) }])).toEqual([]);
+  });
+
+  it('o recorte que o quadro põe confere com a área de qualquer divisão (frações como 1/3)', () => {
+    const s = started(['Ana', 'Bia', 'Cris', 'Duda', 'Eva']);
+    expect(Object.keys(G(s).areas)).toHaveLength(6);
+    for (const [id, a] of Object.entries(G(s).areas)) {
+      // como o motor do quadro faz: limita a 0..1 e multiplica pelo lado da folha
+      const r = { x: Math.min(1, Math.max(0, a.x)) * LADO, y: Math.min(1, Math.max(0, a.y)) * LADO, w: Math.min(1, a.w) * LADO, h: Math.min(1, a.h) * LADO };
+      const op: OpQuadro = { t: 'add', id: `${id}:s:1`, obj: { type: 'path', recorte: JSON.parse(JSON.stringify(r)) } };
+      expect(ptFiltrarOps(G(s), id, [op]), id).toEqual([op]);
+    }
+  });
+});
+
+describe('relógio na visão', () => {
+  it('com tempo, o relógio vale até a revelação, inclusive na folga depois do prazo (restante 0 não é "sem limite")', () => {
+    let s = started(['Ana'], { tempo: 60 });
+    expect(V(s, 'ana')).toMatchObject({ relogio: true, restante: 60_000 });
+    // o prazo passou e a folga pros últimos traços está correndo: a rodada ainda não revelou
+    now += 60_000 + PT_GRACA_MS - 1;
+    s = R(s, { type: 'tempo' });
+    expect(G(s).passo).toBe('desenhar');
+    expect(V(s, 'ana')).toMatchObject({ relogio: true, restante: 0 });
+    protocoloOk(s);
+    now += 1;
+    s = R(s, { type: 'tempo' });
+    expect(G(s).passo).toBe('revelar');
+    expect(V(s, 'ana')).toMatchObject({ relogio: false, restante: 0 });
+  });
+
+  it('sem limite de tempo, sem relógio, até o host encerrar (aí tem: os segundos pra terminar o traço)', () => {
+    const s = started(['Ana'], { tempo: 0 });
+    expect(V(s, 'ana')).toMatchObject({ relogio: false, restante: 0 });
+    const enc = R(s, { type: 'skip' });
+    expect(V(enc, 'ana')).toMatchObject({ relogio: true, encerrando: true, restante: PT_ENCERRAR_MS });
+    protocoloOk(enc);
+  });
+
+  it('protocolo: `relogio` só booleano; host antigo (sem ele) continua valendo', () => {
+    const v = viewFor(started(['Ana'], { tempo: 60 }), 'ana', now);
+    const com = (relogio: unknown) => parseHostMsg({ t: 'state', view: { ...v, game: { ...v.game, relogio } } });
+    expect(com(true)).not.toBeNull();
+    expect(com(undefined)).not.toBeNull();
+    for (const x of ['sim', 1, null]) expect(com(x)).toBeNull();
+  });
+});
+
+describe('a chave do monstro montado (galeria do fim)', () => {
+  it('é o canal sem a troca de personagem: vale a rodada inteira; baseDoCanal tira a troca e a rodada', () => {
+    expect(chaveMontado(2, 'd3-')).toBe('d3-pt:2');
+    expect(chaveMontado(1)).toBe('pt:1');
+    for (const [canal, base] of [['d3-pt:2', 'd3-'], ['d3-t1-pt:2', 'd3-'], ['j2-d1-t2-pt:10', 'j2-d1-'], ['pt:1', ''], ['t1-pt:1', '']]) {
+      expect(baseDoCanal(canal as string), canal).toBe(base);
+    }
+    expect(chaveMontado(2, baseDoCanal(canalPartes(2, 'd3-', 1)))).toBe(chaveMontado(2, baseDoCanal(canalPartes(2, 'd3-'))));
   });
 });
 

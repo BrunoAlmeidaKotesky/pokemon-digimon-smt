@@ -10,6 +10,8 @@ import { shuffle } from '../core/random';
 import type { Entry, FranchiseKey } from '../types';
 import type { Ctx, OnlineConfig, PartesGame, PartesView, RoomState } from './types';
 import { contarPedidos, marcarPedido, sortearOutro, TROCAS_MAX, trocaVotacao, type TrocaIO } from './trocas';
+import type { OpQuadro } from './ops';
+import { LADO } from '../components/desenho/pincel';
 
 export const PT_TEMPOS = [60, 90, 120, 180, 0] as const;
 export const PT_RODADAS = { min: 1, max: 10, def: 3 } as const;
@@ -61,6 +63,10 @@ export function dividir(n: number): Area[] {
  * novo na mesma rodada. O canal sempre termina em "pt:<rodada>".
  */
 export const canalPartes = (rodada: number, base = '', troca = 0) => `${base}${troca > 0 ? `t${troca}-` : ''}pt:${rodada}`;
+/** O `base` de um canal (sem a troca e a rodada): "d2-t1-pt:3" → "d2-". */
+export const baseDoCanal = (canal: string) => canal.replace(/(?:t\d+-)?pt:\d+$/, '');
+/** A chave do monstro montado de uma rodada (a galeria do fim): a do canal sem a troca, que vale a rodada inteira. */
+export const chaveMontado = (rodada: number, base = '') => canalPartes(rodada, base);
 const jogo = (s: RoomState): PartesGame | null => (s.game?.mode === 'partes' ? s.game : null);
 const online = (s: RoomState) => s.players.filter(p => p.online);
 
@@ -192,10 +198,39 @@ export function ptMudou(s: RoomState, ctx?: Ctx, io?: PtIO): void {
   if (ctx && io) conferirTroca(s, g, ctx, io, []);
 }
 
-/** Pro runtime: pode mandar traços pra este canal agora (tem área nesta rodada e ainda está desenhando)? */
-export function ptPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
+/**
+ * Pro runtime: pode mandar traços pra este canal agora (tem área nesta rodada e ainda está desenhando)? `atrasado`: a
+ * rodada acabou de ser revelada e o traço que estava no meio ainda chega (o runtime decide a margem de tempo).
+ */
+export function ptPodeDesenhar(s: RoomState, pid: string, canal: string, atrasado = false): boolean {
   const g = jogo(s);
-  return !!g && g.passo === 'desenhar' && !!g.areas[pid] && canal === canalPartes(g.rodada, g.base, g.trocas);
+  return !!g && (g.passo === 'desenhar' || (atrasado && g.passo === 'revelar')) && !!g.areas[pid] &&
+    canal === canalPartes(g.rodada, g.base, g.trocas);
+}
+
+const isRec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+/**
+ * Pro runtime: das operações de um jogador, só as que mexem nos objetos dele (id "pid:...") e dentro da área dele (o
+ * `recorte` do objeto, que o quadro põe em tudo que o jogador cria, é a área em unidades da folha). 'limpar' não vale:
+ * apagaria as partes dos outros (o quadro com área manda 'del' dos próprios).
+ */
+export function ptFiltrarOps(g: PartesGame, pid: string, ops: readonly OpQuadro[]): OpQuadro[] {
+  const a = g.areas[pid];
+  if (!a) return [];
+  const meu = (id: string) => id.startsWith(`${pid}:`);
+  const esperado = { x: a.x * LADO, y: a.y * LADO, w: a.w * LADO, h: a.h * LADO };
+  const naArea = (obj: unknown) => {
+    const r = isRec(obj) ? obj.recorte : null;
+    return isRec(r) && (['x', 'y', 'w', 'h'] as const).every(k => typeof r[k] === 'number' && Math.abs(r[k] - esperado[k]) < 0.5);
+  };
+  return ops.flatMap((op): OpQuadro[] => {
+    if (op.t === 'limpar') return [];
+    if (op.t === 'del') {
+      const ids = op.ids.filter(meu);
+      return ids.length ? [{ t: 'del', ids }] : [];
+    }
+    return meu(op.id) && naArea(op.obj) ? [op] : [];
+  });
 }
 /** Pro runtime: os traços dos outros vão pra todos agora (ao vivo, ou depois da revelação)? */
 export const ptMostraTracos = (g: PartesGame) => g.aoVivo || g.passo !== 'desenhar';
@@ -210,6 +245,7 @@ export function ptView(s: RoomState, g: PartesGame, pid: string, now: number): P
     passo: g.passo,
     tempo: g.tempo,
     restante: g.passo === 'desenhar' && g.prazo > 0 ? Math.max(0, g.prazo - now) : 0,
+    relogio: g.passo === 'desenhar' && g.prazo > 0,
     encerrando: g.encerrando,
     aoVivo: g.aoVivo,
     alvo: { ...g.alvo },

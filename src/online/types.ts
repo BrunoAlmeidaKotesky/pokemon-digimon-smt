@@ -327,6 +327,8 @@ export interface DesenhoMsg {
  */
 export interface DesenhoGame {
   mode: 'desenho';
+  /** nº do jogo na sala (o 1º, 2º... Desenho começado): entra no canal dos quadros a partir do 2º */
+  jogo?: number;
   frs: FranchiseKey[];
   tipos: TipoDesenho[];
   rodadas: number;
@@ -489,6 +491,8 @@ export interface RoomState {
   nextSeq: number;
   /** aviso pra todos (ex.: "Lista de JoJo ainda não carregou") */
   notice: string;
+  /** jogos de Desenho já começados nesta sala (o nº do jogo vai no canal dos quadros) */
+  jogos?: number;
 }
 
 export type Action =
@@ -888,6 +892,11 @@ export interface PartesView {
   passo: PartesGame['passo'];
   tempo: number;
   restante: number;
+  /**
+   * o desenho desta rodada tem relógio (tempo, ou o host encerrando): com `restante` 0, o tempo acabou (a folga de
+   * envio está correndo), não é "sem limite" (host antigo não manda)
+   */
+  relogio?: boolean;
   encerrando: boolean;
   aoVivo: boolean;
   /** o personagem (cada um mostra só o recorte da sua área enquanto desenha) */
@@ -938,8 +947,11 @@ export type ClientMsg =
   | { t: 'desenho'; partida: number; data: string; troca?: number }
   | { t: 'votoDesenho'; partida: number; chave: string }
   | { t: 'chat'; texto: string }
-  /** Ao vivo e Monstro em partes: traços do meu quadro (o host repassa) */
-  | { t: 'ops'; canal: string; ops: OpQuadro[] }
+  /**
+   * Ao vivo e Monstro em partes: traços do meu quadro (o host repassa). `tudo` = os meus objetos inteiros (voltei
+   * depois de cair; os seguintes juntam): o host troca os meus objetos por estes.
+   */
+  | { t: 'ops'; canal: string; ops: OpQuadro[]; tudo?: boolean }
   | { t: 'palpite'; turno: number; texto: string }
   /** Telefone: o meu passo (o texto, ou o desenho em data URL, com as trocas que eu tinha visto) */
   | { t: 'telefone'; etapa: number; texto?: string; data?: string; troca?: number }
@@ -965,8 +977,13 @@ export type HostMsg =
   | { t: 'customs'; list: CustomFranchise[] }
   /** Desenho: as imagens dos desenhos da partida (pela chave anônima), mandadas uma vez quando a votação abre */
   | { t: 'desenhos'; partida: number; lista: { chave: string; data: string }[] }
-  /** Ao vivo e Monstro em partes: traços de um quadro compartilhado (`tudo` = a lista inteira, pra quem entrou) */
+  /**
+   * Ao vivo e Monstro em partes: traços de um quadro compartilhado. `tudo` = começa a lista inteira (pra quem entrou ou
+   * voltou), que substitui a que o aparelho tinha; as mensagens seguintes sem `tudo` juntam (a lista vai em lotes).
+   */
   | { t: 'ops'; canal: string; ops: OpQuadro[]; tudo?: boolean }
+  /** Monstro em partes: a imagem do monstro montado de uma rodada (exportada pelo host), pela chave da rodada */
+  | { t: 'montado'; chave: string; data: string }
   | { t: 'ping' };
 
 // ---------- transporte ----------

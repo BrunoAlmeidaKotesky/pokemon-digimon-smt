@@ -101,3 +101,46 @@ export async function tinta(p: Page, quadro: string, regiao: Regiao = [0, 0, 1, 
     return n;
   }, { sel: quadro, r: regiao });
 }
+
+/** Entra numa sala aberta (aba nova, a `n`-ésima do navegador) com o apelido. */
+export async function entrar(ctx: BrowserContext, n: number, code: string, nome: string): Promise<Page> {
+  const p = await abrir(ctx, n, code);
+  await p.locator('#onName').fill(nome);
+  await p.locator('#onJoin').click();
+  return p;
+}
+
+/**
+ * Muitos traços curtos (cada um vira uma operação 'add'), em grade dentro da região da folha (frações). Bom pra passar
+ * dos limites de uma mensagem (MAX_OPS operações).
+ */
+export async function muitosTracos(p: Page, quadro: string, n: number, [x0, y0, x1, y1]: Regiao = [0.1, 0.1, 0.9, 0.9]): Promise<void> {
+  const { x, y } = await folha(p, quadro);
+  const cols = Math.ceil(Math.sqrt(n * (x1 - x0) / (y1 - y0))), linhas = Math.ceil(n / cols);
+  const dx = (x1 - x0) / cols, dy = (y1 - y0) / linhas;
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + dx * (i % cols) + dx * 0.2, cy = y0 + dy * Math.floor(i / cols) + dy * 0.2;
+    await p.mouse.move(x(cx), y(cy));
+    await p.mouse.down();
+    await p.mouse.move(x(cx + dx * 0.6), y(cy + dy * 0.6), { steps: 3 });
+    await p.mouse.up();
+  }
+}
+
+/**
+ * A rede da aba cai (`fora`) ou volta: as mensagens que ela manda (envelopes 'msg' do transporte local) somem; o
+ * aperto de mão passa, então ela tenta reconectar e só consegue quando a rede volta.
+ */
+export async function semRede(p: Page, fora = true): Promise<void> {
+  await p.evaluate(f => {
+    const w = window as unknown as { __semRede?: boolean };
+    if (w.__semRede === undefined) {
+      const orig = BroadcastChannel.prototype.postMessage;
+      BroadcastChannel.prototype.postMessage = function (this: BroadcastChannel, m: unknown) {
+        if (w.__semRede && (m as { k?: string } | null)?.k === 'msg') return;
+        return orig.call(this, m);
+      };
+    }
+    w.__semRede = f;
+  }, fora);
+}

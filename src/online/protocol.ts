@@ -56,8 +56,10 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
       case 'chat':
         return isStr(x.texto, 600) && x.texto.trim() ? { t: 'chat', texto: x.texto } : null;
       case 'ops': {
-        const ops = isStr(x.canal, 40) ? lerOps(x.ops) : null;
-        return ops ? { t: 'ops', canal: x.canal as string, ops } : null;
+        // `tudo`: o quadro inteiro de quem mandou (voltou depois de cair); pode vir vazio
+        const tudo = x.tudo === true;
+        const ops = isStr(x.canal, 40) ? lerOps(x.ops, tudo) : null;
+        return ops ? { t: 'ops', canal: x.canal as string, ops, ...(tudo ? { tudo: true } : {}) } : null;
       }
       case 'palpite':
         return isNat(x.turno) && isStr(x.texto, 400) && x.texto.trim() ? { t: 'palpite', turno: x.turno, texto: x.texto } : null;
@@ -267,7 +269,8 @@ function isGame(g: unknown): boolean {
     case 'partes': {
       const area = (a: unknown) => isRec(a) && isNum(a.x) && isNum(a.y) && isNum(a.w) && isNum(a.h);
       return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) && isNat(g.tempo) &&
-        isNum(g.restante) && isBool(g.encerrando) && isBool(g.aoVivo) && isEntry(g.alvo) && (g.minhaArea === null || area(g.minhaArea)) &&
+        isNum(g.restante) && (g.relogio === undefined || isBool(g.relogio)) &&
+        isBool(g.encerrando) && isBool(g.aoVivo) && isEntry(g.alvo) && (g.minhaArea === null || area(g.minhaArea)) &&
         isArr(g.areas, a => area(a) && isRec(a) && isText(a.id) && isText(a.nome) && isBool(a.pronto)) &&
         isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isEntry(h.alvo)) && trocaOk(g.troca);
     }
@@ -339,9 +342,12 @@ export function parseHostMsg(x: unknown): HostMsg | null {
         return list ? { t: 'customs', list } : null;
       }
       case 'ops': {
-        const ops = isStr(x.canal, 40) ? lerOps(x.ops) : null;
-        return ops ? { t: 'ops', canal: x.canal as string, ops, ...(x.tudo === true ? { tudo: true } : {}) } : null;
+        const tudo = x.tudo === true;
+        const ops = isStr(x.canal, 40) ? lerOps(x.ops, tudo) : null;
+        return ops ? { t: 'ops', canal: x.canal as string, ops, ...(tudo ? { tudo: true } : {}) } : null;
       }
+      case 'montado':
+        return isStr(x.chave, 40) && isDataImg(x.data) ? { t: 'montado', chave: x.chave, data: x.data } : null;
       case 'desenhos':
         return isNat(x.partida) && Array.isArray(x.lista) && x.lista.length <= 32 &&
           x.lista.every(d => isRec(d) && isStr(d.chave, 8) && isDataImg(d.data))

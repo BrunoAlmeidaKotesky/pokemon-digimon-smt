@@ -247,11 +247,8 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
   const cor2Usada = normalizarCor(cor2) ?? '#ffffff';
   const autorEfetivo = autor || autorLocal;
 
-  // o que os callbacks do motor (criados uma vez) precisam ler sempre atualizado
+  // o que os callbacks do motor (criados uma vez) precisam ler sempre atualizado (atualizado depois de travar: ver abaixo)
   const vivo = useRef({ onMudou, onOperacao, ferramenta, corUsada, autor: autorEfetivo, area, divisoes, somenteVer });
-  useEffect(() => {
-    vivo.current = { onMudou, onOperacao, ferramenta, corUsada, autor: autorEfetivo, area, divisoes, somenteVer };
-  });
 
   const lembrarCor = (c: string) => {
     if (PALETA.some(p => p.cor === c)) return;
@@ -322,6 +319,11 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
   useEffect(() => {
     motor?.definirSomenteVer(somenteVer);
   }, [motor, somenteVer]);
+  // depois de travar: o traço que estava no meio (o tempo acabou, a vez foi revelada) termina ao travar e sai pelo
+  // onOperacao de antes, que a tela tira junto com a trava
+  useEffect(() => {
+    vivo.current = { onMudou, onOperacao, ferramenta, corUsada, autor: autorEfetivo, area, divisoes, somenteVer };
+  });
   useEffect(() => {
     motor?.definirFerramenta(ferramenta);
   }, [motor, ferramenta]);
