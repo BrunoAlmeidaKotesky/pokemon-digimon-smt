@@ -87,17 +87,41 @@ export function limparChat(s: string): string {
 /** minúsculas, sem acento e só letras e números (pra comparar palavras) */
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 /**
- * Narração: esconde o nome do personagem no que o narrador escreve. Cada palavra que contém um pedaço do nome (com 3
- * letras ou mais, sem acento nem maiúscula) vira "•••"; o nome inteiro colado também.
+ * Narração: esconde o nome do personagem no que o narrador escreve (sem acento nem maiúscula). Some a palavra que:
+ * - é o nome (mesmo curto: "Vi") ou um pedaço dele com 3 letras ou mais ("Mime" de "Mr. Mime"), com "s" ou, com 4
+ *   letras ou mais, uma letra a mais ("bomba" de Bomb);
+ * - contém o nome ou um pedaço com 5 letras ou mais ("Pikachuzinho");
+ * - é o começo do nome ou de um pedaço, com 4 letras ou mais ("pika").
+ * Palavras vizinhas que juntas são o nome ("pika chu", "ho oh") somem todas. Pedaço curto dentro de palavra comum
+ * não conta ("meio" com Mei, "semana" com Ana).
  */
 export function esconderNome(texto: string, nome: string): string {
-  const pedacos = nome.split(/[^\p{L}\p{N}]+/u).map(normal).filter(p => p.length >= 3);
   const inteiro = normal(nome);
-  if (!pedacos.length && inteiro.length < 3) return texto;
-  return texto.split(' ').map(w => {
-    const n = normal(w);
-    return n && (pedacos.some(p => n.includes(p)) || (inteiro.length >= 3 && n.includes(inteiro))) ? '•••' : w;
-  }).join(' ');
+  if (!inteiro) return texto;
+  const pedacos = [...new Set(nome.split(/[^\p{L}\p{N}]+/u).map(normal).filter(p => p.length >= 3))];
+  // igual, ou com uma letra a mais no fim quando tem 4 letras ou mais ("bomba" de Bomb, "mimes"), mas não "abraço" de Abra
+  const igual = (n: string, p: string) => n === p || n === p + 's' || (p.length >= 4 && n.length === p.length + 1 && n.startsWith(p));
+  const bate = (n: string): boolean => {
+    if (!n) return false;
+    if (igual(n, inteiro)) return true;
+    if (inteiro.length >= 5 && n.includes(inteiro)) return true;
+    if (n.length >= 4 && inteiro.startsWith(n)) return true;
+    return pedacos.some(p => igual(n, p) || (p.length >= 5 && n.includes(p)) || (n.length >= 4 && p.length >= 4 && p.startsWith(n)));
+  };
+  const palavras = texto.split(' ');
+  const ns = palavras.map(normal);
+  const some = ns.map(bate);
+  for (let i = 0; i < ns.length; i++) {
+    let junto = ns[i] as string;
+    for (let j = i + 1; j < ns.length && junto.length < inteiro.length + 6; j++) {
+      junto += ns[j];
+      if (junto === inteiro || junto === inteiro + 's') {
+        for (let k = i; k <= j; k++) some[k] = true;
+        break;
+      }
+    }
+  }
+  return palavras.map((w, i) => (some[i] ? '•••' : w)).join(' ');
 }
 
 const jogo = (s: RoomState): DesenhoGame | null => (s.game?.mode === 'desenho' ? s.game : null);
@@ -105,10 +129,12 @@ const online = (s: RoomState) => s.players.filter(p => p.online);
 const somar = (g: DesenhoGame, id: string, n: number) => { g.placar[id] = (g.placar[id] ?? 0) + n; };
 /** autor do desenho de chave `k` */
 const autorDa = (g: DesenhoGame, k: string): string | null => Object.keys(g.chaves).find(id => g.chaves[id] === k) ?? null;
-/** quem desenha nesta partida: todos no ar, menos o narrador */
-const desenhistas = (s: RoomState, g: DesenhoGame) => online(s).filter(p => p.id !== g.narrador);
-/** quem vota: todo mundo no ar (inclusive no próprio desenho) */
-const eleitores = (s: RoomState, _g: DesenhoGame) => online(s).map(p => p.id);
+/** joga a partida: estava na sala quando ela começou (quem entra no meio assiste e joga a partir da próxima) */
+const joga = (g: DesenhoGame, id: string) => !g.participantes || g.participantes.includes(id);
+/** quem desenha nesta partida: quem joga e está no ar, menos o narrador */
+const desenhistas = (s: RoomState, g: DesenhoGame) => online(s).filter(p => p.id !== g.narrador && joga(g, p.id));
+/** quem vota: quem joga e está no ar (inclusive no próprio desenho) */
+const eleitores = (s: RoomState, g: DesenhoGame) => online(s).filter(p => joga(g, p.id)).map(p => p.id);
 
 /** Começa o jogo (ou deixa um aviso e continua no lobby). */
 export function startDesenho(s: RoomState, ctx: Ctx, io: DesIO): boolean {
@@ -121,7 +147,7 @@ export function startDesenho(s: RoomState, ctx: Ctx, io: DesIO): boolean {
   const g: DesenhoGame = {
     mode: 'desenho', frs: cfg.frs, tipos: cfg.tipos, rodadas: cfg.rodadas, tempo: cfg.tempo, olhar: cfg.olhar,
     partida: 1, tipo: cfg.tipos[0] as TipoDesenho, passo: 'desenhar', alvo: null as unknown as Entry, narrador: null,
-    ordem: s.players.map(p => p.id), vez: 0, prazo: 0, encerrando: false, enviados: {}, chaves: {}, ordemQuadros: [],
+    ordem: s.players.map(p => p.id), ultimoNarrador: null, prazo: 0, encerrando: false, enviados: {}, chaves: {}, ordemQuadros: [],
     votos: {}, vencedor: null, como: null, giro: null, sub: null,
     placar: Object.fromEntries(s.players.map(p => [p.id, 0])),
     apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])),
@@ -138,6 +164,7 @@ export function startDesenho(s: RoomState, ctx: Ctx, io: DesIO): boolean {
 /** Sorteia o personagem e o narrador (na Narração) e abre a partida: Memória começa olhando; o resto, desenhando. */
 function abrirPartida(s: RoomState, g: DesenhoGame, ctx: Ctx, io: DesIO) {
   g.tipo = g.tipos[(g.partida - 1) % g.tipos.length] as TipoDesenho;
+  g.participantes = s.players.map(p => p.id);
   g.trocas = 0;
   g.pedidos = [];
   const frs = g.frs.filter(k => ctx.lists[k]?.length);
@@ -244,14 +271,15 @@ function comecarDesenho(g: DesenhoGame, ctx: Ctx) {
   g.encerrando = false;
 }
 
-/** O próximo narrador na ordem da sala, pulando quem está fora do ar. */
+/** O próximo narrador: o seguinte na ordem da sala depois de quem narrou por último, pulando quem está fora do ar. */
 function proximoNarrador(s: RoomState, g: DesenhoGame): string | null {
   const on = new Set(online(s).map(p => p.id));
   const n = g.ordem.length;
+  const ini = g.ultimoNarrador ? g.ordem.indexOf(g.ultimoNarrador) + 1 : 0;
   for (let k = 0; k < n; k++) {
-    const id = g.ordem[(g.vez + k) % n] as string;
+    const id = g.ordem[(ini + k) % n] as string;
     if (on.has(id)) {
-      g.vez += k + 1;
+      g.ultimoNarrador = id;
       return id;
     }
   }
@@ -266,7 +294,7 @@ export function desDesenho(s: RoomState, a: { id: string; partida: number; troca
   const g = jogo(s);
   if (!g || g.passo !== 'desenhar' || a.partida !== g.partida || a.id === g.narrador) return false;
   if (a.troca !== undefined && a.troca !== g.trocas) return false;
-  if (!s.players.some(p => p.id === a.id)) return false;
+  if (!s.players.some(p => p.id === a.id) || !joga(g, a.id)) return false;
   g.enviados[a.id] = (g.enviados[a.id] ?? 0) + 1;
   conferir(s, g, ctx);
   return true;
@@ -304,8 +332,9 @@ export function desPular(s: RoomState, ctx: Ctx, io: DesIO): boolean {
     return true;
   }
   if (g.passo === 'desenhar' && !g.encerrando) {
+    if (g.tempo > 0 && ctx.now >= g.prazo) return false; // o tempo já acabou: a folga de envio já está correndo
     g.encerrando = true;
-    g.prazo = ctx.now + DES_ENCERRAR_MS;
+    g.prazo = g.tempo > 0 ? Math.min(g.prazo, ctx.now + DES_ENCERRAR_MS) : ctx.now + DES_ENCERRAR_MS;
     return true;
   }
   return false;
@@ -313,7 +342,8 @@ export function desPular(s: RoomState, ctx: Ctx, io: DesIO): boolean {
 
 /** Abre a votação com os desenhos que chegaram, em ordem sorteada e anônima. Nenhum ou um só: resultado direto. */
 function abrirVotacao(s: RoomState, g: DesenhoGame, ctx: Ctx) {
-  const autores = shuffle(Object.keys(g.enviados).filter(id => (g.enviados[id] ?? 0) > 0), ctx.rand);
+  const naSala = new Set(s.players.map(p => p.id));
+  const autores = shuffle(Object.keys(g.enviados).filter(id => (g.enviados[id] ?? 0) > 0 && naSala.has(id)), ctx.rand);
   g.chaves = Object.fromEntries(autores.map((id, i) => [id, `q${i + 1}`]));
   g.ordemQuadros = autores.map((_, i) => `q${i + 1}`);
   g.votos = {};
@@ -415,7 +445,7 @@ function falar(g: DesenhoGame, m: Omit<DesenhoGame['chat'][number], 'n'>) {
 const votaTroca = (g: DesenhoGame) => !g.encerrando && g.trocas < TROCAS_MAX &&
   ((g.tipo === 'tema' && g.passo === 'desenhar') || (g.tipo === 'memoria' && (g.passo === 'olhar' || g.passo === 'desenhar')));
 /** quem pode pedir a troca: todos no ar (todos desenham) */
-const pedintes = (s: RoomState) => online(s).map(p => p.id);
+const pedintes = (s: RoomState, g: DesenhoGame) => online(s).filter(p => joga(g, p.id)).map(p => p.id);
 
 /**
  * Trocar o personagem (ver trocas.ts). Narração: o narrador troca na hora, enquanto os outros desenham. Tema e Memória:
@@ -444,7 +474,7 @@ export function desTrocar(s: RoomState, a: { id: string; vez: number; troca: num
 /** Tema e Memória: mais da metade dos no ar pediu outro (pedido de quem caiu não conta)? Troca. */
 function conferirTroca(s: RoomState, g: DesenhoGame, ctx: Ctx, io: DesIO) {
   if (!votaTroca(g)) return;
-  const podem = pedintes(s);
+  const podem = pedintes(s, g);
   const { n, troca } = contarPedidos(g.pedidos, podem);
   if (troca) trocarAlvo(s, g, ctx, io, `${n} de ${podem.length} pediram outro: personagem trocado`);
 }
@@ -475,7 +505,7 @@ function minhaTroca(s: RoomState, g: DesenhoGame, pid: string): TrocaView | null
   if (g.encerrando) return null;
   if (g.tipo === 'narracao') return g.passo === 'desenhar' && pid === g.narrador ? trocaSozinho(g.trocas, g.partida) : null;
   const fase = (g.tipo === 'tema' && g.passo === 'desenhar') || (g.tipo === 'memoria' && (g.passo === 'olhar' || g.passo === 'desenhar'));
-  const podem = pedintes(s);
+  const podem = pedintes(s, g);
   return fase && podem.includes(pid) ? trocaVotacao(g.trocas, g.partida, g.pedidos, podem, pid) : null;
 }
 
@@ -496,11 +526,13 @@ function conferir(s: RoomState, g: DesenhoGame, ctx: Ctx) {
 export function desMudou(s: RoomState, ctx: Ctx, io?: DesIO): void {
   const g = jogo(s);
   if (!g) return;
+  const naSala = new Set(s.players.map(p => p.id));
   for (const p of s.players) {
     g.placar[p.id] ??= 0;
     g.apelidos[p.id] = p.name;
     if (!g.ordem.includes(p.id)) g.ordem.push(p.id);
   }
+  tirarQuemSaiu(g, naSala);
   if (g.passo === 'desenhar' || g.passo === 'votar') conferir(s, g, ctx);
   if (io) conferirTroca(s, g, ctx, io);
   if (g.passo === 'sub' && g.sub) {
@@ -512,6 +544,20 @@ export function desMudou(s: RoomState, ctx: Ctx, io?: DesIO): void {
       return true;
     });
   }
+}
+
+/**
+ * Quem saiu da sala (expulso ou "Sair") não concorre nem vota na partida: o desenho dele sai (antes ou durante a
+ * votação) e os votos dele e no desenho dele também. Sobrando um desenho ou nenhum, o resultado sai direto.
+ */
+function tirarQuemSaiu(g: DesenhoGame, naSala: ReadonlySet<string>) {
+  for (const id of Object.keys(g.enviados)) if (!naSala.has(id)) delete g.enviados[id];
+  if (g.passo !== 'votar') return;
+  const fora = g.ordemQuadros.filter(k => { const a = autorDa(g, k); return !a || !naSala.has(a); });
+  for (const id of Object.keys(g.votos)) if (!naSala.has(id) || fora.includes(g.votos[id] as string)) delete g.votos[id];
+  if (!fora.length) return;
+  g.ordemQuadros = g.ordemQuadros.filter(k => !fora.includes(k));
+  if (g.ordemQuadros.length < 2) coroar(g, g.ordemQuadros[0] ?? null, g.ordemQuadros.length ? 'unico' : 'nenhum');
 }
 
 /** Pros desenhos: autor -> chave da partida atual (o runtime do host usa pra mandar as imagens). */
@@ -548,9 +594,11 @@ export function desView(s: RoomState, g: DesenhoGame, pid: string, now: number):
     alvo: veAlvo ? { ...g.alvo } : null,
     tema: g.tipo === 'tema' && (g.passo === 'desenhar' || g.passo === 'votar') ? { name: g.alvo.name, fr: g.alvo.fr } : null,
     narrador: g.narrador,
+    narradorNome: apelido(g.narrador),
+    narradorNoAr: !!g.narrador && online(s).some(p => p.id === g.narrador),
     souNarrador: pid === g.narrador,
-    desenho: pid !== g.narrador,
-    enviados: g.passo === 'desenhar' ? Object.keys(g.enviados) : [],
+    desenho: pid !== g.narrador && joga(g, pid),
+    enviados: g.passo === 'desenhar' ? ds.filter(p => (g.enviados[p.id] ?? 0) > 0).map(p => p.id) : [],
     desenhistas: ds.length,
     enviei: (g.enviados[pid] ?? 0) > 0,
     quadros: g.passo === 'votar' || g.passo === 'resultado'

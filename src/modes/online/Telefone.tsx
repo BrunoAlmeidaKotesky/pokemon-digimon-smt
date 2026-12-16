@@ -150,7 +150,7 @@ function Desenhar({ g, resta }: { g: TelefoneView; resta: number | null }) {
   useEffect(() => {
     if (resta === null || resta > 900 || auto.current) return;
     auto.current = true;
-    if (sujo.current) enviar();
+    if (sujo.current || !g.tarefa?.enviado) enviar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resta]);
   return (

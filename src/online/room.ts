@@ -152,7 +152,14 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       mudouDesenhos(s, ctx);
       return true;
     }
-    case 'leave':
+    case 'leave': {
+      // no meio de um Desenho, sair conta como cair: o lugar, os pontos e a vez ficam, e a pessoa volta pelo apelido
+      const p = s.players.find(x => x.id === a.id);
+      if (s.phase === 'play' && s.game?.mode === 'desenho' && p && !p.host) {
+        return p.online ? apply(s, { type: 'online', id: a.id, online: false }, ctx, cru) : false;
+      }
+      return remove(s, a.id, ctx);
+    }
     case 'kick':
       return remove(s, a.id, ctx);
     case 'config':

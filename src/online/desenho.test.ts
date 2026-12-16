@@ -274,16 +274,17 @@ describe('Narração', () => {
     expect(G(s).narrador).toBe('h');
   });
 
-  it('quem entra no meio vai pro fim da ordem dos narradores e passa a desenhar', () => {
+  it('quem entra no meio vai pro fim da ordem dos narradores, assiste a partida e desenha a partir da próxima', () => {
     let s = started(['Ana', 'Bia'], { tipos: ['narracao'] });
     s = R(s, { type: 'join', id: 'caio', name: 'Caio' });
     expect(G(s).ordem).toEqual(['h', 'ana', 'bia', 'caio']);
     expect(G(s).placar.caio).toBe(0);
-    expect(V(s, 'caio')).toMatchObject({ desenho: true, alvo: null, desenhistas: 3 });
+    // não desenha nem segura a partida: com os dois desenhos, a votação abre
+    expect(V(s, 'caio')).toMatchObject({ desenho: false, souNarrador: false, alvo: null, desenhistas: 2 });
+    expect(desenha(s, 'caio')).toBe(s);
     s = desenha(desenha(s, 'ana'), 'bia');
-    expect(G(s).passo).toBe('desenhar');
-    s = desenha(s, 'caio');
     expect(G(s).passo).toBe('votar');
+    expect(V(s, 'caio').possoVotar).toBe(false);
   });
 });
 
@@ -555,13 +556,20 @@ describe('esconderNome', () => {
     expect(esconderNome('é o flabebe', 'Flabébé')).toBe('é o •••');
   });
 
-  it('cada pedaço com 3 letras ou mais; pedaço curto sozinho não conta, mas o nome inteiro colado sim', () => {
-    expect(esconderNome('Mr. Mime', 'Mr. Mime')).toBe('Mr. •••');
+  it('cada pedaço com 3 letras ou mais; nome curto igual some; palavras vizinhas que juntas são o nome somem', () => {
+    expect(esconderNome('Mr. Mime', 'Mr. Mime')).toBe('••• •••');
     expect(esconderNome('é o mrmime', 'Mr. Mime')).toBe('é o •••');
-    expect(esconderNome('ho oh', 'Ho-Oh')).toBe('ho oh');
+    expect(esconderNome('ho oh', 'Ho-Oh')).toBe('••• •••');
+    expect(esconderNome('é o pika chu', 'Pikachu')).toBe('é o ••• •••');
+    expect(esconderNome('é a Vi do LoL', 'Vi')).toBe('é a ••• do LoL');
+    expect(esconderNome('é a pika', 'Pikachu')).toBe('é a •••');
     expect(esconderNome('HoOh!', 'Ho-Oh')).toBe('•••');
     expect(esconderNome('jangmo-o', 'Jangmo-o')).toBe('•••');
-    expect(esconderNome('o Mu chegou', 'Mu')).toBe('o Mu chegou');
+    expect(esconderNome('o Mu chegou', 'Mu')).toBe('o ••• chegou');
+    // palavra comum com pedaço curto do nome dentro fica
+    expect(esconderNome('cabelo meio azul', 'Mei')).toBe('cabelo meio azul');
+    expect(esconderNome('toda semana um abraço', 'Ana')).toBe('toda semana um abraço');
+    expect(esconderNome('um abraço', 'Abra')).toBe('um abraço');
     expect(esconderNome('qualquer coisa', '')).toBe('qualquer coisa');
   });
 
@@ -759,5 +767,94 @@ describe('Ao vivo, Telefone sem fio e Monstro em partes dentro do Desenho', () =
     expect(G(s).passo).toBe('resultado');
     s = R(s, { type: 'next' });
     expect(G(s)).toMatchObject({ partida: 2, tipo: 'telefone', passo: 'resultado', como: 'nenhum', sub: null });
+  });
+});
+
+describe('caça de bugs: quem sai, entra, volta e o fim do tempo', () => {
+  it('quem foi expulso não concorre: antes da votação o desenho sai; durante, sai o desenho e os votos dele', () => {
+    let s = started(['Ana', 'Bia', 'Cris']);
+    s = desenha(desenha(s, 'ana'), 'bia');
+    s = R(s, { type: 'kick', id: 'bia' });
+    s = desenha(desenha(s, 'h'), 'cris');
+    expect(G(s).passo).toBe('votar');
+    expect(Object.keys(G(s).chaves).sort()).toEqual(['ana', 'cris', 'h']);
+    // durante a votação: a Cris vota e é expulsa; o desenho e o voto dela saem
+    s = vota(s, 'cris', chaveDe(s, 'ana'));
+    s = R(s, { type: 'kick', id: 'cris' });
+    expect(G(s).ordemQuadros).not.toContain(chaveDe(s, 'cris'));
+    expect(G(s).votos).toEqual({});
+    expect(G(s).ordemQuadros).toHaveLength(2);
+  });
+
+  it('sobrando um desenho depois de expulsar, o resultado sai direto', () => {
+    let s = started(['Ana']);
+    s = desenha(desenha(s, 'h'), 'ana');
+    expect(G(s).passo).toBe('votar');
+    s = R(s, { type: 'kick', id: 'ana' });
+    expect(G(s)).toMatchObject({ passo: 'resultado', como: 'unico', vencedor: chaveDe(s, 'h') });
+  });
+
+  it('"Sair" no meio do Desenho tira do ar sem tirar da sala: volta com o mesmo lugar e os pontos', () => {
+    let s = started(['Ana', 'Bia']);
+    s = R(s, { type: 'leave', id: 'bia' });
+    expect(s.players.find(p => p.id === 'bia')).toMatchObject({ online: false });
+    // ela não segura a partida
+    s = desenha(desenha(s, 'h'), 'ana');
+    expect(G(s).passo).toBe('votar');
+    // volta com o mesmo apelido (outro aparelho): o mesmo id
+    s = R(s, { type: 'join', id: 'outro', name: 'Bia' });
+    expect(s.players.filter(p => p.name === 'Bia')).toHaveLength(1);
+    expect(s.players.find(p => p.id === 'bia')).toMatchObject({ online: true });
+    expect(V(s, 'bia').possoVotar).toBe(true);
+  });
+
+  it('expulsar continua tirando da sala', () => {
+    let s = started(['Ana', 'Bia']);
+    s = R(s, { type: 'kick', id: 'bia' });
+    expect(s.players.some(p => p.id === 'bia')).toBe(false);
+  });
+
+  it('narração: quem entra depois de a ordem dar a volta não faz ninguém narrar duas vezes seguidas', () => {
+    let s = started(['Ana'], { tipos: ['narracao'], rodadas: 9 });
+    const narradores: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      narradores.push(G(s).narrador as string);
+      s = completar(s);
+      s = R(s, { type: 'next' });
+    }
+    s = R(s, { type: 'join', id: 'bia', name: 'Bia' });
+    for (let i = 0; i < 3; i++) {
+      narradores.push(G(s).narrador as string);
+      s = completar(s);
+      s = R(s, { type: 'next' });
+    }
+    for (let i = 1; i < narradores.length; i++) expect(narradores[i]).not.toBe(narradores[i - 1]);
+    expect(narradores).toContain('bia');
+  });
+
+  it('"Mandaram X de Y" conta só quem desenha e está no ar', () => {
+    let s = started(['Ana', 'Bia']);
+    s = desenha(s, 'ana');
+    s = R(s, { type: 'online', id: 'ana', online: false });
+    s = desenha(s, 'h');
+    expect(V(s, 'h')).toMatchObject({ passo: 'desenhar', enviados: ['h'], desenhistas: 2 });
+  });
+
+  it('com tempo: "Encerrar" depois do fim do tempo não empurra o prazo; antes, não passa do prazo', () => {
+    let s = started(['Ana'], { tempo: 60 });
+    const prazo = G(s).prazo;
+    expect(R(s, { type: 'skip' }, ctx({ now: prazo }))).toBe(s);
+    s = R(s, { type: 'skip' }, ctx({ now: prazo - 1000 }));
+    expect(G(s).prazo).toBe(prazo);
+    expect(G(s).encerrando).toBe(true);
+  });
+
+  it('o narrador que saiu da sala aparece pelo apelido, e a visão diz que ele não está no ar', () => {
+    let s = started(['Ana', 'Bia'], { tipos: ['narracao'] });
+    const narrador = G(s).narrador as string;
+    const nome = s.players.find(p => p.id === narrador)!.name;
+    const outro = s.players.find(p => p.id !== narrador && !p.host)!.id;
+    s = R(s, { type: 'online', id: narrador, online: false });
+    expect(V(s, outro)).toMatchObject({ narradorNome: nome, narradorNoAr: false });
   });
 });

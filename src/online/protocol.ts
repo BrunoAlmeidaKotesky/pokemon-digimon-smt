@@ -232,7 +232,7 @@ function isGame(g: unknown): boolean {
         (g.sub === undefined || g.sub === null || (isRec(g.sub) && ['aovivo', 'telefone', 'partes'].includes(g.sub.mode as string) && isGame(g.sub))) &&
         isNat(g.rodadas) && isNat(g.partidas) && isNat(g.partida) && isNat(g.tempo) && isNat(g.olhar) && isNum(g.restante) &&
         isBool(g.encerrando) && isEntryOrNull(g.alvo) && (g.tema === null || (isRec(g.tema) && isText(g.tema.name) && isText(g.tema.fr))) &&
-        (g.narrador === null || isText(g.narrador)) && isBool(g.souNarrador) && isBool(g.desenho) && isArr(g.enviados, isText) &&
+        (g.narrador === null || isText(g.narrador)) && isText(g.narradorNome) && isBool(g.narradorNoAr) && isBool(g.souNarrador) && isBool(g.desenho) && isArr(g.enviados, isText) &&
         isNat(g.desenhistas) && isBool(g.enviei) &&
         isArr(g.quadros, q => isRec(q) && isText(q.chave) && isBool(q.meu) && (q.autor === null || isText(q.autor)) &&
           (q.votos === null || isNat(q.votos)) && (q.quem === null || isArr(q.quem, isText))) &&
@@ -246,7 +246,7 @@ function isGame(g: unknown): boolean {
     case 'aovivo':
       return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && isNat(g.turno) && isNat(g.tempo) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) &&
         isNum(g.restante) && isText(g.desenhista) && isBool(g.souDesenhista) && isEntryOrNull(g.alvo) && isText(g.dica) && isText(g.franquia) &&
-        isBool(g.acertei) && isNat(g.chutadores) &&
+        isBool(g.acertei) && isBool(g.assisto) && isNat(g.chutadores) &&
         isArr(g.acertos, a => isRec(a) && isText(a.id) && isText(a.nome) && isNat(a.pontos)) &&
         isArr(g.msgs, m => isRec(m) && isNat(m.n) && isText(m.de) && isText(m.nome) && isText(m.texto) && ['chute', 'acerto', 'quase', 'sabe', 'chat'].includes(m.tipo as string)) &&
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&

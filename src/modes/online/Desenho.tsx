@@ -165,7 +165,7 @@ export function DesenhoPlay({ v }: { v: RoomView }) {
           {g.passo === 'sub' && g.sub?.mode === 'partes' && <PartesPlay v={{ ...v, game: g.sub }} dentro={{ ultima: g.partida >= g.partidas }} />}
           {g.passo === 'olhar' && <Olhar g={g} isHost={isHost} />}
           {/* trocou o personagem: quadro novo (limpo) */}
-          {g.passo === 'desenhar' && <Desenhar key={`${g.partida}.${g.trocas ?? 0}`} g={g} isHost={isHost} narrador={nome(g.narrador)} />}
+          {g.passo === 'desenhar' && <Desenhar key={`${g.partida}.${g.trocas ?? 0}`} g={g} isHost={isHost} narrador={g.narradorNome} />}
           {g.passo === 'votar' && <Votar g={g} isHost={isHost} />}
           {g.passo === 'resultado' && <Resultado g={g} anim={anim} isHost={isHost} host={nome(v.hostId)} />}
           {g.passo === 'fim' && <Fim g={g} isHost={isHost} />}
@@ -176,6 +176,9 @@ export function DesenhoPlay({ v }: { v: RoomView }) {
     </div>
   );
 }
+
+/** Tipos que correm como partida própria (Ao vivo, Telefone, Monstro): não têm desenho vencedor na galeria. */
+const SUB_TIPOS: readonly TipoDesenho[] = ['aovivo', 'telefone', 'partes'];
 
 /** Memória: a imagem por uns segundos (dá pra pedir outra, se parecer impossível de desenhar). */
 function Olhar({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
@@ -216,7 +219,7 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
   useEffect(() => {
     if (resta === null || resta > 900 || auto.current || !g.desenho) return;
     auto.current = true;
-    if (sujo.current) enviar();
+    if (sujo.current || !g.enviei) enviar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resta]);
   return (
@@ -240,11 +243,12 @@ function Desenhar({ g, isHost, narrador }: { g: DesenhoView; isHost: boolean; na
         : <>
             {/* o narrador não desenha: o personagem fica grande no lugar do quadro, pra ele descrever bem */}
             {g.souNarrador && g.alvo && <Referencia legenda={g.alvo.name}><img className="des-alvo-grande" id="onDesNarrado" src={resolveImg(g.alvo.img)} alt="" draggable={false} /></Referencia>}
+            {!g.souNarrador && <p className="note" id="onDesAssiste">Você entrou no meio desta partida: assista e jogue a partir da próxima.</p>}
             <p className="mute" id="onDesStatus" style={{ margin: 0 }}>Mandaram {g.enviados.length} de {g.desenhistas}.</p>
           </>}
       {isHost && (
         <div className="bar host-ctl">
-          <button className="btn" id="onDesEncerrar" disabled={g.encerrando} title="Todo mundo tem 3 segundos pra mandar o que fez" onClick={host.skip}>
+          <button className="btn" id="onDesEncerrar" disabled={g.encerrando || (resta !== null && resta <= 0)} title="Todo mundo tem 3 segundos pra mandar o que fez" onClick={host.skip}>
             {g.encerrando ? 'Encerrando…' : 'Encerrar desenho'}
           </button>
         </div>
@@ -355,11 +359,11 @@ function Fim({ g, isHost }: { g: DesenhoView; isHost: boolean }) {
         </h3>
         {isHost && <p className="mute" style={{ margin: 0, fontSize: 13 }}>Volte ao lobby pra jogar de novo.</p>}
       </div>
-      {g.historico.length > 0 && (
+      {g.historico.some(h => h.chave !== null || !SUB_TIPOS.includes(h.tipo)) && (
         <div className="panel stack" id="onDesGaleria">
           <h3 style={{ margin: 0 }}>Os vencedores de cada partida</h3>
           <div className="des-galeria">
-            {g.historico.map(h => (
+            {g.historico.filter(h => !SUB_TIPOS.includes(h.tipo)).map(h => (
               <figure key={h.partida} className="des-par">
                 <div className="des-tile win">{h.chave
                   ? <Referencia legenda={h.autor ? `Desenho de ${h.autor}` : undefined}><Arte partida={h.partida} chave={h.chave} /></Referencia>

@@ -150,9 +150,9 @@ function Chute({ g, me }: { g: AoVivoView; me: string }) {
       </ol>
       <form className="vv-chat-campo" onSubmit={e => { e.preventDefault(); mandar(); }}>
         {/* chutando: os nomes da franquia da vez como sugestão (a sugestão escolhida já vai como chute) */}
-        <CampoNome id="onAvChute" frs={g.franquia ? [g.franquia] : []} ligado={g.passo === 'desenhar' && !sabe && !!g.franquia} acima
+        <CampoNome id="onAvChute" frs={g.franquia ? [g.franquia] : []} ligado={g.passo === 'desenhar' && !sabe && !g.assisto && !!g.franquia} acima
           valor={txt} mudar={setTxt} escolher={nome => { player.palpite(g.turno, nome); setTxt(''); }} max={120} autoFocus={!g.souDesenhista}
-          placeholder={g.passo !== 'desenhar' ? 'Mensagem' : sabe ? 'Conversa (só quem já sabe vê)' : 'Chute o nome…'} rotulo="Chute" />
+          placeholder={g.passo !== 'desenhar' ? 'Mensagem' : sabe ? 'Conversa (só quem já sabe vê)' : g.assisto ? 'Você entrou no meio: assista esta vez' : 'Chute o nome…'} rotulo="Chute" />
         <button type="submit" className="btn" id="onAvEnviar" disabled={!txt.trim()}>Enviar</button>
       </form>
     </aside>

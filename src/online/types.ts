@@ -346,8 +346,10 @@ export interface DesenhoGame {
   narrador: string | null;
   /** ordem dos narradores (quem entra no meio vai pro fim) */
   ordem: string[];
-  /** quantas narrações já teve (a próxima é de ordem[vez % n], pulando quem está fora do ar) */
-  vez: number;
+  /** quem narrou por último (a próxima narração é do seguinte na ordem, pulando quem está fora do ar) */
+  ultimoNarrador: string | null;
+  /** quem joga a partida atual: a sala quando ela abriu (quem entra no meio assiste e joga a partir da próxima) */
+  participantes?: string[];
   /** quando acaba o passo (ms, relógio do host; 0 = sem limite) */
   prazo: number;
   /** o host encerrou o desenho: os jogadores têm uns segundos pra mandar o que fizeram */
@@ -400,6 +402,8 @@ export interface AoVivoGame {
   ordem: string[];
   /** posição do desenhista da vez em `ordem` */
   vez: number;
+  /** quem joga a vez: a sala quando ela começou (quem entra no meio assiste e chuta a partir da próxima) */
+  participantes?: string[];
   desenhista: string;
   alvo: Entry;
   /** desenhar = valendo; revelar = mostra quem era (alguns segundos); fim = placar */
@@ -774,6 +778,10 @@ export interface DesenhoView {
   /** Tema: o nome e a franquia (sem a imagem) */
   tema: { name: string; fr: FranchiseKey } | null;
   narrador: string | null;
+  /** apelido do narrador (mesmo se ele saiu da sala) */
+  narradorNome: string;
+  /** o narrador está no ar (fora do ar, ninguém descreve: o host pode encerrar) */
+  narradorNoAr: boolean;
   souNarrador: boolean;
   /** eu desenho nesta partida (o narrador não) */
   desenho: boolean;
@@ -821,6 +829,8 @@ export interface AoVivoView {
   dica: string;
   franquia: FranchiseKey;
   acertei: boolean;
+  /** entrei no meio da vez: assisto e chuto a partir da próxima */
+  assisto: boolean;
   acertos: { id: string; nome: string; pontos: number }[];
   /** quantos chutam (todos no ar menos o desenhista) */
   chutadores: number;

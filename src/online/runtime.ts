@@ -163,6 +163,17 @@ function receberDesenho(pid: string, partida: number, data: string, troca?: numb
   artesHost.set(`${partida}:${pid}`, data);
   broadcast();
 }
+/** Pra quem entra ou volta: as imagens da partida atual inteiras e, das anteriores, só a do vencedor (galeria). */
+function pacotesPraQuemEntra(): [number, { chave: string; data: string }[]][] {
+  const g = room?.game?.mode === 'desenho' ? room.game : null;
+  const vencedores = new Map((g?.historico ?? []).filter(h => h.chave).map(h => [h.partida, h.chave as string]));
+  return [...pacotes].flatMap(([partida, lista]): [number, { chave: string; data: string }[]][] => {
+    if (partida === g?.partida) return [[partida, lista]];
+    const k = vencedores.get(partida);
+    const so = lista.filter(x => x.chave === k);
+    return so.length ? [[partida, so]] : [];
+  });
+}
 /** Quando a votação (ou o resultado direto) de uma partida abre, as imagens vão pra todos, uma vez. */
 function mandarDesenhos() {
   const g = room?.game;
@@ -333,7 +344,7 @@ function acceptLink(link: Link) {
       send(link, { t: 'welcome', id: pid });
       send(link, { t: 'customs', list: customs.getMine() });
       // Desenho: quem entra ou volta recebe as imagens das partidas que já foram pra votação
-      for (const [partida, lista] of pacotes) send(link, { t: 'desenhos', partida, lista });
+      for (const [partida, lista] of pacotesPraQuemEntra()) send(link, { t: 'desenhos', partida, lista });
       // Ao vivo e Monstro: o quadro como está agora (se já pode ver); Telefone: as imagens de novo
       for (const [canal, ops] of tracosHost) if (tracosVisiveis(canal) || tracosRevelados.has(canal)) send(link, { t: 'ops', canal, ops, tudo: true });
       telMandadas.delete(pid);

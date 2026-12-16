@@ -95,8 +95,10 @@ const limparTexto = (s: string) => Array.from(s.replace(/\s/g, ' ').replace(INVI
 const jogo = (s: RoomState): AoVivoGame | null => (s.game?.mode === 'aovivo' ? s.game : null);
 const online = (s: RoomState) => s.players.filter(p => p.online);
 const somar = (g: AoVivoGame, id: string, n: number) => { g.placar[id] = (g.placar[id] ?? 0) + n; };
-/** quem chuta agora: todos no ar menos o desenhista */
-const chutadores = (s: RoomState, g: AoVivoGame) => online(s).filter(p => p.id !== g.desenhista);
+/** joga a vez: estava na sala quando ela começou (quem entra no meio assiste e chuta a partir da próxima) */
+const joga = (g: AoVivoGame, id: string) => !g.participantes || g.participantes.includes(id);
+/** quem chuta agora: quem joga a vez e está no ar, menos o desenhista */
+const chutadores = (s: RoomState, g: AoVivoGame) => online(s).filter(p => p.id !== g.desenhista && joga(g, p.id));
 const acertou = (g: AoVivoGame, id: string) => g.acertos.some(a => a.id === id);
 
 export function startAoVivo(s: RoomState, ctx: Ctx, io: AvIO): boolean {
@@ -149,6 +151,7 @@ function abrirVez(s: RoomState, g: AoVivoGame, desenhista: string, ctx: Ctx, io:
   g.turno++;
   g.trocas = 0;
   g.desenhista = desenhista;
+  g.participantes = s.players.map(p => p.id);
   g.acertos = [];
   comecarVez(g, ctx);
   msg(g, { de: '', nome: '', texto: `${g.apelidos[desenhista] ?? '?'} está desenhando.`, tipo: 'chat' });
@@ -204,6 +207,11 @@ export function avPalpite(s: RoomState, a: { id: string; turno: number; texto: s
   }
   if (p.id === g.desenhista || acertou(g, p.id)) {
     msg(g, { de: p.id, nome: p.name, texto, tipo: 'sabe' });
+    return true;
+  }
+  // quem entrou no meio da vez só assiste: a mensagem vai como conversa (e, se acertar o nome, ele some)
+  if (!joga(g, p.id)) {
+    msg(g, { de: p.id, nome: p.name, texto: avaliarChute(texto, g.alvo.name) === 'certo' ? '•••' : texto, tipo: 'chat' });
     return true;
   }
   const r = avaliarChute(texto, g.alvo.name);
@@ -304,6 +312,7 @@ export function avView(s: RoomState, g: AoVivoGame, pid: string, now: number): A
     dica: g.alvo && g.passo === 'desenhar' ? dica(g, now) : '',
     franquia: g.alvo?.fr ?? '',
     acertei: acertou(g, pid),
+    assisto: g.passo === 'desenhar' && pid !== g.desenhista && !joga(g, pid),
     acertos: g.acertos.map(a => ({ id: a.id, nome: apelido(a.id), pontos: a.pontos })),
     chutadores: chutadores(s, g).length,
     // conversa de quem já sabe só pra quem sabe; "quase" só pra quem chutou
