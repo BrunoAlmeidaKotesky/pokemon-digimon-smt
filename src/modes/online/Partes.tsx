@@ -11,6 +11,7 @@ import { useAgora } from '../adivinha/relogio';
 import { useAplicarTracos } from './quadroVivo';
 import type { Dentro } from './AoVivo';
 import { Mesa, Referencia } from './Referencia';
+import { Troca } from './Troca';
 import './vivos.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -92,6 +93,8 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
         {g.passo === 'revelar'
           ? <p className="vv-pedido">Era <b>{g.alvo.name}</b> <span className="mute">({label(g.alvo.fr)})</span></p>
           : area ? <p className="vv-pedido">Desenhe a sua parte (o recorte à esquerda; clique pra ampliar) dentro da área marcada.</p> : <p className="vv-pedido">Você entrou depois: assista o monstro sendo montado.</p>}
+        {/* pedir outro personagem: com mais da metade pedindo, quadro novo e um recorte novo pra cada um */}
+        {g.troca && <Troca t={g.troca} id="onPtTroca" />}
         <span className="grow" />
         {g.encerrando && <span className="vv-aviso">O host encerrou: termine o traço!</span>}
         {seg !== null && g.passo === 'desenhar' && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onPtTempoResta">{seg} s</span>}
@@ -104,7 +107,7 @@ export function PartesPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
           {g.areas.map(a => <li key={a.id} className={a.pronto ? 'ok' : ''}>{a.pronto ? '✓' : '…'} {a.nome}{a.id === v.me && ' (você)'}</li>)}
         </ul>
       </>}>
-        <Quadro key={g.rodada} id="onPtQuadro" ref={quadro} autor={v.me} area={desenhando ? area : null}
+        <Quadro key={canal} id="onPtQuadro" ref={quadro} autor={v.me} area={desenhando ? area : null}
           divisoes={g.areas.map(a => ({ x: a.x, y: a.y, w: a.w, h: a.h, rotulo: a.nome }))}
           somenteVer={!desenhando} disabled={!desenhando || pronto} onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
       </Mesa>

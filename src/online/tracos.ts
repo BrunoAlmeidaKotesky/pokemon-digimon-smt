@@ -21,6 +21,10 @@ export function receberTracos(canal: string, ops: readonly OpQuadro[], tudo = fa
 }
 /** Todas as operações do canal até agora. */
 export const tracos = (canal: string): readonly OpQuadro[] => canais.get(canal) ?? [];
+/** Esquece um canal (o personagem foi trocado e o quadro passou pra outro canal). */
+export function esquecerTracos(canal: string): void {
+  if (canais.delete(canal)) avisar();
+}
 export function limparTracos(): void {
   if (!canais.size) return;
   canais.clear();

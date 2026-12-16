@@ -11,6 +11,7 @@ import { useAgora } from '../adivinha/relogio';
 import { useAplicarTracos } from './quadroVivo';
 import { Mesa, Referencia } from './Referencia';
 import { CampoNome } from './CampoNome';
+import { Troca } from './Troca';
 import './vivos.css';
 
 const rodadasTxt = (n: number) => `${n} ${n === 1 ? 'rodada' : 'rodadas'}`;
@@ -93,6 +94,8 @@ export function AoVivoPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
                 ? <p className="vv-pedido" id="onAvPedido">Desenhe: <b>{g.alvo.name}</b> <span className="vv-fr" style={{ ['--c' as string]: frColor(g.alvo.fr) }}>{label(g.alvo.fr)}</span></p>
                 : <p className="vv-pedido" id="onAvDica"><span className="vv-dica">{g.acertei && g.alvo ? g.alvo.name : g.dica}</span>
                     <span className="vv-fr" style={{ ['--c' as string]: frColor(g.franquia) }}>{label(g.franquia)}</span></p>}
+            {/* quem desenha troca o personagem enquanto ninguém acertou (quadro e dica recomeçam pra todos) */}
+            {desenhando && g.troca && <Troca t={g.troca} id="onAvTroca" acabou="Sem trocas nesta vez" />}
             <span className="grow" />
             {g.passo === 'desenhar' && <span className={'vv-seg' + (seg <= 10 ? ' pouco' : '')} id="onAvTempoResta">{seg} s</span>}
           </div>
@@ -100,7 +103,8 @@ export function AoVivoPlay({ v, dentro }: { v: RoomView; dentro?: Dentro }) {
           <Mesa lado={g.alvo && (desenhando || g.passo === 'revelar')
             ? <Referencia legenda={g.alvo.name}><img className="ref-img" id="onAvRef" src={resolveImg(g.alvo.img)} alt="" draggable={false} /></Referencia>
             : undefined}>
-            <Quadro key={g.turno} id="onAvQuadro" ref={quadro} autor={v.me} somenteVer={!desenhando} disabled={!desenhando}
+            {/* um quadro por canal: a vez nova, ou o personagem trocado, começa limpo */}
+            <Quadro key={canal} id="onAvQuadro" ref={quadro} autor={v.me} somenteVer={!desenhando} disabled={!desenhando}
               onOperacao={desenhando ? op => player.ops(canal, [op]) : undefined} />
           </Mesa>
           {isHost && (
@@ -146,9 +150,9 @@ function Chute({ g, me }: { g: AoVivoView; me: string }) {
       </ol>
       <form className="vv-chat-campo" onSubmit={e => { e.preventDefault(); mandar(); }}>
         {/* chutando: os nomes da franquia da vez como sugestão (a sugestão escolhida já vai como chute) */}
-        <CampoNome id="onAvChute" frs={g.franquia ? [g.franquia] : []} ligado={g.passo === 'desenhar' && !sabe && !!g.franquia} acima
+        <CampoNome id="onAvChute" frs={g.franquia ? [g.franquia] : []} ligado={g.passo === 'desenhar' && !sabe && !g.assisto && !!g.franquia} acima
           valor={txt} mudar={setTxt} escolher={nome => { player.palpite(g.turno, nome); setTxt(''); }} max={120} autoFocus={!g.souDesenhista}
-          placeholder={g.passo !== 'desenhar' ? 'Mensagem' : sabe ? 'Conversa (só quem já sabe vê)' : 'Chute o nome…'} rotulo="Chute" />
+          placeholder={g.passo !== 'desenhar' ? 'Mensagem' : sabe ? 'Conversa (só quem já sabe vê)' : g.assisto ? 'Você entrou no meio: assista esta vez' : 'Chute o nome…'} rotulo="Chute" />
         <button type="submit" className="btn" id="onAvEnviar" disabled={!txt.trim()}>Enviar</button>
       </form>
     </aside>

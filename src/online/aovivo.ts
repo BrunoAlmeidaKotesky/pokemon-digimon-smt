@@ -3,10 +3,13 @@
 // Acertou: pontos (quanto antes, mais: 10, 8, 6... até 4) e o desenhista ganha 2 por acerto. O chute certo não
 // aparece pra ninguém; chute errado aparece pra todos; "quase" (uma ou duas letras de diferença) só pra quem chutou.
 // Quem já acertou (e o desenhista) conversa só entre si. A vez acaba quando todos acertam ou o tempo acaba; aí mostra
-// quem era por alguns segundos e passa pro próximo sozinho. Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now.
+// quem era por alguns segundos e passa pro próximo sozinho. Enquanto ninguém acertou, quem desenha pode trocar o
+// personagem (trocas.ts): quadro novo pra todos (outro canal), dica e tempo da vez do começo.
+// Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now.
 import { shuffle } from '../core/random';
-import type { Entry, FranchiseKey, Item } from '../types';
+import type { Entry, FranchiseKey } from '../types';
 import type { AoVivoGame, AoVivoMsg, AoVivoView, Ctx, OnlineConfig, RoomState } from './types';
+import { sortearOutro, TROCAS_MAX, trocaSozinho, type TrocaIO } from './trocas';
 
 export const AV_TEMPOS = [60, 80, 100, 120, 150] as const;
 export const AV_RODADAS = { min: 1, max: 5, def: 2 } as const;
@@ -17,8 +20,7 @@ const MAX_MSGS = 80;
 const MAX_TEXTO = 120;
 export const AV_PADRAO: OnlineConfig['aovivo'] = { frs: ['pokemon', 'digimon'], rodadas: AV_RODADAS.def, tempo: 80, dicas: true };
 
-export interface AvIO {
-  sortear: (s: RoomState, ctx: Ctx, k: FranchiseKey, list: Item[]) => Entry;
+export interface AvIO extends TrocaIO {
   label: (k: FranchiseKey) => string;
 }
 
@@ -35,8 +37,11 @@ export function avSettings(c: Partial<OnlineConfig['aovivo']> | null | undefined
   };
 }
 
-/** O canal (quadro ao vivo) do turno: o runtime repassa os traços por ele. `base` separa as partidas do Desenho. */
-export const canalAoVivo = (turno: number, base = '') => `${base}av:${turno}`;
+/**
+ * O canal (quadro ao vivo) do turno: o runtime repassa os traços por ele. `base` separa as partidas do Desenho e
+ * `troca` (o personagem trocado) abre um quadro novo na mesma vez.
+ */
+export const canalAoVivo = (turno: number, base = '', troca = 0) => `${base}${troca > 0 ? `t${troca}-` : ''}av:${turno}`;
 
 /** minúsculas, sem acento, só letras e números */
 export const normalNome = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -90,8 +95,10 @@ const limparTexto = (s: string) => Array.from(s.replace(/\s/g, ' ').replace(INVI
 const jogo = (s: RoomState): AoVivoGame | null => (s.game?.mode === 'aovivo' ? s.game : null);
 const online = (s: RoomState) => s.players.filter(p => p.online);
 const somar = (g: AoVivoGame, id: string, n: number) => { g.placar[id] = (g.placar[id] ?? 0) + n; };
-/** quem chuta agora: todos no ar menos o desenhista */
-const chutadores = (s: RoomState, g: AoVivoGame) => online(s).filter(p => p.id !== g.desenhista);
+/** joga a vez: estava na sala quando ela começou (quem entra no meio assiste e chuta a partir da próxima) */
+const joga = (g: AoVivoGame, id: string) => !g.participantes || g.participantes.includes(id);
+/** quem chuta agora: quem joga a vez e está no ar, menos o desenhista */
+const chutadores = (s: RoomState, g: AoVivoGame) => online(s).filter(p => p.id !== g.desenhista && joga(g, p.id));
 const acertou = (g: AoVivoGame, id: string) => g.acertos.some(a => a.id === id);
 
 export function startAoVivo(s: RoomState, ctx: Ctx, io: AvIO): boolean {
@@ -107,7 +114,7 @@ export function startAoVivo(s: RoomState, ctx: Ctx, io: AvIO): boolean {
     passo: 'desenhar', inicio: 0, prazo: 0, letras: [], acertos: [], msgs: [], nMsg: 1,
     placar: Object.fromEntries(s.players.map(p => [p.id, 0])),
     apelidos: Object.fromEntries(s.players.map(p => [p.id, p.name])),
-    historico: [],
+    historico: [], trocas: 0,
   };
   s.game = g;
   s.phase = 'play';
@@ -142,14 +149,38 @@ function abrirVez(s: RoomState, g: AoVivoGame, desenhista: string, ctx: Ctx, io:
   const list = ctx.lists[k] ?? [];
   if (list.length) g.alvo = io.sortear(s, ctx, k, list);
   g.turno++;
+  g.trocas = 0;
   g.desenhista = desenhista;
+  g.participantes = s.players.map(p => p.id);
+  g.acertos = [];
+  comecarVez(g, ctx);
+  msg(g, { de: '', nome: '', texto: `${g.apelidos[desenhista] ?? '?'} está desenhando.`, tipo: 'chat' });
+}
+
+/** O relógio e a dica da vez, do começo (vez nova, ou o personagem trocado). */
+function comecarVez(g: AoVivoGame, ctx: Ctx) {
   g.passo = 'desenhar';
   g.inicio = ctx.now;
   g.prazo = ctx.now + g.tempo * 1000;
-  g.acertos = [];
   // a dica revela letras (não espaços nem pontuação) nesta ordem
   g.letras = shuffle([...g.alvo.name].flatMap((c, i) => (/[\p{L}\p{N}]/u.test(c) ? [i] : [])), ctx.rand);
-  msg(g, { de: '', nome: '', texto: `${g.apelidos[desenhista] ?? '?'} está desenhando.`, tipo: 'chat' });
+}
+
+/**
+ * Quem desenha troca o personagem, na vez dele e enquanto ninguém acertou (até TROCAS_MAX por vez): quadro novo
+ * (o canal muda), dica e tempo do começo. Evita os já desenhados e `usados` (das partidas anteriores do Desenho).
+ */
+export function avTrocar(s: RoomState, a: { id: string; vez: number; troca: number }, ctx: Ctx, io: AvIO, usados: readonly Entry[] = []): boolean {
+  const g = jogo(s);
+  if (!g || g.passo !== 'desenhar' || a.id !== g.desenhista || a.vez !== g.turno || a.troca !== g.trocas) return false;
+  if (g.trocas >= TROCAS_MAX || g.acertos.length > 0) return false;
+  const novo = sortearOutro(s, ctx, io, g.frs, g.alvo, [...g.historico.map(h => h.alvo), ...usados]);
+  if (!novo) return false;
+  g.alvo = novo;
+  g.trocas++;
+  comecarVez(g, ctx);
+  msg(g, { de: '', nome: '', texto: `${g.apelidos[g.desenhista] ?? '?'} trocou o personagem: quadro e dica do começo.`, tipo: 'chat' });
+  return true;
 }
 
 function msg(g: AoVivoGame, m: Omit<AoVivoMsg, 'n'>) {
@@ -176,6 +207,11 @@ export function avPalpite(s: RoomState, a: { id: string; turno: number; texto: s
   }
   if (p.id === g.desenhista || acertou(g, p.id)) {
     msg(g, { de: p.id, nome: p.name, texto, tipo: 'sabe' });
+    return true;
+  }
+  // quem entrou no meio da vez só assiste: a mensagem vai como conversa (e, se acertar o nome, ele some)
+  if (!joga(g, p.id)) {
+    msg(g, { de: p.id, nome: p.name, texto: avaliarChute(texto, g.alvo.name) === 'certo' ? '•••' : texto, tipo: 'chat' });
     return true;
   }
   const r = avaliarChute(texto, g.alvo.name);
@@ -240,7 +276,7 @@ export function avMudou(s: RoomState, ctx: Ctx): void {
 /** O runtime pergunta: este jogador pode mandar traços pra este canal agora? */
 export function avPodeDesenhar(s: RoomState, pid: string, canal: string): boolean {
   const g = jogo(s);
-  return !!g && g.passo === 'desenhar' && g.desenhista === pid && canal === canalAoVivo(g.turno, g.base);
+  return !!g && g.passo === 'desenhar' && g.desenhista === pid && canal === canalAoVivo(g.turno, g.base, g.trocas);
 }
 
 /** Dica: "_ _ a _ _" com as letras que já apareceram (metade do tempo: 1; três quartos: mais), espaços visíveis. */
@@ -263,7 +299,7 @@ export function avView(s: RoomState, g: AoVivoGame, pid: string, now: number): A
   const sabe = pid === g.desenhista || acertou(g, pid) || g.passo !== 'desenhar';
   return {
     mode: 'aovivo',
-    canal: canalAoVivo(g.turno, g.base),
+    canal: canalAoVivo(g.turno, g.base, g.trocas),
     rodadas: g.rodadas,
     rodada: Math.min(g.rodada, g.rodadas),
     turno: g.turno,
@@ -276,6 +312,7 @@ export function avView(s: RoomState, g: AoVivoGame, pid: string, now: number): A
     dica: g.alvo && g.passo === 'desenhar' ? dica(g, now) : '',
     franquia: g.alvo?.fr ?? '',
     acertei: acertou(g, pid),
+    assisto: g.passo === 'desenhar' && pid !== g.desenhista && !joga(g, pid),
     acertos: g.acertos.map(a => ({ id: a.id, nome: apelido(a.id), pontos: a.pontos })),
     chutadores: chutadores(s, g).length,
     // conversa de quem já sabe só pra quem sabe; "quase" só pra quem chutou
@@ -285,5 +322,7 @@ export function avView(s: RoomState, g: AoVivoGame, pid: string, now: number): A
       .map(id => ({ id, nome: apelido(id), pontos: g.placar[id] ?? 0 }))
       .sort((x, y) => y.pontos - x.pontos),
     historico: g.historico.map(h => ({ ...h, desenhista: apelido(h.desenhista), alvo: { ...h.alvo } })),
+    // quem desenha troca o personagem enquanto ninguém acertou
+    troca: pid === g.desenhista && g.passo === 'desenhar' && !g.acertos.length ? trocaSozinho(g.trocas, g.turno) : null,
   };
 }

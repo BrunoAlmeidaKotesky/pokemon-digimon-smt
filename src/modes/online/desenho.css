@@ -59,6 +59,7 @@ button.des-tile:disabled{cursor:default}
 .des-msgs li{padding:4px 8px;border-radius:8px;background:var(--bg);overflow-wrap:anywhere}
 .des-msgs li.eu{background:color-mix(in srgb,var(--ok) 10%,var(--bg))}
 .des-msgs li.narrador{background:color-mix(in srgb,var(--gold) 18%,var(--bg));border-left:3px solid var(--gold)}
+.des-msgs li.sistema{background:none;color:var(--mute);font-style:italic}
 .des-msgs .tag{margin-left:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--gold)}
 .des-chat-campo{display:flex;gap:6px}
 #online .des-chat-campo input{flex:1}

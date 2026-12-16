@@ -346,8 +346,10 @@ export interface DesenhoGame {
   narrador: string | null;
   /** ordem dos narradores (quem entra no meio vai pro fim) */
   ordem: string[];
-  /** quantas narrações já teve (a próxima é de ordem[vez % n], pulando quem está fora do ar) */
-  vez: number;
+  /** quem narrou por último (a próxima narração é do seguinte na ordem, pulando quem está fora do ar) */
+  ultimoNarrador: string | null;
+  /** quem joga a partida atual: a sala quando ela abriu (quem entra no meio assiste e joga a partir da próxima) */
+  participantes?: string[];
   /** quando acaba o passo (ms, relógio do host; 0 = sem limite) */
   prazo: number;
   /** o host encerrou o desenho: os jogadores têm uns segundos pra mandar o que fizeram */
@@ -370,6 +372,10 @@ export interface DesenhoGame {
   /** próximo número de mensagem */
   nChat: number;
   historico: { partida: number; tipo: TipoDesenho; alvo: Entry; autor: string | null; chave: string | null }[];
+  /** Tema, Narração e Memória: personagens trocados nesta partida (até TROCAS_MAX) */
+  trocas: number;
+  /** Tema e Memória: quem pediu outro personagem (troca quando mais da metade dos no ar pede) */
+  pedidos: string[];
 }
 
 /** Mensagem do Ao vivo: chute errado, acerto, "quase" (só pra quem chutou) ou conversa de quem já sabe. */
@@ -396,6 +402,8 @@ export interface AoVivoGame {
   ordem: string[];
   /** posição do desenhista da vez em `ordem` */
   vez: number;
+  /** quem joga a vez: a sala quando ela começou (quem entra no meio assiste e chuta a partir da próxima) */
+  participantes?: string[];
   desenhista: string;
   alvo: Entry;
   /** desenhar = valendo; revelar = mostra quem era (alguns segundos); fim = placar */
@@ -410,6 +418,8 @@ export interface AoVivoGame {
   placar: Record<string, number>;
   apelidos: Record<string, string>;
   historico: { turno: number; desenhista: string; alvo: Entry; acertos: number }[];
+  /** personagens trocados pelo desenhista nesta vez (até TROCAS_MAX); entra no canal do quadro */
+  trocas: number;
 }
 /** Um passo de uma corrente do Telefone sem fio: um desenho (a imagem fica no runtime do host) ou um texto. */
 export interface TelItem {
@@ -430,7 +440,8 @@ export interface TelefoneGame {
   etapa: number;
   prazo: number;
   encerrando: boolean;
-  cadeias: { alvo: Entry; itens: TelItem[] }[];
+  /** `trocas`: personagens trocados pelo dono da corrente na etapa 0 (até TROCAS_MAX) */
+  cadeias: { alvo: Entry; itens: TelItem[]; trocas: number }[];
   /** na apresentação: corrente e passo já mostrados */
   mostra: { cadeia: number; item: number };
   apelidos: Record<string, string>;
@@ -456,6 +467,10 @@ export interface PartesGame {
   historico: { rodada: number; alvo: Entry }[];
   /** prefixo dos canais dos quadros ('' sozinho; "d3-" dentro do Desenho) */
   base: string;
+  /** personagens trocados nesta rodada (até TROCAS_MAX); entra no canal do quadro */
+  trocas: number;
+  /** quem pediu outro personagem (troca quando mais da metade dos que desenham, no ar, pede) */
+  pedidos: string[];
 }
 
 export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame;
@@ -507,18 +522,27 @@ export type Action =
   | { type: 'tempo' }
   /** Batizado: o nome que o jogador deu pro bicho da rodada */
   | { type: 'nome'; id: string; rodada: number; nome: string }
-  /** Desenho: o jogador mandou o desenho da partida (a imagem fica com o runtime do host) */
-  | { type: 'desenho'; id: string; partida: number }
+  /**
+   * Desenho: o jogador mandou o desenho da partida (a imagem fica com o runtime do host). `troca`: quantas trocas de
+   * personagem a tela dele tinha visto (desenho de antes da troca não vale; sem o campo, vale)
+   */
+  | { type: 'desenho'; id: string; partida: number; troca?: number }
   /** Desenho: voto num desenho (pela chave anônima) */
   | { type: 'votoDesenho'; id: string; partida: number; chave: string }
   /** Desenho: mensagem no chat */
   | { type: 'chat'; id: string; texto: string }
   /** Ao vivo: chute (ou conversa) */
   | { type: 'palpite'; id: string; turno: number; texto: string }
-  /** Telefone: o texto do passo (ou "mandei o desenho", com texto '') */
-  | { type: 'telefone'; id: string; etapa: number; texto: string; desenho: boolean }
+  /** Telefone: o texto do passo (ou "mandei o desenho", com texto ''); `troca` como no 'desenho' (só na etapa 0) */
+  | { type: 'telefone'; id: string; etapa: number; texto: string; desenho: boolean; troca?: number }
   /** Monstro em partes: terminei a minha parte (ou voltei a mexer) */
-  | { type: 'pronto'; id: string; rodada: number; pronto: boolean };
+  | { type: 'pronto'; id: string; rodada: number; pronto: boolean }
+  /**
+   * Desenho e os tipos dele: trocar o personagem (Narração, Ao vivo, Telefone: quem pode troca na hora) ou pedir outro
+   * (`pedir`; false desiste do pedido) na votação (Tema, Memória, Monstro). `vez` = nº da partida (Tema, Narração,
+   * Memória), do turno (Ao vivo), da etapa (Telefone) ou da rodada (Monstro); `troca` = quantas trocas a tela viu.
+   */
+  | { type: 'trocar'; id: string; vez: number; troca: number; pedir: boolean };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -717,6 +741,24 @@ export interface BatizadoView {
   historico: { rodada: number; bicho: Entry; nome: string; autor: string }[];
 }
 
+/**
+ * A troca de personagem ("reciclar" a imagem que parece impossível de desenhar) vista por um jogador que pode trocar
+ * ou pedir agora. Não diz qual é o personagem.
+ */
+export interface TrocaView {
+  /** 'sozinho': este jogador troca na hora; 'votacao': cada um pede, e troca quando mais da metade dos no ar pede */
+  como: 'sozinho' | 'votacao';
+  /** trocas já feitas (na partida, vez, corrente ou rodada) e o máximo: chegou nele, o botão fica desabilitado */
+  feitas: number;
+  max: number;
+  /** votação: quantos pediram (só quem está no ar), quantos podem pedir e se eu pedi */
+  pedidos: number;
+  podem: number;
+  pedi: boolean;
+  /** o que a ação 'trocar' leva de volta como `vez` (o `troca` é `feitas`) */
+  vez: number;
+}
+
 /** O Desenho visto por um jogador: o alvo só quando pode (tema: o nome; narrador e Memória: a imagem; resultado: tudo). */
 export interface DesenhoView {
   mode: 'desenho';
@@ -736,6 +778,10 @@ export interface DesenhoView {
   /** Tema: o nome e a franquia (sem a imagem) */
   tema: { name: string; fr: FranchiseKey } | null;
   narrador: string | null;
+  /** apelido do narrador (mesmo se ele saiu da sala) */
+  narradorNome: string;
+  /** o narrador está no ar (fora do ar, ninguém descreve: o host pode encerrar) */
+  narradorNoAr: boolean;
   souNarrador: boolean;
   /** eu desenho nesta partida (o narrador não) */
   desenho: boolean;
@@ -759,6 +805,10 @@ export interface DesenhoView {
   historico: { partida: number; tipo: TipoDesenho; alvo: Entry; autor: string; chave: string | null }[];
   /** a partida de Ao vivo, Telefone ou Monstro em andamento (host antigo não manda) */
   sub?: AoVivoView | TelefoneView | PartesView | null;
+  /** Tema, Narração e Memória: trocas de personagem feitas nesta partida (host antigo não manda: 0) */
+  trocas?: number;
+  /** a minha troca (ou o meu pedido de troca) agora; null = não posso agora (host antigo não manda) */
+  troca?: TrocaView | null;
 }
 
 export interface AoVivoView {
@@ -779,12 +829,16 @@ export interface AoVivoView {
   dica: string;
   franquia: FranchiseKey;
   acertei: boolean;
+  /** entrei no meio da vez: assisto e chuto a partir da próxima */
+  assisto: boolean;
   acertos: { id: string; nome: string; pontos: number }[];
   /** quantos chutam (todos no ar menos o desenhista) */
   chutadores: number;
   msgs: AoVivoMsg[];
   placar: { id: string; nome: string; pontos: number }[];
   historico: { turno: number; desenhista: string; alvo: Entry; acertos: number }[];
+  /** a troca de quem desenha (na vez dele, enquanto ninguém acertou); null pros outros (host antigo não manda) */
+  troca?: TrocaView | null;
 }
 export interface TelefoneView {
   mode: 'telefone';
@@ -804,12 +858,16 @@ export interface TelefoneView {
     enviado: boolean;
     /** etapa de texto: o que eu mandei e está valendo (a tela mostra, pra ficar claro que a troca chegou) */
     texto?: string;
+    /** etapa 0: quantas vezes troquei o personagem da minha corrente (sem o campo: nenhuma) */
+    trocas?: number;
   } | null;
   enviados: number;
   jogadores: number;
   /** na apresentação: as correntes até onde já foram mostradas */
   cadeias: { dono: string; alvo: Entry; itens: { autor: string; tipo: 'desenho' | 'texto'; texto: string; chave: string }[] }[];
   mostra: { cadeia: number; item: number };
+  /** etapa 0, antes de mandar o desenho: trocar o personagem da minha corrente (host antigo não manda) */
+  troca?: TrocaView | null;
 }
 export interface PartesView {
   mode: 'partes';
@@ -827,6 +885,8 @@ export interface PartesView {
   minhaArea: { x: number; y: number; w: number; h: number } | null;
   areas: { id: string; nome: string; x: number; y: number; w: number; h: number; pronto: boolean }[];
   historico: { rodada: number; alvo: Entry }[];
+  /** o meu pedido de outro personagem (quem tem área, enquanto desenham); null = não posso (host antigo não manda) */
+  troca?: TrocaView | null;
 }
 
 export type GameView =
@@ -864,16 +924,18 @@ export type ClientMsg =
   | { t: 'chute'; rodada: number; nome: string }
   /** Batizado: o nome que dei pro bicho */
   | { t: 'nome'; rodada: number; nome: string }
-  /** Desenho: o meu desenho da partida (data URL de imagem) */
-  | { t: 'desenho'; partida: number; data: string }
+  /** Desenho: o meu desenho da partida (data URL de imagem); `troca`: quantas trocas de personagem eu tinha visto */
+  | { t: 'desenho'; partida: number; data: string; troca?: number }
   | { t: 'votoDesenho'; partida: number; chave: string }
   | { t: 'chat'; texto: string }
   /** Ao vivo e Monstro em partes: traços do meu quadro (o host repassa) */
   | { t: 'ops'; canal: string; ops: OpQuadro[] }
   | { t: 'palpite'; turno: number; texto: string }
-  /** Telefone: o meu passo (o texto, ou o desenho em data URL) */
-  | { t: 'telefone'; etapa: number; texto?: string; data?: string }
+  /** Telefone: o meu passo (o texto, ou o desenho em data URL, com as trocas que eu tinha visto) */
+  | { t: 'telefone'; etapa: number; texto?: string; data?: string; troca?: number }
   | { t: 'pronto'; rodada: number; pronto: boolean }
+  /** Desenho e os tipos dele: trocar o personagem, ou pedir outro (ver a ação 'trocar') */
+  | { t: 'trocar'; vez: number; troca: number; pedir: boolean }
   /** pedido de mudança nas franquias customizadas do host (só vale com cfg.customEdit) */
   | { t: 'custom'; op: CustomOp }
   | { t: 'leave' }

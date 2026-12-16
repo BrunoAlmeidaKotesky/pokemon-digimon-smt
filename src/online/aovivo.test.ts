@@ -389,13 +389,15 @@ describe('revelar', () => {
     expect(G(s).passo).toBe('revelar');
   });
 
-  it('quem entra no meio vira chutador e segura a vez até acertar', () => {
+  it('quem entra no meio da vez assiste: não chuta nem segura a revelação, e o nome que escrever some', () => {
     let s = started(['Ana']);
     s = R(s, { type: 'join', id: 'bia', name: 'Bia' });
-    expect(V(s, 'h').chutadores).toBe(2);
-    s = palpite(s, 'ana', ALVO);
-    expect(G(s).passo).toBe('desenhar');
+    expect(V(s, 'h').chutadores).toBe(1);
+    expect(V(s, 'bia').assisto).toBe(true);
     s = palpite(s, 'bia', ALVO);
+    expect(G(s).acertos).toEqual([]);
+    expect(G(s).msgs.at(-1)).toMatchObject({ de: 'bia', texto: '•••', tipo: 'chat' });
+    s = palpite(s, 'ana', ALVO);
     expect(G(s).passo).toBe('revelar');
   });
 });
