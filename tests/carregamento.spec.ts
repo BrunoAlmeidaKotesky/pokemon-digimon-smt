@@ -6,20 +6,12 @@ test.describe('carregamento e status', () => {
     const calls = await prepare(page);
     await abrir(page);
     await expect(page.locator('#status')).toHaveText(statusEsperado());
-    // título curto; as franquias ficam na faixa do status, cada nome na cor da franquia
+    // cabeçalho simples: só o título; a lista das franquias fica fora da tela (só pro leitor de tela) e, com tudo
+    // carregado, não aparece aviso nenhum
     await expect(page.locator('h1')).toHaveText('Quem Você Prefere');
-    await expect(page.locator('#status .st-fr b')).toHaveText(Object.values(LABEL));
-    const cores = await page.locator('#status .st-fr').evaluateAll(els => els.map(el => {
-      const sonda = document.body.appendChild(document.createElement('span'));
-      sonda.style.color = `var(--${(el as HTMLElement).dataset.fr})`;
-      const par = [getComputedStyle(el.querySelector('b')!).color, getComputedStyle(sonda).color];
-      sonda.remove();
-      return par;
-    }));
-    expect(cores).toHaveLength(Object.keys(LABEL).length);
-    for (const [nome, franquia] of cores) expect(nome).toBe(franquia);
-    expect(new Set(cores.map(c => c[0])).size).toBe(cores.length);
-    await expect(page.locator('#h1suji')).toBeVisible();
+    await expect(page.locator('#status .st-fr')).toHaveCount(Object.keys(LABEL).length);
+    expect((await page.locator('#status').boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    await expect(page.locator('#avisoCarga')).toHaveCount(0);
     await expect(page.locator('#h1suji')).toHaveText(`Sujimon: ${CONTAGEM.sujimon}`);
     await expect(page.locator('meta[name=referrer]')).toHaveAttribute('content', 'no-referrer');
     await expect(page).toHaveTitle('Quem Você Prefere');
@@ -47,13 +39,17 @@ test.describe('carregamento e status', () => {
     await prepare(page, { atraso: { ygo: 2500 } });
     await page.goto('./');
     await expect(page.locator('#status')).toContainText('Yu-Gi-Oh!: carregando');
+    await expect(page.locator('#avisoCarga')).toContainText('Carregando Yu-Gi-Oh!…');
     await expect(page.locator('#status')).toHaveText(statusEsperado(), { timeout: 10000 });
+    // tudo carregado: o aviso some
+    await expect(page.locator('#avisoCarga')).toHaveCount(0);
   });
 
   test('franquia que falha mostra "falhou" e não impede as outras', async ({ page }) => {
     await prepare(page, { falha: ['pokemon', 'bakugan', 'lol', 'overwatch', 'deadlock', 'ff'] });
     await abrir(page);
     await expect(page.locator('#status')).toHaveText(statusEsperado([], { pokemon: 'falhou', bakugan: 'falhou', lol: 'falhou', overwatch: 'falhou', deadlock: 'falhou', ff: 'falhou' }));
+    await expect(page.locator('#avisoCarga .falhou')).toHaveText('Não deu pra carregar Pokémon, Bakugan, LoL, Overwatch, Deadlock e Final Fantasy: recarregue a página pra tentar de novo.');
     // o duelo padrão usa Pokémon, que falhou: fica esperando
     await expect(page.locator('#duelRow')).toContainText('Esperando as listas carregarem…');
     await page.selectOption('#duelA', 'smt');
@@ -81,7 +77,7 @@ test.describe('carregamento e status', () => {
     const n = Number((await page.locator('#status').textContent())!.match(/Sujimon: (\d+)/)![1]);
     expect(n).toBeGreaterThan(20);
     expect(calls.sujidex).toBeGreaterThanOrEqual(3);
-    await expect(page.locator('#h1suji')).toBeVisible();
+    await expect(page.locator('#h1suji')).toHaveText(/^Sujimon: \d+$/);
     await page.selectOption('#duelB', 'sujimon');
     const card = page.locator('#duelRow .card').nth(1);
     await expect(card).toHaveAttribute('data-fr', 'sujimon');

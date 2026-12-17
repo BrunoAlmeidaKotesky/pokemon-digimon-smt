@@ -1,6 +1,6 @@
 ---
 name: nova-franquia
-description: Checklist completo pra adicionar (ou separar/renomear) uma franquia no site Quem Você Prefere — fonte em src/sources, testes Vitest, fixture, título, cores, roleta, sala online, mocks e specs do Playwright, README. Use sempre que o pedido for "coloca a franquia X no site", "separa X de Y" ou trocar a chave/rótulo de uma franquia.
+description: Checklist completo pra adicionar (ou separar/renomear) uma franquia no site Quem Você Prefere — fonte em src/sources, testes Vitest, fixture, cores, roleta, sala online, mocks e specs do Playwright, README. Use sempre que o pedido for "coloca a franquia X no site", "separa X de Y" ou trocar a chave/rótulo de uma franquia.
 ---
 
 # Adicionar uma franquia
@@ -14,7 +14,7 @@ Depois de pronto, publique com a skill `publicar`.
   chave. Nunca reaproveite nem renomeie a chave de uma franquia que já existe; mude só o rótulo (como `smt`, que passou
   de "SMT/Persona" pra "SMT").
 - **Rótulo** como aparece no site (`'LoL'`, `'Final Fantasy'`).
-- **Ordem:** antes de `sujimon`, que fica por último porque o título mostra ele só quando carrega. Franquias da mesma
+- **Ordem:** antes de `sujimon`, que fica por último (é opcional: some de tudo se a lista não vier). Franquias da mesma
   série ficam juntas (`smt`, `persona`).
 - **Nome único** dentro da franquia: o saco de sorteio e o placar usam o nome como chave. Se a fonte repete nomes (o
   mesmo monstro em jogos diferentes), ponha o diferencial no nome: `"Bomb (FF VII)"`.
@@ -26,7 +26,7 @@ Depois de pronto, publique com a skill `publicar`.
   overwatch `#5a6f8a`/`#9fb5d0`, deadlock `#77791a`/`#c9cc5e`, ff `#3f8a1c`/`#86d95a`, zelda `#0f6b4f`/`#5eead4`, brainrot `#3b6b00`/`#d4f02f`,
   minecraft `#7a5230`/`#c9a27a`, kamenrider `#81250e`/`#eab0a9`,
   sujimon `#c0267a`/`#ff6fb5`,
-  e `--gold` `#c58a00`/`#ffc23d` é da coroa e da roleta (não use). Cinza-escuro some no título (fica igual aos "x").
+  e `--gold` `#c58a00`/`#ffc23d` é da coroa e da roleta (não use). Cinza-escuro some nas cartas e nos chips (fica igual ao texto apagado).
   Meça a distância (CIEDE2000) pras cores que já existem: as mais próximas do site ficam em volta de 9. Confira nos dois
   temas com screenshot.
 
@@ -38,9 +38,9 @@ Depois de pronto, publique com a skill `publicar`.
    ou `pageThumbs`/`fileThumbs` de `mediawiki.ts`. Lista local: `load: listaLocal('<pasta>/list.json')` (de `lista-local.ts`, URL relativa).
 2. `src/sources/index.ts`: import e posição em `SOURCES`. `KEYS` e `LABELS` saem daí.
 3. `src/types.ts`: a lista de chaves no comentário de `FranchiseKey`.
-4. `src/App.tsx`: `<span className="<classe>">Rótulo</span>` no `h1`, na mesma ordem.
-5. `src/styles.css`: `--<chave>` no `:root` claro e no escuro, `h1 .<classe>{color:var(--<chave>)}` e
-   `.card[data-fr=<chave>]{--c:var(--<chave>)}`. Arte horizontal que deve preencher a carta: regra de `object-fit:
+4. Cabeçalho: nada a fazer. Ele é só o título (desde 17/12/2026); a lista do `#status` (fora da tela) e o aviso de
+   carregando/falhou saem de `SOURCES`.
+5. `src/styles.css`: `--<chave>` no `:root` claro e no escuro e `.card[data-fr=<chave>]{--c:var(--<chave>)}`. Arte horizontal que deve preencher a carta: regra de `object-fit:
    cover` como a do LoL (carta, `.slot .th img` do chaveamento e `.team li img` do Draft).
 6. `src/online/room.ts`: `LABELS` e `DEFAULT_CONFIG.cup.frs`. Franquia fora da Autobatalha: chave em `NAO_SAO_CAMPEOES`
    (`src/catalog/custos.ts`), senão ela entra nas cotas da subaba Custos.
@@ -58,14 +58,14 @@ Depois de pronto, publique com a skill `publicar`.
 12. `tests/helpers.ts`: `Franquia`, `LABEL`, `CONTAGEM` (na ordem de `KEYS`) e a rota em `mockApis` com
     `count('<chave>')`, `espera('<chave>')` e `falha.has('<chave>')`. Lista local fica no ramo de `localhost`, antes
     do `route.continue()`. URL de imagem sem extensão precisa cair na rota de imagem (ver a regra do CommunityDragon).
-13. Specs que costumam mudar: `carregamento.spec.ts` (texto do `h1`, chamadas, teste de "falhou", um teste próprio da
+13. Specs que costumam mudar: `carregamento.spec.ts` (chamadas, teste de "falhou", um teste próprio da
     franquia nova), `placar.spec.ts` (`ORDEM` e linhas das barras), `screenshots.spec.ts` (placar semeado),
     `campeonato.spec.ts` (comentário com o número de franquias), `catalogo.spec.ts` (`FRANQUIAS`), `catalogo-plano.spec.ts`
     (contagem das subabas), `online-draft.spec.ts` e `quarteto.spec.ts` se o
     rótulo de uma franquia mudar, e `tests/real/site-real.spec.ts` (lista de rótulos).
 
 **Docs**
-14. `README.md`: título e tabela de franquias. Script novo de lista: seção "Listas salvas no repositório".
+14. `README.md`: tabela de franquias (o título é só "Quem Você Prefere"). Script novo de lista: seção "Listas salvas no repositório".
 
 ## Verificação
 
