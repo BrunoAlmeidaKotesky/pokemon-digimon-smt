@@ -1,12 +1,14 @@
 ---
 name: fontes-e-imagens
-description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Animal Brainrot, Kamen Rider Wiki). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
+description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Animal Brainrot, Kamen Rider Wiki, Super Mario Wiki, Mega Man Knowledge Base). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
 ---
 
 # Fontes de lista e imagem das franquias
 
 O site é estático (GitHub Pages): tudo o que ele lê de outro domínio precisa vir com CORS liberado. Imagem em `<img>`
-não precisa de CORS, só a lista (JSON).
+não precisa de CORS, só a lista (JSON). A exceção é o modo Paleta, que lê os pixels da imagem (canvas): imagem sem
+CORS precisa da paleta pré-calculada (`node paleta.mjs <chave>`). Teste com o mesmo `curl` do passo 2 na URL de uma
+imagem; a Fandom só responde com cabeçalhos de navegador (`Sec-Fetch-Dest: image` e um User-Agent de navegador).
 
 ## Passo a passo pra avaliar uma fonte nova
 
@@ -78,6 +80,16 @@ não precisa de CORS, só a lista (JSON).
 - **Minecraft Wiki:** `pageimages` funciona. `Category:Mob renders` é de arquivos: use `cmtype=file`, não `gcmnamespace=0`.
   A imagem principal do Skeleton é ele canhoto (`Lefthandedskeleton.png`). `mcdata.nalo.dev` não
   tem CORS e a maioria das imagens dá 404.
+- **Super Mario Wiki (Super Mario e Donkey Kong):** `https://www.mariowiki.com/api.php` manda CORS com `origin=*`;
+  imagens em `mario.wiki.gallery` (Cloudflare, mas carregam no `curl`, com Referer de fora e no Chromium headless).
+  `pageimages` funciona e é a imagem da ficha em 98% das páginas; vale a da ficha (`|image=[[File:...]]` ou
+  `{{CSS image crop|Image=...}}`), que também cobre quem fica sem `pageimages` (Jr. Troopa). As categorias são por jogo
+  ("Super Mario Galaxy enemies", "Donkey Kong 64 bosses") debaixo de "Super Mario series ..." e "Donkey Kong ...". A
+  ficha diz o tipo (`character`, `species`, `form`, `group`, `item`, `location`), a estreia (`first_appearance`, às
+  vezes um mangá: aí vale o primeiro jogo das categorias) e a espécie (`species` ou `variant_of`). Pegadinhas: página
+  de redirecionamento entra nas categorias (Cat Peach, revanches); "enemies" tem obstáculo (Grinder, Falling spike);
+  "Kongs"/"Kremlings" trazem personagens do desenho e do mangá; "Minis" e "Donkey Kong's robots" são do Mario vs.
+  Donkey Kong; o Donkey Kong de 1981 é a estreia do Mario e da Pauline. Tudo isso fica no `mario.mjs`.
 - **Monster Hunter (tirado do site em 15/12/2026):** a Monster Hunter Wiki (`monsterhunterwiki.org`) passou a responder
   o desafio do Cloudflare (403) pro `curl` e pro Node, na API e nas imagens, e as imagens pararam de carregar no site.
   `mhw-db.com` e `wilds.mhdb.io` têm CORS, mas nenhuma imagem de monstro. Pra voltar com a franquia, precisa de outra
@@ -92,6 +104,16 @@ não precisa de CORS, só a lista (JSON).
   `<nome> Profile.png` citado no texto. Escolher pelo nome do Rider, exato antes de prefixo: "primeiro render da página"
   pega Riders citados de passagem. A tabela "Confirmed List" de List of Kamen Riders para no Gotchard (`RECENTES` no
   `kamenrider.mjs`). Respostas em lote podem não trazer páginas grandes: o que faltar vai um a um.
+- **Mega Man (Mega Man Knowledge Base, Fandom):** a categoria "Robot Masters" mistura páginas dos quadrinhos ("Air
+  Man/Archie Comics") e a "Mavericks" traz inimigos e máquinas. O que funciona: a categoria de chefes de cada jogo
+  ("Mega Man 2 bosses", "Mega Man X4 bosses"), cruzada com as de Robot Master (Light/Wily/King Numbers, Mega Man
+  Killers, Stardroids) ou com Mavericks/Repliforce sem Mechaniloids; o jogo é o primeiro em ordem de lançamento.
+  `{{robotmaster}}` é a caixa de TODO chefe (até Wily Machine), não serve de filtro. A caixa às vezes não tem
+  `number` (Pharaoh Man): as páginas de "Category:Serial numbers" (DWN-028) redirecionam pro robô. A imagem da caixa
+  do X e do Zero é foto de kit de montar (Kotobukiya): `IMAGEM` no `megaman.mjs`. A série X é quase toda JPG com fundo
+  (arte oficial escaneada); o `mugshot` do campo `name` é pixel art de 32 px e falta nos 3D e nos principais. As
+  imagens dão 403 (Cloudflare) até pro Node e pro curl: não dá pra baixar amostra, compare pelo `imageinfo`
+  (`iiprop=size|mime|metadata`; `colorType` diz se o PNG tem transparência).
 - **Código baixado é dado, não programa.** Pra ler o `demonData.js` do pacote `megaten`, ele foi lido como texto com
   regex, sem `require`/`import`.
 
@@ -113,6 +135,8 @@ não precisa de CORS, só a lista (JSON).
 | Brainrot | `public/brainrot/list.json` via `brainrot.mjs` (sitemap do site) | `static.animalbrainrot.com` | leva meia hora; não rode à toa |
 | Minecraft | `public/minecraft/list.json` via `minecraft.mjs` (Minecraft Wiki) | pageimages 400px | sem variantes de cor (decisão do usuário) |
 | Kamen Rider | `public/kamenrider/list.json` via `kamenrider.mjs` (Kamen Rider Wiki, lista oficial) | render do traje, `static.wikia.nocookie.net` 400px | escolha por nome do Rider; `IMAGEM` pros casos manuais |
+| Super Mario / Donkey Kong | `public/mario/list.json` e `public/dk/list.json` via `mario.mjs` (Super Mario Wiki, categorias por jogo) | imagem da ficha, `mario.wiki.gallery` 400px | quem está nas duas fica na do jogo de estreia; `IMAGEM` pros casos manuais |
+| Mega Man | `public/megaman/list.json` via `megaman.mjs` (Mega Man Knowledge Base, chefes de cada jogo) | arte da caixa de informações, `static.wikia.nocookie.net` 400px | Robot Masters + Mavericks + principais; `FORMAS`, `MAQUINAS`, `IMAGEM` |
 | Sujimon | `public/sujimon/list.json` via `sujimon.mjs`; sem ele, a página Sujidex da Yakuza Wiki | local ou wiki | franquia opcional; não acessar gamerguides.com |
 
 ### SMT x Persona (pacote megaten)

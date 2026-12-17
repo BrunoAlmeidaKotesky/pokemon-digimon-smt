@@ -24,7 +24,7 @@ Depois de pronto, publique com a skill `publicar`.
   pokemon `#d6302a`/`#ff5a4f`, digimon `#1f6fd1`/`#4f9bff`, smt `#7a1fa8`/`#b866e8`, persona `#a0168f`/`#e879d6`,
   jojo `#0c8a5a`/`#3fd39a`, ygo `#c2410c`/`#ff8a4c`, bakugan `#0e8fa8`/`#3cc8e6`, lol `#4a3fc4`/`#9a92ff`,
   overwatch `#5a6f8a`/`#9fb5d0`, deadlock `#77791a`/`#c9cc5e`, ff `#3f8a1c`/`#86d95a`, zelda `#0f6b4f`/`#5eead4`, brainrot `#3b6b00`/`#d4f02f`,
-  minecraft `#7a5230`/`#c9a27a`, kamenrider `#81250e`/`#eab0a9`,
+  minecraft `#7a5230`/`#c9a27a`, kamenrider `#81250e`/`#eab0a9`, mario `#b0123a`/`#ff7c93`, dk `#9e5c0c`/`#eeac5c`, megaman `#0a4f9a`/`#4fbdfd`,
   sujimon `#c0267a`/`#ff6fb5`,
   e `--gold` `#c58a00`/`#ffc23d` é da coroa e da roleta (não use). Cinza-escuro some nas cartas e nos chips (fica igual ao texto apagado).
   Meça a distância (CIEDE2000) pras cores que já existem: as mais próximas do site ficam em volta de 9. Confira nos dois
@@ -44,7 +44,9 @@ Depois de pronto, publique com a skill `publicar`.
    cover` como a do LoL (carta, `.slot .th img` do chaveamento e `.team li img` do Draft).
 6. `src/online/room.ts`: `LABELS` e `DEFAULT_CONFIG.cup.frs`. Franquia fora da Autobatalha: chave em `NAO_SAO_CAMPEOES`
    (`src/catalog/custos.ts`), senão ela entra nas cotas da subaba Custos.
-7. A roleta (`SpinButton.tsx`) e o placar já se montam a partir de `KEYS`: nada a fazer.
+7. A roleta (`SpinButton.tsx`) e o placar já se montam a partir de `KEYS`: nada a fazer. O modo Paleta também, se as
+   imagens mandam CORS (teste na skill `fontes-e-imagens`); sem CORS, ponha a chave em `PADRAO` no `paleta.mjs` e rode
+   `node paleta.mjs <chave>` (grava `public/paleta/<chave>.json` e o índice).
 
 **Vitest**
 8. `src/sources/<chave>.test.ts` (modelo: `bakugan.test.ts`, `deadlock.test.ts`): rótulo e chave, URLs pedidas,

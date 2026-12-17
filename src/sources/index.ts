@@ -14,12 +14,15 @@ import { zelda } from './zelda';
 import { brainrot } from './brainrot';
 import { minecraft } from './minecraft';
 import { kamenrider } from './kamenrider';
+import { mario } from './mario';
+import { dk } from './dk';
+import { megaman } from './megaman';
 import { sujimon } from './sujimon';
 
 export { nice } from './text';
 export { resolve } from './resolve';
 
 /** Todas as franquias, na ordem em que aparecem no site. */
-export const SOURCES: Source[] = [pokemon, digimon, smt, persona, jojo, ygo, bakugan, lol, overwatch, deadlock, ff, zelda, brainrot, minecraft, kamenrider, sujimon];
+export const SOURCES: Source[] = [pokemon, digimon, smt, persona, jojo, ygo, bakugan, lol, overwatch, deadlock, ff, zelda, brainrot, minecraft, kamenrider, mario, dk, megaman, sujimon];
 export const KEYS: FranchiseKey[] = SOURCES.map(s => s.key);
 export const LABELS: Record<string, string> = Object.fromEntries(SOURCES.map(s => [s.key, s.label]));

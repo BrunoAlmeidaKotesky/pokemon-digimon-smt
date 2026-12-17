@@ -33,6 +33,9 @@ test.describe('carregamento e status', () => {
     expect(calls.minecraft).toBe(1);
     expect(calls.brainrot).toBe(1);
     expect(calls.kamenrider).toBe(1);
+    expect(calls.mario).toBe(1);
+    expect(calls.dk).toBe(1);
+    expect(calls.megaman).toBe(1);
   });
 
   test('status mostra "carregando" enquanto a lista não chega', async ({ page }) => {
@@ -101,7 +104,7 @@ test.describe('carregamento e status', () => {
   });
 
   // Listas salvas por script, sem nada de especial além de nomes com apóstrofo, parênteses ou acento
-  for (const [fr, nomes] of [['zelda', ["Majora's Mask", 'Moldorm (Boss)']], ['brainrot', ['Tralalero Tralala', 'Lirilì Larilà']], ['minecraft', ['Creeper', 'Enderman']], ['kamenrider', ['Kamen Rider Kuuga', 'Kamen Rider Birth·Proto Type']]] as [Franquia, string[]][]) {
+  for (const [fr, nomes] of [['zelda', ["Majora's Mask", 'Moldorm (Boss)']], ['brainrot', ['Tralalero Tralala', 'Lirilì Larilà']], ['minecraft', ['Creeper', 'Enderman']], ['kamenrider', ['Kamen Rider Kuuga', 'Kamen Rider Birth·Proto Type']], ['mario', ['Mario', 'Red & Blue Goomba Bros.']], ['dk', ['Donkey Kong', "Tsutan'ōmen"]], ['megaman', ['Dr. Wily', 'Gigabolt Man-O-War']]] as [Franquia, string[]][]) {
     test(`${LABEL[fr]}: um arquivo só do próprio site, e o nome vira carta sem mudar`, async ({ page }) => {
       const calls = await prepare(page, { storage: { 'pdx-bags': { [fr]: nomes } } });
       await abrir(page);
@@ -114,6 +117,27 @@ test.describe('carregamento e status', () => {
       expect(calls[fr]).toBe(1);
     });
   }
+
+  test('Super Mario e Donkey Kong: franquias separadas, lado a lado no Duelo, cada uma com a própria lista e cor', async ({ page }) => {
+    // o Donkey Kong é da franquia dele; no Super Mario, o Mario (que estreou no Donkey Kong de 1981)
+    const calls = await prepare(page, { storage: { 'pdx-bags': { mario: ['Mario'], dk: ['Donkey Kong'] } } });
+    await abrir(page);
+    await expect(page.locator('#status')).toContainText('Super Mario: 40');
+    await expect(page.locator('#status')).toContainText('Donkey Kong: 40');
+    await expect(page.locator('#duelA option[value=mario]')).toHaveText('Super Mario');
+    await expect(page.locator('#duelA option[value=dk]')).toHaveText('Donkey Kong');
+    await page.selectOption('#duelA', 'mario');
+    await page.selectOption('#duelB', 'dk');
+    expect(await franquias(page, '#duelRow')).toEqual(['mario', 'dk']);
+    expect(await nomes(page, '#duelRow')).toEqual(['Mario', 'Donkey Kong']);
+    const marioDk = await page.locator('#duelRow .card').evaluateAll(cs => cs.map(c => getComputedStyle(c).borderTopColor));
+    expect(marioDk[0]).not.toBe(marioDk[1]);
+    const nomesMario = fixture<[string, string][]>('mario-list.json').map(x => x[0]);
+    const nomesDk = fixture<[string, string][]>('dk-list.json').map(x => x[0]);
+    expect(nomesMario.filter(n => nomesDk.includes(n))).toEqual([]);
+    expect(calls.mario).toBe(1);
+    expect(calls.dk).toBe(1);
+  });
 
   test('Final Fantasy: o mesmo monstro de jogos diferentes convive, com o jogo no nome', async ({ page }) => {
     // a fixture tem o Bomb do FF II, III, IV e V; o saco sai de trás pra frente: primeiro o do FF IV, depois o do FF III

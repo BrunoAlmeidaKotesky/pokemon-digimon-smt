@@ -23,14 +23,14 @@ function pngPixel(r: number, g: number, b: number): Buffer {
 }
 export const PNG = pngPixel(150, 150, 160);
 
-export type Franquia = 'pokemon' | 'digimon' | 'smt' | 'persona' | 'jojo' | 'ygo' | 'bakugan' | 'lol' | 'overwatch' | 'deadlock' | 'ff' | 'zelda' | 'brainrot' | 'minecraft' | 'kamenrider' | 'sujimon';
+export type Franquia = 'pokemon' | 'digimon' | 'smt' | 'persona' | 'jojo' | 'ygo' | 'bakugan' | 'lol' | 'overwatch' | 'deadlock' | 'ff' | 'zelda' | 'brainrot' | 'minecraft' | 'kamenrider' | 'mario' | 'dk' | 'megaman' | 'sujimon';
 export const LABEL: Record<Franquia, string> = {
   pokemon: 'Pokémon', digimon: 'Digimon', smt: 'SMT', persona: 'Persona', jojo: 'JoJo', ygo: 'Yu-Gi-Oh!', bakugan: 'Bakugan',
-  lol: 'LoL', overwatch: 'Overwatch', deadlock: 'Deadlock', ff: 'Final Fantasy', zelda: 'Zelda', brainrot: 'Brainrot', minecraft: 'Minecraft', kamenrider: 'Kamen Rider', sujimon: 'Sujimon',
+  lol: 'LoL', overwatch: 'Overwatch', deadlock: 'Deadlock', ff: 'Final Fantasy', zelda: 'Zelda', brainrot: 'Brainrot', minecraft: 'Minecraft', kamenrider: 'Kamen Rider', mario: 'Super Mario', dk: 'Donkey Kong', megaman: 'Mega Man', sujimon: 'Sujimon',
 };
 // SMT e Persona são listas fixas do próprio site (src/sources/smt.json e persona.json): não passam pelo mock
 export const CONTAGEM: Record<Franquia, number> = {
-  pokemon: 40, digimon: 40, smt: 297, persona: 95, jojo: 38, ygo: 45, bakugan: 49, lol: 40, overwatch: 54, deadlock: 44, ff: 40, zelda: 40, brainrot: 40, minecraft: 40, kamenrider: 40, sujimon: 40,
+  pokemon: 40, digimon: 40, smt: 297, persona: 95, jojo: 38, ygo: 45, bakugan: 49, lol: 40, overwatch: 54, deadlock: 44, ff: 40, zelda: 40, brainrot: 40, minecraft: 40, kamenrider: 40, mario: 40, dk: 40, megaman: 40, sujimon: 40,
 };
 
 export interface MockOpts {
@@ -104,6 +104,18 @@ export async function mockApis(ctx: BrowserContext | Page, opts: MockOpts = {}):
       if (u.pathname.endsWith('/kamenrider/list.json')) {
         count('kamenrider'); await espera('kamenrider');
         return falha.has('kamenrider') ? route.fulfill({ status: 500, body: 'erro' }) : json(route, fixture('kamenrider-list.json'));
+      }
+      if (u.pathname.endsWith('/mario/list.json')) {
+        count('mario'); await espera('mario');
+        return falha.has('mario') ? route.fulfill({ status: 500, body: 'erro' }) : json(route, fixture('mario-list.json'));
+      }
+      if (u.pathname.endsWith('/dk/list.json')) {
+        count('dk'); await espera('dk');
+        return falha.has('dk') ? route.fulfill({ status: 500, body: 'erro' }) : json(route, fixture('dk-list.json'));
+      }
+      if (u.pathname.endsWith('/megaman/list.json')) {
+        count('megaman'); await espera('megaman');
+        return falha.has('megaman') ? route.fulfill({ status: 500, body: 'erro' }) : json(route, fixture('megaman-list.json'));
       }
       // Base do planejamento do Set 1 (classes, grupo base, linhas): a fixture catalogo-set1-base.json, ou 404
       if (u.pathname.endsWith('/catalogo/set1-base.json')) {
@@ -248,7 +260,7 @@ export async function abrir(page: Page, path = './') {
   await expect(page.locator('#status')).not.toContainText('carregando', { timeout: 15000 });
 }
 
-export async function aba(page: Page, nome: 'Duelo' | 'Trio' | 'Quarteto' | 'Campeonato' | 'Ranking' | 'Placar' | 'Personalizar' | 'Catálogo' | 'Autobatalha' | 'Adivinha' | 'Online') {
+export async function aba(page: Page, nome: 'Duelo' | 'Trio' | 'Quarteto' | 'Campeonato' | 'Ranking' | 'Placar' | 'Personalizar' | 'Catálogo' | 'Autobatalha' | 'Adivinha' | 'Paleta' | 'Online') {
   await page.locator('nav button', { hasText: nome }).click();
 }
 

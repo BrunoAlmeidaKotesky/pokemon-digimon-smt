@@ -2,6 +2,7 @@
 // do Clássico. Os ids das colunas são os campos de public/catalogo/<chave>.json.
 import type { FranchiseKey } from '../types';
 import type { Info } from '../catalog/model';
+import { SERIES_DK, SERIES_MARIO } from '../filtros/facetas';
 
 /** Imagem = recorte nítido que abre a cada erro; Blur = zoom desfocado (até 21/11/2026 se chamava Imagem). */
 export type Submodo = 'classico' | 'imagem' | 'blur' | 'emoji';
@@ -73,6 +74,11 @@ const semPicaro = (_info: Info, nome: string) => !/ Picaro$/.test(nome);
 const t = (id: string, rotulo: string, tipo: TipoColuna = 'texto'): Coluna => ({ id, rotulo, tipo });
 const tipoN = (n: number): Coluna => ({ id: `tipo${n + 1}`, rotulo: `Tipo ${n + 1}`, tipo: 'texto', campo: 'tipo', indice: n, vazio: 'Nenhum' });
 
+/** Tipo (jogável, aliado, coadjuvante, inimigo, chefe), espécie, série e jogo de estreia e o ano. */
+const COLUNAS_MARIO_DK: Coluna[] = [
+  t('tipo', 'Tipo'), t('especie', 'Espécie'), t('serie', 'Série de estreia'), t('estreia', 'Jogo de estreia'), t('ano', 'Ano de estreia', 'numero'),
+];
+
 export const GRUPOS: Grupo[] = [
   {
     id: 'lol', rotulo: 'LoL', frs: ['lol'],
@@ -99,6 +105,23 @@ export const GRUPOS: Grupo[] = [
       { ...t('raca', 'Raça'), fixo: { persona: 'Persona' } }, t('arcana', 'Arcana'), t('mitologia', 'Mitologia'), t('nivel', 'Nível', 'numero'),
       t('fraco', 'Fraqueza'), t('resiste', 'Resiste'), t('atributo', 'Atributo mais forte'),
     ],
+  },
+  // Super Mario e Donkey Kong: os mesmos campos (mario.mjs); o recorte é a série do jogo de estreia
+  {
+    id: 'mario', rotulo: 'Super Mario', frs: ['mario'],
+    recorte: { campo: 'serie', rotulo: 'Séries', valores: SERIES_MARIO.map(s => ({ id: s, rotulo: s })) },
+    colunas: COLUNAS_MARIO_DK,
+  },
+  {
+    id: 'dk', rotulo: 'Donkey Kong', frs: ['dk'],
+    recorte: { campo: 'serie', rotulo: 'Séries', valores: SERIES_DK.map(s => ({ id: s, rotulo: s })) },
+    colunas: COLUNAS_MARIO_DK,
+  },
+  {
+    // série e jogo de estreia; o número de série e a arma especial são de um personagem só e não dariam pista
+    id: 'megaman', rotulo: 'Mega Man', frs: ['megaman'],
+    recorte: { campo: 'serie', rotulo: 'Séries', valores: [{ id: 'Clássica', rotulo: 'Clássica' }, { id: 'X', rotulo: 'X' }] },
+    colunas: [t('serie', 'Série'), t('jogo', 'Jogo'), t('ano', 'Lançamento', 'numero'), t('criador', 'Criador'), t('fraqueza', 'Fraqueza')],
   },
 ];
 export const GRUPO_PADRAO = 'lol';

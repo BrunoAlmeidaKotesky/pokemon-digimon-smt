@@ -7,7 +7,8 @@ https://brunoalmeidakotesky.github.io/pokemon-digimon-smt/
 vai pra uma posição do top e fica travado lá), Placar, franquias personalizadas (grupos
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
-sozinho ou online; detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
+sozinho ou online; detalhes logo abaixo), Paleta (decorar as cores de um personagem visto por alguns segundos; detalhes
+logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
 Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
@@ -151,8 +152,8 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 
 ### Adivinha
 
-Aba **Adivinha** (link direto `?aba=adivinha`): adivinhar um personagem de LoL, Overwatch, Deadlock, Pokémon, JoJo ou
-SMT + Persona (as duas juntas). Cada chute usa o autocompletar (nome e miniatura, sem diferenciar acento e maiúscula,
+Aba **Adivinha** (link direto `?aba=adivinha`): adivinhar um personagem de LoL, Overwatch, Deadlock, Pokémon, JoJo,
+SMT + Persona (as duas juntas), Super Mario, Donkey Kong ou Mega Man. Cada chute usa o autocompletar (nome e miniatura, sem diferenciar acento e maiúscula,
 sem repetir) e Enter escolhe.
 
 - **Clássico**: tabela com as informações do catálogo (`public/catalogo/<chave>.json`) de cada chute comparadas com as
@@ -161,8 +162,9 @@ sem repetir) e Enter escolhe.
   A legenda fica embaixo da tabela. Colunas: LoL (classe, região, alcance, dano, recurso, ano de lançamento, gênero),
   Overwatch (função, subfunção, afiliação, país, espécie), Deadlock (tipo, arma, disparo, gênero), Pokémon (tipo 1,
   tipo 2 com "Nenhum", geração, estágio, cor, forma, habitat, altura em m, peso em kg), JoJo (parte, alcance, forma,
-  mecânica) e SMT + Persona (raça, com "Persona" pras Personas, arcana, mitologia, nível, fraqueza, resiste, atributo
-  mais forte).
+  mecânica), SMT + Persona (raça, com "Persona" pras Personas, arcana, mitologia, nível, fraqueza, resiste, atributo
+  mais forte) e Super Mario e Donkey Kong (tipo: jogável, aliado, coadjuvante, inimigo ou chefe; espécie; série e jogo
+  de estreia; ano de estreia) e Mega Man (série, jogo de estreia, ano de lançamento, criador, fraqueza).
 - **Imagem**: um recorte nítido da arte (1/5 da largura) num ponto sorteado, longe de onde o rosto costuma ficar; cada
   erro abre um pouco, e a imagem inteira aparece no 10º erro. **Blur**: zoom desfocado que afasta e clareia aos poucos,
   também até o 10º erro.
@@ -177,7 +179,7 @@ sem repetir) e Enter escolhe.
 - **Livre**: um submodo solto (um personagem atrás do outro, com "Desistir") ou **Todos**, o ciclo das etapas ligadas
   com um personagem por etapa; no fim do ciclo, "Recomeçar o ciclo" ou "Próxima franquia".
 - **Recorte** (Pokémon: gerações I a IX; JoJo: Parte 3 a 9 e Kishibe Rohan, e o Stand entra se tiver uma das partes
-  ligadas): no Livre e na sala online dá pra escolher quem entra, com a contagem na tela, "Todas" pra voltar ao padrão e
+  ligadas; Super Mario e Donkey Kong: série do jogo de estreia; Mega Man: série clássica ou X): no Livre e na sala online dá pra escolher quem entra, com a contagem na tela, "Todas" pra voltar ao padrão e
   pelo menos uma ligada. Vale pro sorteio, pro chute e pro autocompletar; trocar no meio começa um personagem novo. Fica
   em `pdx-adivinha-v1` (`recortes`; sem o campo = todas). O desafio do dia não usa: é o mesmo personagem pra todo
   mundo. É genérico: cada franquia pode ter um `recorte` (campo do catálogo e valores) em `src/adivinha/grupos.ts`.
@@ -191,6 +193,45 @@ sem repetir) e Enter escolhe.
   ordem da sala; tempo esgotado passa a vez, quem cai é pulado; quem acerta ganha a rodada. Placar no fim.
 - O formato de `pdx-adivinha-v1` ganhou `v: 2`: o salvo antigo é migrado na leitura (o "imagem" de antes, que era o
   desfoque, vira "blur", e a sequência do percurso começa com a da etapa jogada por último).
+
+### Paleta
+
+Aba **Paleta** (link direto `?aba=paleta`): a imagem de um personagem aparece por alguns segundos e some; depois a
+pessoa monta de memória as cores principais dele. Só sozinho por enquanto.
+
+- **Configuração** (fica em `pdx-paleta-v1`): as franquias do sorteio (as do site e as personalizadas; cada rodada
+  sorteia uma das marcadas e depois o personagem, com um saco só na memória, sem repetir na partida), as rodadas (3, 5
+  ou 10), as cores (3, 4 ou 5) e o tempo pra olhar (3, 5 ou 8 s).
+- **Rodada**: a imagem (já carregada antes de o tempo começar) fica na tela com a barra do tempo ("Já decorei" esconde
+  antes). Depois, cada casa, que começa sem cor (pra não dar ponto de graça), é pintada no seletor (react-colorful, com
+  o campo hexadecimal); "Confirmar paleta" só libera com todas pintadas e dá a nota. A ordem das casas não importa.
+  Enquanto a pessoa vê o resultado, a próxima rodada já é sorteada e carregada.
+- **Nota**: cada cor real é pareada com uma das montadas pelo melhor pareamento (todas as permutações, no máximo 120) e
+  ganha `10·e^-(ΔE/0,16)^1,6`, com ΔE a distância no OKLab (0,02 ≈ 9,6; 0,08 ≈ 7,2; 0,15 ≈ 4,1; 0,25 ≈ 1,3). A rodada
+  vale a média das cores (0 a 10) e a partida soma as rodadas. O resultado mostra a imagem de novo, cada cor real (com
+  a fração da figura) ao lado da montada, a nota de cada uma e o que mais as separa ("mais escura", "mais apagada",
+  "outro tom (a real puxa pro azul)"). No fim, as rodadas com as duas paletas e a soma.
+- **Recorde**: a melhor média por rodada numa partida, separado por dificuldade (cores e segundos), em `pdx-paleta-v1`
+  (junto com a configuração e quantas partidas foram jogadas).
+- **Paleta real** (`src/paleta/extrair.ts`, sem navegador): a imagem reduzida (lado maior de 96 px) perde o fundo
+  (transparente; sem transparência, a cor lisa da borda, apagada por inundação a partir dela; arte com cenário, como a
+  splash do LoL, fica inteira, com mais peso no meio), as cores viram um resumo de até 12 (k-means no OKLab, com
+  semente fixa) e o resumo é juntado até as N cores: sai mancha de menos de 1% da área, e juntam primeiro as mais
+  parecidas, com luz e sombra da mesma cor antes de cores diferentes e área pequena antes de área grande. Cores a menos
+  de 0,04 uma da outra viram uma, então personagem de poucas cores tem menos casas do que o pedido (nunca menos de 2).
+- **De onde vêm os pixels** (`src/paleta/fonte.ts`): ler a imagem no canvas só funciona se o servidor dela manda CORS.
+  Medido em 17/12/2026: deixam Pokémon, Digimon, LoL, Zelda, Minecraft e as imagens da Fandom (Bakugan, Kamen Rider,
+  render do Overwatch); SMT, Persona, Sujimon e as personalizadas são do próprio site. Não deixam: JoJo, Yu-Gi-Oh!,
+  Final Fantasy, Brainrot e os renders da Deadlock Wiki. Pra essas, `node paleta.mjs` grava o resumo de cada personagem
+  em `public/paleta/<chave>.json` (com um hash do endereço da imagem: se a imagem mudar, a linha não vale) e
+  `public/paleta/index.json` diz quais franquias têm arquivo. Sem arquivo e sem CORS, o jogo sorteia outro personagem
+  (até 12 tentativas por rodada; depois avisa). Franquia nova com imagem que deixa ler funciona sem nada; sem CORS,
+  é só pôr a chave no `paleta.mjs`.
+- **Online**: não tem ainda. Faltaria um modo na sala (`OnlineMode`, configuração, jogo e visão em `src/online/`,
+  regras no `room.ts`, validação no `protocol.ts`, relógio no `runtime.ts`, tela e lobby em `src/modes/online/`): o
+  host sorteia e lê a paleta (só o aparelho dele precisa ler a imagem), manda a imagem a todos na hora de olhar, guarda
+  a paleta real até todo mundo responder (pra ninguém achar a resposta no estado da sala) e soma as notas.
+- Código: `src/paleta/` (cores, extração, nota, partida, recorde, sorteio) e `src/modes/paleta/Paleta.tsx` (tela).
 
 ### Autobatalha com amigos
 
@@ -228,10 +269,16 @@ Cada franquia é um arquivo em `src/sources/`, na ordem de `SOURCES` (`src/sourc
 | `brainrot` | Brainrot | `public/brainrot/list.json`, gerado pelo `brainrot.mjs` a partir do sitemap do Animal Brainrot | `static.animalbrainrot.com` |
 | `minecraft` | Minecraft | `public/minecraft/list.json`, gerado pelo `minecraft.mjs` a partir da Minecraft Wiki (mobs, sem variantes de cor) | imagem da página da wiki |
 | `kamenrider` | Kamen Rider | `public/kamenrider/list.json`, gerado pelo `kamenrider.mjs` a partir da lista oficial de Riders da Kamen Rider Wiki | render do traje, da wiki |
+| `mario` | Super Mario | `public/mario/list.json`, gerado pelo `mario.mjs` a partir da Super Mario Wiki (série principal, pilotos do Mario Kart, chefes e parceiros dos RPGs) | imagem da ficha da wiki (`mario.wiki.gallery`) |
+| `dk` | Donkey Kong | `public/dk/list.json`, gerado pelo mesmo `mario.mjs` (série Donkey Kong: Kongs, Kremlings, bichos, inimigos e chefes) | imagem da ficha da wiki (`mario.wiki.gallery`) |
+| `megaman` | Mega Man | `public/megaman/list.json`, gerado pelo `megaman.mjs` a partir da Mega Man Knowledge Base (Robot Masters da série clássica, Mavericks da X e os principais) | arte da caixa de informações da wiki |
 | `sujimon` | Sujimon | `public/sujimon/list.json` (gerado pelo `sujimon.mjs`); sem ele, a Yakuza Wiki | `public/sujimon/*.webp` ou a wiki |
 
 - O nome de cada personagem precisa ser único dentro da franquia: o saco de sorteio e o placar guardam pelo nome. Por
   isso o Final Fantasy põe o jogo no nome ("Bomb (FF VII)").
+- Super Mario e Donkey Kong vêm da mesma wiki e não repetem ninguém: quem aparece nas duas fica na franquia em que
+  estreou (o Donkey Kong no Mario Kart é do Donkey Kong; o Mario e a Pauline, que estrearam no Donkey Kong de 1981, são
+  do Super Mario).
 - Sujimon é opcional: se as duas fontes falharem, some de tudo. As outras mostram "falhou" no status.
 - Se a wiki dos renders (Overwatch, Deadlock) falhar, a franquia carrega igual com a imagem da API.
 
@@ -268,8 +315,10 @@ node node_modules/@playwright/test/cli.js test
   (anfitrião, convidado, protocolo, visão de cada um); a tela fica em `src/modes/autobatalha/`.
 - `src/adivinha/`: o Adivinha (franquias e colunas, pistas, desafio do dia, pool, emojis, zoom da imagem, estatísticas,
   carga do catálogo e dos emojis); a tela fica em `src/modes/adivinha/` e a sala online em `src/online/adivinha.ts`.
+- `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, nota, partida, recordes); a tela fica em
+  `src/modes/paleta/`.
 - `src/customs/`: franquias personalizadas.
-- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`).
+- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`).
 
 ## Testes
 
@@ -303,9 +352,29 @@ Algumas fontes não podem ser lidas pelo navegador (sem CORS) ou dão trabalho d
 - `node kamenrider.mjs`: lê a tabela "Confirmed List" da Kamen Rider Wiki e grava `public/kamenrider/list.json`, com o
   render do traje de cada Rider. A tabela para no Gotchard: `RECENTES` acrescenta os novos à mão. `IMAGEM` corrige os
   casos em que o texto da página não aponta pro render certo; confira os avisos.
+- `node mario.mjs`: lê a Super Mario Wiki e grava `public/mario/list.json` e `public/dk/list.json` (uns 3 minutos). A API
+  manda CORS, mas são dezenas de categorias (uma por jogo) e a ficha de cada página. Super Mario: personagens, inimigos e
+  chefes da série principal, as espécies dela, os pilotos do Mario Kart, os chefes do Paper Mario, do Mario & Luigi e do
+  Super Mario RPG e os parceiros do Paper Mario (`RAIZES` e `EXTRAS`). Donkey Kong: personagens, inimigos, chefes e
+  espécies da série, sem o Mario vs. Donkey Kong (Minis e robôs) nem o desenho. Quem está nas duas fica na franquia do
+  jogo de estreia. Saem transformações dos heróis (Fire Mario, Cat Peach), personagens de outras séries (Link, PAC-MAN),
+  as revanches "X" dos Mario & Luigi, obstáculos (`NAO_PERSONAGEM`) e grupos cujos membros já estão na lista; `IMAGEM`
+  troca a imagem de quem tem ficha ruim. O catálogo das duas (`catalogo/mario.mjs` e `catalogo/dk.mjs`) usa a mesma
+  coleta: rode `node catalogo.mjs mario dk` depois.
+- `node megaman.mjs`: junta os chefes de cada jogo da série clássica (Mega Man de 1987 ao 11, Mega Man & Bass, os de
+  Game Boy e o Powered Up) e da X (X ao X8, os dois Xtreme e o Command Mission) da Mega Man Knowledge Base e grava
+  `public/megaman/list.json`, com série, jogo de estreia, número de série, criador, arma e fraqueza (da caixa de
+  informações) pro catálogo. Entra Robot Master e Maverick; máquina do castelo, forma e página dos quadrinhos, não.
+  `FORMAS`, `MAQUINAS` e `IMAGEM` cobrem os casos que as categorias da wiki não resolvem; confira a lista de quem ficou
+  de fora. Leva uns 15 s.
 - `node skins-lol.mjs`: lista as skins de cada campeão do LoL (Data Dragon) em `public/adivinha/skins/lol.json`, pro modo
   Imagem da aba Adivinha, que mostra o recorte da splash de uma skin sorteada. Confere cada splash com HEAD (as cromas
   não têm). Rode de novo quando saírem skins ou campeões novos.
+- `node paleta.mjs [chaves]`: pras franquias cujas imagens o navegador não deixa ler (padrão: JoJo, Yu-Gi-Oh!, Final
+  Fantasy, Brainrot e Deadlock), baixa cada imagem e grava o resumo das cores em `public/paleta/<chave>.json` pro modo
+  Paleta, com o mesmo código do site (`src/paleta/extrair.ts`, carregado pelo Vite junto com a lista de `src/sources`).
+  Rodar de novo só baixa o que mudou (o hash do endereço da imagem); `--de-novo` refaz tudo. Leva uns 20 minutos com
+  as cinco.
 - `node sujimon.mjs recortar`: recorta os screenshots do Sujidex de `sujimon/_orig/` pra `public/sujimon/`. Instruções
   no começo do arquivo.
 - `node catalogo.mjs [chaves]`: gera `public/catalogo/<chave>.json` com o que a fonte informa de cada personagem (um
@@ -334,7 +403,8 @@ Ficam no localStorage com as chaves `pdx-stats` (placar e histórico), `pdx-bags
 `pdx-ygo-v1` (cache da lista de Yu-Gi-Oh!). O nome e o formato dessas chaves não mudam, pra ninguém perder o placar.
 A Autobatalha usa chaves próprias: `pdx-autobatalha-v1` (partida em andamento), `pdx-autobatalha-config`,
 `pdx-autobatalha-planos` (planejador de time) e `pdx-autobatalha-aparelho` (senha aleatória deste navegador pra
-voltar pro mesmo lugar numa sala online). O Adivinha guarda o desafio do dia e as estatísticas em `pdx-adivinha-v1`.
+voltar pro mesmo lugar numa sala online). O Adivinha guarda o desafio do dia e as estatísticas em `pdx-adivinha-v1`, e
+a Paleta, a configuração e os recordes em `pdx-paleta-v1`.
 
 ## Histórico
 

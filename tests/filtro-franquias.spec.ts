@@ -30,12 +30,10 @@ test.describe('filtro por franquia, sozinho', () => {
     await prepare(page);
     await pokemonDeVariasGeracoes(page);
     await abrir(page);
-    // o Duelo já sorteou Pokémon: o saco salvo da franquia inteira não pode mudar com o filtro
-    // o lado A do Duelo sorteia Pokémon (o padrão depende do sorteio); espera o saco ser gravado
-    await page.selectOption('#duelA', 'pokemon');
-    await expect.poll(async () => (await lerStorage<Record<string, string[]>>(page, 'pdx-bags'))?.pokemon?.length ?? 0).toBeGreaterThan(4);
+    // o Duelo (e o Trio e o Quarteto) já sortearam Pokémon ao abrir: o saco salvo da franquia inteira não pode mudar
+    // com o filtro (confere no fim que ficou igual). Quantos nomes sobram nele depende de quantos já saíram.
+    await expect.poll(async () => (await lerStorage<Record<string, string[]>>(page, 'pdx-bags'))?.pokemon?.length ?? 0).toBeGreaterThan(0);
     const sacoAntes = (await lerStorage<Record<string, string[]>>(page, 'pdx-bags'))?.pokemon;
-    expect(sacoAntes?.length).toBeGreaterThan(4);
     await aba(page, 'Ranking');
     await page.locator('#rank_digimon').setChecked(false);
     // só o Pokémon está marcado: um botão de filtro, sem filtro ainda

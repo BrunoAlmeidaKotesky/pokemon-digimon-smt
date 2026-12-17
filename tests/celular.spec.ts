@@ -7,7 +7,7 @@ import { prepare, abrir, aba, mockApis, seedRandom } from './helpers';
 const LARGURA = 390, ALTURA = 844;
 test.use({ viewport: { width: LARGURA, height: ALTURA }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
 
-const ABAS = ['Duelo', 'Trio', 'Quarteto', 'Campeonato', 'Ranking', 'Placar', 'Personalizar', 'Catálogo', 'Autobatalha', 'Adivinha', 'Online'] as const;
+const ABAS = ['Duelo', 'Trio', 'Quarteto', 'Campeonato', 'Ranking', 'Placar', 'Personalizar', 'Catálogo', 'Autobatalha', 'Adivinha', 'Paleta', 'Online'] as const;
 
 /** Quanto a página passa da largura da tela (0 = sem rolagem lateral). */
 const sobra = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -16,7 +16,7 @@ const nomes = async (page: Page) => (await page.locator('#catList .cat-row .nm')
 const marcas = (page: Page) => lerStorage<Marcas>(page, 'pdx-set1');
 const opcoes = (page: Page, id: string) => page.locator(`#catCampo_${id} option`).allTextContents();
 const FOGO = ['Charmander', 'Charmeleon', 'Charizard', 'Vulpix', 'Ninetales'];
-const FRANQUIAS = ['Pokémon', 'Digimon', 'SMT', 'Persona', 'JoJo', 'Yu-Gi-Oh!', 'Bakugan', 'LoL', 'Overwatch', 'Deadlock', 'Final Fantasy', 'Zelda', 'Brainrot', 'Minecraft', 'Kamen Rider', 'Sujimon'];
+const FRANQUIAS = ['Pokémon', 'Digimon', 'SMT', 'Persona', 'JoJo', 'Yu-Gi-Oh!', 'Bakugan', 'LoL', 'Overwatch', 'Deadlock', 'Final Fantasy', 'Zelda', 'Brainrot', 'Minecraft', 'Kamen Rider', 'Super Mario', 'Donkey Kong', 'Mega Man', 'Sujimon'];
 
 /** Escolhe um valor no filtro de um campo (no celular os seletores ficam recolhidos atrás de um botão). */
 async function campo(page: Page, id: string, valor: string) {
@@ -40,7 +40,7 @@ test.describe('catálogo do Set 1', () => {
     await abrir(page);
     // o catálogo só é baixado quando a aba abre
     expect(calls.catalogo).toBeUndefined();
-    await expect(page.locator('nav button')).toHaveText(['Duelo', 'Trio', 'Quarteto', 'Campeonato', 'Ranking', 'Placar', 'Personalizar', 'Catálogo', 'Autobatalha', 'Adivinha', 'Online']);
+    await expect(page.locator('nav button')).toHaveText(['Duelo', 'Trio', 'Quarteto', 'Campeonato', 'Ranking', 'Placar', 'Personalizar', 'Catálogo', 'Autobatalha', 'Adivinha', 'Paleta', 'Online']);
     await aba(page, 'Catálogo');
     await expect(page.locator('nav button.on')).toHaveText('Catálogo');
     await expect(page.locator('section#catalog')).toBeVisible();

@@ -22,6 +22,9 @@ function fixtureRoute(u: URL): Response | undefined {
   if (u.hostname === 'localhost' && u.pathname === '/minecraft/list.json') return json(fixture('minecraft-list.json'));
   if (u.hostname === 'localhost' && u.pathname === '/brainrot/list.json') return json(fixture('brainrot-list.json'));
   if (u.hostname === 'localhost' && u.pathname === '/kamenrider/list.json') return json(fixture('kamenrider-list.json'));
+  if (u.hostname === 'localhost' && u.pathname === '/mario/list.json') return json(fixture('mario-list.json'));
+  if (u.hostname === 'localhost' && u.pathname === '/dk/list.json') return json(fixture('dk-list.json'));
+  if (u.hostname === 'localhost' && u.pathname === '/megaman/list.json') return json(fixture('megaman-list.json'));
   if (u.hostname === 'pokeapi.co') return json(fixture(u.pathname === '/api/v2/pokemon' ? 'pokemon-forms.json' : 'pokemon-species.json'));
   if (u.hostname === 'digi-api.com' && u.pathname.startsWith('/api/v1/digimon')) {
     const id = /\/digimon\/(\d+)$/.exec(u.pathname)?.[1];

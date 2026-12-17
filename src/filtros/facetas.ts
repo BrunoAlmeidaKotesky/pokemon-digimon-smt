@@ -129,6 +129,31 @@ const JOGOS_ZELDA = [
   'Tears of the Kingdom', 'Echoes of Wisdom', 'Age of Imprisonment',
 ];
 
+// Super Mario e Donkey Kong (mario.mjs): a série do jogo de estreia, na ordem em que a série estreou, e o tipo pelas
+// categorias da Super Mario Wiki. Um personagem pode ter vários tipos (o Bowser é jogável e chefe).
+export const SERIES_MARIO = [
+  'Arcade', 'Super Mario Bros.', 'Super Mario Bros. 2', 'Super Mario Bros. 3', 'Super Mario Land', 'Super Mario World', 'Mario Kart',
+  'Super Mario Land 2', 'Yoshi', 'Super Mario RPG', 'Super Mario 64', 'Paper Mario', 'Super Mario Sunshine', 'Mario & Luigi',
+  'New Super Mario Bros.', 'Super Mario Galaxy', 'Super Mario Galaxy 2', 'Super Mario 3D Land', 'Super Mario 3D World',
+  'Super Mario Maker e Run', 'Super Mario Odyssey', 'Super Mario Bros. Wonder', 'Outros',
+];
+export const SERIES_DK = [
+  'Arcade e Game & Watch', 'Donkey Kong (Game Boy)', 'Donkey Kong Country', 'Donkey Kong Land', 'Donkey Kong Country 2',
+  'Donkey Kong Country 3', 'Diddy Kong Racing', 'Donkey Kong 64', 'King of Swing e Jungle Climber', 'Donkey Kong Jungle Beat',
+  'Donkey Kong: Barrel Blast', 'Donkey Kong Country Returns', 'Donkey Kong Country: Tropical Freeze', 'Donkey Kong Bananza', 'Outros',
+];
+export const TIPOS_MARIO = ['Jogável', 'Aliado', 'Coadjuvante', 'Inimigo', 'Chefe'];
+
+// Mega Man: os jogos de estreia, cada série em ordem de lançamento no Japão (os de Game Boy no ano deles; o Powered Up é
+// o remake do primeiro, com o Oil Man e o Time Man). A mesma lista do megaman.mjs.
+const JOGOS_MEGAMAN = [
+  'Mega Man (1987)', 'Mega Man 2', 'Mega Man 3', "Mega Man: Dr. Wily's Revenge (GB)", 'Mega Man 4', 'Mega Man II (GB)',
+  'Mega Man 5', 'Mega Man III (GB)', 'Mega Man IV (GB)', 'Mega Man 6', 'Mega Man V (GB)', 'Mega Man 7', 'Mega Man 8',
+  'Mega Man & Bass', 'Mega Man Powered Up', 'Mega Man 9', 'Mega Man 10', 'Mega Man 11',
+  'Mega Man X', 'Mega Man X2', 'Mega Man X3', 'Mega Man X4', 'Mega Man Xtreme', 'Mega Man X5', 'Mega Man Xtreme 2',
+  'Mega Man X6', 'Mega Man X7', 'Mega Man X: Command Mission', 'Mega Man X8',
+];
+
 /** As facetas de cada franquia (franquia fora daqui, inclusive as customizadas, não tem filtro). */
 export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
   pokemon: [
@@ -213,6 +238,24 @@ export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
     {
       id: 'serie', campo: 'serie', rotulo: 'Séries', ordem: SERIES_KR,
       rotuloValor: s => (s === 'Kamen Rider (1971)' ? s : s.replace(/^Kamen Rider /, '').replace(/^\((.+)\)$/, '$1')),
+    },
+  ],
+  mario: [
+    { id: 'serie', campo: 'serie', rotulo: 'Séries', ordem: SERIES_MARIO },
+    { id: 'tipo', campo: 'tipo', rotulo: 'Tipos', ordem: TIPOS_MARIO },
+  ],
+  dk: [
+    { id: 'serie', campo: 'serie', rotulo: 'Séries', ordem: SERIES_DK },
+    { id: 'tipo', campo: 'tipo', rotulo: 'Tipos', ordem: TIPOS_MARIO },
+  ],
+  // "Fabricantes" e não "Criadores": o resumo do filtro tira o "s" pro singular. A wiki quase nunca diz quem fez os
+  // Reploides da série X: ficam em "Desconhecido", como os Stardroids e vários Robot Masters (Mega Man 6, 10 e 11).
+  megaman: [
+    { id: 'serie', campo: 'serie', rotulo: 'Séries', ordem: ['Clássica', 'X'] },
+    { id: 'jogo', campo: 'jogo', rotulo: 'Jogos', ordem: JOGOS_MEGAMAN },
+    {
+      id: 'criador', campo: 'criador', rotulo: 'Fabricantes',
+      ordem: ['Dr. Light', 'Dr. Wily', 'Dr. Cossack', 'King', 'Dr. Cain', 'Gate', 'Desconhecido'],
     },
   ],
   // Sujimon fica sem filtro: elemento e raridade só existem pros recrutáveis (1 de cada 3)

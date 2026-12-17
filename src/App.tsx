@@ -11,8 +11,9 @@ import { Customs } from './modes/customs/Customs';
 import { Catalog } from './modes/catalog/Catalog';
 import { Autobatalha } from './modes/autobatalha/Autobatalha';
 import { Adivinha } from './modes/adivinha/Adivinha';
+import { Paleta } from './modes/paleta/Paleta';
 
-const TABS: [Mode, string][] = [['duel', 'Duelo'], ['trio', 'Trio'], ['quartet', 'Quarteto'], ['cup', 'Campeonato'], ['rank', 'Ranking'], ['stats', 'Placar'], ['customs', 'Personalizar'], ['catalog', 'Catálogo'], ['autobatalha', 'Autobatalha'], ['adivinha', 'Adivinha'], ['online', 'Online']];
+const TABS: [Mode, string][] = [['duel', 'Duelo'], ['trio', 'Trio'], ['quartet', 'Quarteto'], ['cup', 'Campeonato'], ['rank', 'Ranking'], ['stats', 'Placar'], ['customs', 'Personalizar'], ['catalog', 'Catálogo'], ['autobatalha', 'Autobatalha'], ['adivinha', 'Adivinha'], ['paleta', 'Paleta'], ['online', 'Online']];
 
 export function App() {
   const app = useApp();
@@ -33,6 +34,7 @@ export function App() {
       <Catalog />
       <Autobatalha />
       <Adivinha />
+      <Paleta />
       <Online />
     </div>
   );

@@ -1,0 +1,409 @@
+{
+ "chave": "dk",
+ "fonte": "Super Mario Wiki",
+ "geradoEm": "2026-12-17",
+ "campos": [
+  {
+   "id": "tipo",
+   "rotulo": "Tipo"
+  },
+  {
+   "id": "especie",
+   "rotulo": "Espécie"
+  },
+  {
+   "id": "serie",
+   "rotulo": "Série"
+  },
+  {
+   "id": "estreia",
+   "rotulo": "Estreia"
+  },
+  {
+   "id": "ano",
+   "rotulo": "Ano"
+  }
+ ],
+ "itens": {
+  "Donkey Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Arcade e Game & Watch",
+   "especie": "Kong",
+   "estreia": "Donkey Kong",
+   "ano": 1981
+  },
+  "Diddy Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Chefe"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Dixie Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Donkey Kong Country 2",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Country 2: Diddy's Kong Quest",
+   "ano": 1995
+  },
+  "Cranky Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Arcade e Game & Watch",
+   "especie": "Kong",
+   "estreia": "Donkey Kong",
+   "ano": 1981
+  },
+  "Funky Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Candy Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Donkey Kong Jr.": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Arcade e Game & Watch",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Jr.",
+   "ano": 1982
+  },
+  "King K. Rool": {
+   "tipo": [
+    "Jogável",
+    "Chefe"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Kremling",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "K. Rool, King of Rot": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Donkey Kong Bananza",
+   "especie": "King K. Rool",
+   "estreia": "Donkey Kong Bananza",
+   "ano": 2025
+  },
+  "Kritter": {
+   "tipo": [
+    "Jogável",
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Kremling",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Klump": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Kremling",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Krusha": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Kremling",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Rambi": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Rhinoceros",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Squawks": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Parrot",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Enguarde": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Swordfish",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Lanky Kong": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Donkey Kong 64",
+   "especie": "Kong",
+   "estreia": "Donkey Kong 64",
+   "ano": 1999
+  },
+  "Tiny Kong": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Donkey Kong 64",
+   "especie": "Kong",
+   "estreia": "Donkey Kong 64",
+   "ano": 1999
+  },
+  "Chunky Kong": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Donkey Kong 64",
+   "especie": "Kong",
+   "estreia": "Donkey Kong 64",
+   "ano": 1999
+  },
+  "Wrinkly Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Donkey Kong Country 2",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Country 2: Diddy's Kong Quest",
+   "ano": 1995
+  },
+  "Swanky Kong": {
+   "tipo": [
+    "Aliado"
+   ],
+   "serie": "Donkey Kong Country 2",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Country 2: Diddy's Kong Quest",
+   "ano": 1995
+  },
+  "Kiddy Kong": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Donkey Kong Country 3",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Country 3: Dixie Kong's Double Trouble!",
+   "ano": 1996
+  },
+  "Tiki Tong": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Donkey Kong Country Returns",
+   "especie": "Tiki",
+   "estreia": "Donkey Kong Country Returns",
+   "ano": 2010
+  },
+  "Lord Fredrik": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Donkey Kong Country: Tropical Freeze",
+   "especie": "Waldough",
+   "estreia": "Donkey Kong Country: Tropical Freeze",
+   "ano": 2014
+  },
+  "Void Kong": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Donkey Kong Bananza",
+   "especie": "Kong",
+   "estreia": "Donkey Kong Bananza",
+   "ano": 2025
+  },
+  "Necky": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Necky",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Zinger": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Zinger",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Gnawty": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong Country",
+   "especie": "Gnawty",
+   "estreia": "Donkey Kong Country",
+   "ano": 1994
+  },
+  "Buzzard (character)": {
+   "tipo": [
+    "Coadjuvante"
+   ],
+   "serie": "Donkey Kong 64",
+   "especie": "Buzzard",
+   "estreia": "Donkey Kong 64",
+   "ano": 1999
+  },
+  "Buzzard (enemy)": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong 64",
+   "especie": "Buzzard (enemy)",
+   "estreia": "Donkey Kong 64",
+   "ano": 1999
+  },
+  "Fire": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Arcade e Game & Watch",
+   "especie": "Fireball",
+   "estreia": "Donkey Kong",
+   "ano": 1981
+  },
+  "Kutlass": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong Country 2",
+   "especie": "Kremling",
+   "estreia": "Donkey Kong Country 2: Diddy's Kong Quest",
+   "ano": 1995
+  },
+  "Block": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong 64",
+   "especie": "Block (enemy)",
+   "estreia": "Donkey Kong 64",
+   "ano": 1999
+  },
+  "Dōryī": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong (Game Boy)",
+   "especie": "Dōryī",
+   "estreia": "Donkey Kong (Game Boy)",
+   "ano": 1994
+  },
+  "Tsutan'ōmen": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Donkey Kong (Game Boy)",
+   "especie": "Tsutan'ōmen",
+   "estreia": "Donkey Kong (Game Boy)",
+   "ano": 1994
+  },
+  "Fireball (Donkey Kong)": {
+   "tipo": [
+    "Inimigo"
+   ],
+   "serie": "Arcade e Game & Watch",
+   "especie": "Fireball (Donkey Kong)",
+   "estreia": "Donkey Kong",
+   "ano": 1981
+  },
+  "Banana Bird": {
+   "tipo": [
+    "Aliado"
+   ],
+   "serie": "Donkey Kong Country 3",
+   "especie": "Banana Bird",
+   "estreia": "Donkey Kong Country 3: Dixie Kong's Double Trouble!",
+   "ano": 1996
+  },
+  "Kong": {
+   "tipo": [
+    "Coadjuvante"
+   ],
+   "serie": "Arcade e Game & Watch",
+   "especie": "Kong",
+   "estreia": "Donkey Kong",
+   "ano": 1981
+  },
+  "Timber": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Diddy Kong Racing",
+   "especie": "Tiger",
+   "estreia": "Diddy Kong Racing",
+   "ano": 1997
+  },
+  "T.T.": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Diddy Kong Racing",
+   "especie": "Stopwatch",
+   "estreia": "Diddy Kong Racing",
+   "ano": 1997
+  },
+  "Wizpig": {
+   "tipo": [
+    "Jogável",
+    "Chefe"
+   ],
+   "serie": "Diddy Kong Racing",
+   "estreia": "Diddy Kong Racing",
+   "ano": 1997
+  }
+ }
+}

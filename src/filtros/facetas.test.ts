@@ -178,7 +178,7 @@ describe('textoFiltros', () => {
 const real = (fr: string) => parseCatalogo(JSON.parse(fs.readFileSync(new URL(`../../public/catalogo/${fr}.json`, import.meta.url), 'utf8'))) as Catalogo;
 
 /** Franquias com lista salva no repositório: carrega com a própria fonte, lendo o arquivo de public/. */
-const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider'];
+const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider', 'mario', 'dk', 'megaman'];
 async function listaDoSite(fr: string): Promise<string[]> {
   vi.stubGlobal('fetch', (u: string) => Promise.resolve(new Response(fs.readFileSync(new URL(`../../public/${u}`, import.meta.url)))));
   const s = SOURCES.find(x => x.key === fr)!;
@@ -214,6 +214,13 @@ const COMECO: Record<string, string[]> = {
   'minecraft.comportamento': ['Passivo', 'Neutro', 'Hostil'],
   'kamenrider.era': ['Showa', 'Heisei', 'Reiwa'],
   'kamenrider.serie': ['Kamen Rider (1971)', 'Kamen Rider V3', 'Kamen Rider X'],
+  'mario.serie': ['Arcade', 'Super Mario Bros.', 'Super Mario Bros. 2', 'Super Mario Bros. 3'],
+  'mario.tipo': ['Jogável', 'Aliado', 'Coadjuvante', 'Inimigo', 'Chefe'],
+  'dk.serie': ['Arcade e Game & Watch', 'Donkey Kong (Game Boy)', 'Donkey Kong Country'],
+  'dk.tipo': ['Jogável', 'Aliado', 'Coadjuvante', 'Inimigo', 'Chefe'],
+  'megaman.serie': ['Clássica', 'X'],
+  'megaman.jogo': ['Mega Man (1987)', 'Mega Man 2', 'Mega Man 3', "Mega Man: Dr. Wily's Revenge (GB)", 'Mega Man 4'],
+  'megaman.criador': ['Dr. Light', 'Dr. Wily', 'Dr. Cossack'],
 };
 /** Últimos valores esperados. */
 const FIM: Record<string, string[]> = {
@@ -221,6 +228,10 @@ const FIM: Record<string, string[]> = {
   'zelda.jogo': ['Tears of the Kingdom', 'Echoes of Wisdom', 'Age of Imprisonment'],
   'lol.regiao': ['Zaun', 'Sem região'],
   'kamenrider.serie': ['Kamen Rider Gavv', 'Kamen Rider Zeztz'],
+  'mario.serie': ['Super Mario Odyssey', 'Super Mario Bros. Wonder', 'Outros'],
+  'dk.serie': ['Donkey Kong Country: Tropical Freeze', 'Donkey Kong Bananza', 'Outros'],
+  'megaman.jogo': ['Mega Man X7', 'Mega Man X: Command Mission', 'Mega Man X8'],
+  'megaman.criador': ['Desconhecido'],
 };
 
 describe('facetas de cada franquia, com os catálogos reais', () => {
@@ -287,6 +298,19 @@ describe('facetas de cada franquia, com os catálogos reais', () => {
     expect(texto('lol', { regiao: ['Ionia'] })).toBe('região Ionia');
     expect(texto('ff', { jogo: ['FF VII'], categoria: ['Chefe'] })).toBe('jogo FF VII; categoria Chefe');
     expect(texto('ygo', { carta: ['Fusion', 'Synchro'] })).toBe('tipos de carta Fusão e Sincro');
+    expect(texto('megaman', { serie: ['X'], criador: ['Dr. Light'] })).toBe('série X; fabricante Dr. Light');
+  });
+
+  it('filtro de verdade: Mega Man, só os Robot Masters do Dr. Light e só a série X', () => {
+    const mm = real('megaman');
+    const nomes = (f: Record<string, string[]>) => filtrarLista('megaman', lista(...mm.itens.keys()), { megaman: f }, mm).map(x => x.name);
+    const light = nomes({ criador: ['Dr. Light'] });
+    expect(light).toEqual(expect.arrayContaining(['Mega Man', 'Cut Man', 'Splash Woman', 'X', 'Gemini Man']));
+    expect(light).not.toContain('Metal Man');
+    const x = nomes({ serie: ['X'] });
+    expect(x).toEqual(expect.arrayContaining(['X', 'Zero', 'Sigma', 'Vile', 'Spark Mandrill', 'Optic Sunflower']));
+    expect(x).not.toContain('Mega Man');
+    expect(x.length).toBeGreaterThan(90);
   });
 
   it('filtro de verdade: Zelda, só chefes do Ocarina', () => {

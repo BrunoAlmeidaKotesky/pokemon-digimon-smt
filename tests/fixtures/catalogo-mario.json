@@ -1,0 +1,436 @@
+{
+ "chave": "mario",
+ "fonte": "Super Mario Wiki",
+ "geradoEm": "2026-12-17",
+ "campos": [
+  {
+   "id": "tipo",
+   "rotulo": "Tipo"
+  },
+  {
+   "id": "especie",
+   "rotulo": "Espécie"
+  },
+  {
+   "id": "serie",
+   "rotulo": "Série"
+  },
+  {
+   "id": "estreia",
+   "rotulo": "Estreia"
+  },
+  {
+   "id": "ano",
+   "rotulo": "Ano"
+  }
+ ],
+ "itens": {
+  "Mario": {
+   "tipo": [
+    "Jogável",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Arcade",
+   "especie": "Humano",
+   "estreia": "Donkey Kong",
+   "ano": 1981
+  },
+  "Luigi": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Chefe"
+   ],
+   "serie": "Arcade",
+   "especie": "Humano",
+   "estreia": "Mario Bros. (Game & Watch)",
+   "ano": 1983
+  },
+  "Princess Peach": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Super Mario Bros.",
+   "especie": "Humano",
+   "estreia": "Super Mario Bros.",
+   "ano": 1985
+  },
+  "Daisy": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Super Mario Land",
+   "especie": "Humano",
+   "estreia": "Super Mario Land",
+   "ano": 1989
+  },
+  "Yoshi": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Super Mario World",
+   "especie": "Yoshi",
+   "estreia": "Super Mario World"
+  },
+  "Toad": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Super Mario Bros.",
+   "especie": "Toad",
+   "estreia": "Super Mario Bros.",
+   "ano": 1985
+  },
+  "Bowser": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Bros.",
+   "especie": "Koopa",
+   "estreia": "Super Mario Bros.",
+   "ano": 1985
+  },
+  "Bowser Jr.": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Sunshine",
+   "especie": "Koopa",
+   "estreia": "Super Mario Sunshine",
+   "ano": 2002
+  },
+  "Wario": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Chefe"
+   ],
+   "serie": "Super Mario Land 2",
+   "especie": "WarioWare Gold",
+   "estreia": "Super Mario Land 2 - 6 Golden Coins",
+   "ano": 1992
+  },
+  "Waluigi": {
+   "tipo": [
+    "Jogável",
+    "Chefe"
+   ],
+   "serie": "Outros",
+   "especie": "Humano",
+   "estreia": "Mario Tennis",
+   "ano": 2000
+  },
+  "Rosalina": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Super Mario Galaxy",
+   "especie": "Humano",
+   "estreia": "Super Mario Galaxy",
+   "ano": 2007
+  },
+  "Pauline": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Arcade",
+   "especie": "Humano",
+   "estreia": "Donkey Kong",
+   "ano": 1981
+  },
+  "Goomba": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Bros.",
+   "especie": "Goomba",
+   "estreia": "Super Mario Bros.",
+   "ano": 1985
+  },
+  "Koopa Troopa": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo"
+   ],
+   "serie": "Super Mario Bros.",
+   "especie": "Koopa",
+   "estreia": "Super Mario Bros.",
+   "ano": 1985
+  },
+  "Boo": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Bros. 3",
+   "especie": "Boo",
+   "estreia": "Super Mario Bros. 3",
+   "ano": 1988
+  },
+  "King Boo": {
+   "tipo": [
+    "Jogável",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Outros",
+   "especie": "Boo",
+   "estreia": "Luigi's Mansion",
+   "ano": 2001
+  },
+  "Shy Guy": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo"
+   ],
+   "serie": "Super Mario Bros. 2",
+   "especie": "Shy Guy",
+   "estreia": "Yume Kojo: Doki Doki Panic",
+   "ano": 1987
+  },
+  "Birdo": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Bros. 2",
+   "especie": "Birdo",
+   "estreia": "Yume Kojo: Doki Doki Panic",
+   "ano": 1987
+  },
+  "Petey Piranha": {
+   "tipo": [
+    "Jogável",
+    "Chefe"
+   ],
+   "serie": "Super Mario Sunshine",
+   "especie": "Piranha Plant",
+   "estreia": "Super Mario Sunshine",
+   "ano": 2002
+  },
+  "Kamek": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Yoshi",
+   "especie": "Magikoopa",
+   "estreia": "Super Mario World 2: Yoshi's Island",
+   "ano": 1995
+  },
+  "Dry Bones": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Bros. 3",
+   "especie": "Koopa Troopa",
+   "estreia": "Super Mario Bros. 3",
+   "ano": 1988
+  },
+  "Lakitu": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Bros.",
+   "especie": "Koopa",
+   "estreia": "Super Mario Bros.",
+   "ano": 1985
+  },
+  "Geno": {
+   "tipo": [
+    "Jogável"
+   ],
+   "serie": "Super Mario RPG",
+   "especie": "Star",
+   "estreia": "Super Mario RPG: Legend of the Seven Stars",
+   "ano": 1996
+  },
+  "Mallow": {
+   "tipo": [
+    "Jogável",
+    "Aliado"
+   ],
+   "serie": "Super Mario RPG",
+   "especie": "Nimbus",
+   "estreia": "Super Mario RPG: Legend of the Seven Stars",
+   "ano": 1996
+  },
+  "Fawful": {
+   "tipo": [
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Mario & Luigi",
+   "especie": "Beanish",
+   "estreia": "Mario & Luigi: Superstar Saga",
+   "ano": 2003
+  },
+  "Count Bleck": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Paper Mario",
+   "estreia": "Super Paper Mario",
+   "ano": 2007
+  },
+  "Dimentio": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Paper Mario",
+   "estreia": "Super Paper Mario",
+   "ano": 2007
+  },
+  "Bowser???": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Paper Mario",
+   "especie": "Koopa Bros.",
+   "estreia": "Paper Mario",
+   "ano": 2000
+  },
+  "Red & Blue Goomba Bros.": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Paper Mario",
+   "especie": "Goomba",
+   "estreia": "Paper Mario",
+   "ano": 2000
+  },
+  "Blooper (Paper Mario: The Thousand-Year Door boss)": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Paper Mario",
+   "especie": "Giant Blooper",
+   "estreia": "Paper Mario: The Thousand-Year Door",
+   "ano": 2004
+  },
+  "Blooper": {
+   "tipo": [
+    "Jogável",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario Bros.",
+   "especie": "Blooper",
+   "estreia": "Super Mario Bros.",
+   "ano": 1985
+  },
+  "Big Boo": {
+   "tipo": [
+    "Jogável",
+    "Aliado",
+    "Inimigo",
+    "Chefe"
+   ],
+   "serie": "Super Mario World",
+   "especie": "Boo",
+   "estreia": "Super Mario World",
+   "ano": 1990
+  },
+  "Big Boo (character)": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Super Mario 64",
+   "especie": "Big Boo",
+   "estreia": "Super Mario 64",
+   "ano": 1996
+  },
+  "Cake": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Super Mario RPG",
+   "estreia": "Super Mario RPG: Legend of the Seven Stars",
+   "ano": 1996
+  },
+  "Udetate and Banzāi": {
+   "tipo": [
+    "Aliado"
+   ],
+   "serie": "Outros",
+   "estreia": "Mario Paint",
+   "ano": 1992
+  },
+  "Totchī": {
+   "tipo": [
+    "Coadjuvante"
+   ],
+   "serie": "Super Mario Bros. Wonder",
+   "especie": "Semisolid Platform",
+   "estreia": "Super Mario Bros. Wonder",
+   "ano": 2023
+  },
+  "Il Piantissimo": {
+   "tipo": [
+    "Coadjuvante"
+   ],
+   "serie": "Super Mario Sunshine",
+   "especie": "Humano",
+   "estreia": "Super Mario Sunshine",
+   "ano": 2002
+  },
+  "Metal Mario": {
+   "tipo": [
+    "Jogável",
+    "Chefe"
+   ],
+   "serie": "Super Mario 64",
+   "especie": "Mario",
+   "estreia": "Super Mario 64",
+   "ano": 1996
+  },
+  "Fury Bowser": {
+   "tipo": [
+    "Chefe"
+   ],
+   "serie": "Super Mario 3D World",
+   "especie": "Bowser",
+   "estreia": "Super Mario 3D World + Bowser's Fury",
+   "ano": 2021
+  },
+  "Professor E. Gadd": {
+   "tipo": [
+    "Coadjuvante"
+   ],
+   "serie": "Outros",
+   "especie": "Humano",
+   "estreia": "Luigi's Mansion",
+   "ano": 2001
+  }
+ }
+}
