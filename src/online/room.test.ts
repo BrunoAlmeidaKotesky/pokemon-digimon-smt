@@ -89,7 +89,7 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       duel: ['pokemon', 'digimon'],
       trio: ['pokemon', 'digimon', 'smt'],
       quartet: ['pokemon', 'digimon', 'smt', 'jojo'],
-      cup: { size: 16, frs: ['pokemon', 'digimon', 'smt', 'persona', 'jojo', 'ygo', 'bakugan', 'lol', 'overwatch', 'deadlock', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider', 'sujimon'], even: true, mix: true },
+      cup: { size: 16, frs: ['pokemon', 'digimon', 'smt', 'persona', 'jojo', 'ygo', 'bakugan', 'lol', 'overwatch', 'deadlock', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider', 'mario', 'dk', 'sujimon'], even: true, mix: true },
       customEdit: false,
       draft: { frs: ['jojo', 'pokemon', 'digimon', 'smt'], x: 3, rounds: 1 },
       rank: { size: 10, frs: ['pokemon', 'digimon'], mix: false },
@@ -133,6 +133,8 @@ describe('createRoom e DEFAULT_CONFIG', () => {
     expect(frLabel('smt')).toBe('SMT');
     expect(frLabel('persona')).toBe('Persona');
     expect(frLabel('ygo')).toBe('Yu-Gi-Oh!');
+    expect(frLabel('mario')).toBe('Super Mario');
+    expect(frLabel('dk')).toBe('Donkey Kong');
     expect(frLabel('xyz')).toBe('xyz');
     expect(crown(0)).toBe('');
     expect(crown(1)).toBe('♛ 1 vitória');

@@ -129,6 +129,21 @@ const JOGOS_ZELDA = [
   'Tears of the Kingdom', 'Echoes of Wisdom', 'Age of Imprisonment',
 ];
 
+// Super Mario e Donkey Kong (mario.mjs): a série do jogo de estreia, na ordem em que a série estreou, e o tipo pelas
+// categorias da Super Mario Wiki. Um personagem pode ter vários tipos (o Bowser é jogável e chefe).
+export const SERIES_MARIO = [
+  'Arcade', 'Super Mario Bros.', 'Super Mario Bros. 2', 'Super Mario Bros. 3', 'Super Mario Land', 'Super Mario World', 'Mario Kart',
+  'Super Mario Land 2', 'Yoshi', 'Super Mario RPG', 'Super Mario 64', 'Paper Mario', 'Super Mario Sunshine', 'Mario & Luigi',
+  'New Super Mario Bros.', 'Super Mario Galaxy', 'Super Mario Galaxy 2', 'Super Mario 3D Land', 'Super Mario 3D World',
+  'Super Mario Maker e Run', 'Super Mario Odyssey', 'Super Mario Bros. Wonder', 'Outros',
+];
+export const SERIES_DK = [
+  'Arcade e Game & Watch', 'Donkey Kong (Game Boy)', 'Donkey Kong Country', 'Donkey Kong Land', 'Donkey Kong Country 2',
+  'Donkey Kong Country 3', 'Diddy Kong Racing', 'Donkey Kong 64', 'King of Swing e Jungle Climber', 'Donkey Kong Jungle Beat',
+  'Donkey Kong: Barrel Blast', 'Donkey Kong Country Returns', 'Donkey Kong Country: Tropical Freeze', 'Donkey Kong Bananza', 'Outros',
+];
+export const TIPOS_MARIO = ['Jogável', 'Aliado', 'Coadjuvante', 'Inimigo', 'Chefe'];
+
 /** As facetas de cada franquia (franquia fora daqui, inclusive as customizadas, não tem filtro). */
 export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
   pokemon: [
@@ -214,6 +229,14 @@ export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
       id: 'serie', campo: 'serie', rotulo: 'Séries', ordem: SERIES_KR,
       rotuloValor: s => (s === 'Kamen Rider (1971)' ? s : s.replace(/^Kamen Rider /, '').replace(/^\((.+)\)$/, '$1')),
     },
+  ],
+  mario: [
+    { id: 'serie', campo: 'serie', rotulo: 'Séries', ordem: SERIES_MARIO },
+    { id: 'tipo', campo: 'tipo', rotulo: 'Tipos', ordem: TIPOS_MARIO },
+  ],
+  dk: [
+    { id: 'serie', campo: 'serie', rotulo: 'Séries', ordem: SERIES_DK },
+    { id: 'tipo', campo: 'tipo', rotulo: 'Tipos', ordem: TIPOS_MARIO },
   ],
   // Sujimon fica sem filtro: elemento e raridade só existem pros recrutáveis (1 de cada 3)
 };

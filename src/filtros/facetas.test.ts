@@ -178,7 +178,7 @@ describe('textoFiltros', () => {
 const real = (fr: string) => parseCatalogo(JSON.parse(fs.readFileSync(new URL(`../../public/catalogo/${fr}.json`, import.meta.url), 'utf8'))) as Catalogo;
 
 /** Franquias com lista salva no repositório: carrega com a própria fonte, lendo o arquivo de public/. */
-const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider'];
+const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider', 'mario', 'dk'];
 async function listaDoSite(fr: string): Promise<string[]> {
   vi.stubGlobal('fetch', (u: string) => Promise.resolve(new Response(fs.readFileSync(new URL(`../../public/${u}`, import.meta.url)))));
   const s = SOURCES.find(x => x.key === fr)!;
@@ -214,6 +214,10 @@ const COMECO: Record<string, string[]> = {
   'minecraft.comportamento': ['Passivo', 'Neutro', 'Hostil'],
   'kamenrider.era': ['Showa', 'Heisei', 'Reiwa'],
   'kamenrider.serie': ['Kamen Rider (1971)', 'Kamen Rider V3', 'Kamen Rider X'],
+  'mario.serie': ['Arcade', 'Super Mario Bros.', 'Super Mario Bros. 2', 'Super Mario Bros. 3'],
+  'mario.tipo': ['Jogável', 'Aliado', 'Coadjuvante', 'Inimigo', 'Chefe'],
+  'dk.serie': ['Arcade e Game & Watch', 'Donkey Kong (Game Boy)', 'Donkey Kong Country'],
+  'dk.tipo': ['Jogável', 'Aliado', 'Coadjuvante', 'Inimigo', 'Chefe'],
 };
 /** Últimos valores esperados. */
 const FIM: Record<string, string[]> = {
@@ -221,6 +225,8 @@ const FIM: Record<string, string[]> = {
   'zelda.jogo': ['Tears of the Kingdom', 'Echoes of Wisdom', 'Age of Imprisonment'],
   'lol.regiao': ['Zaun', 'Sem região'],
   'kamenrider.serie': ['Kamen Rider Gavv', 'Kamen Rider Zeztz'],
+  'mario.serie': ['Super Mario Odyssey', 'Super Mario Bros. Wonder', 'Outros'],
+  'dk.serie': ['Donkey Kong Country: Tropical Freeze', 'Donkey Kong Bananza', 'Outros'],
 };
 
 describe('facetas de cada franquia, com os catálogos reais', () => {
