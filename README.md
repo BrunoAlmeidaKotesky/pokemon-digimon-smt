@@ -153,7 +153,7 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 ### Adivinha
 
 Aba **Adivinha** (link direto `?aba=adivinha`): adivinhar um personagem de LoL, Overwatch, Deadlock, Pokémon, JoJo,
-SMT + Persona (as duas juntas), Super Mario ou Donkey Kong. Cada chute usa o autocompletar (nome e miniatura, sem diferenciar acento e maiúscula,
+SMT + Persona (as duas juntas), Super Mario, Donkey Kong ou Mega Man. Cada chute usa o autocompletar (nome e miniatura, sem diferenciar acento e maiúscula,
 sem repetir) e Enter escolhe.
 
 - **Clássico**: tabela com as informações do catálogo (`public/catalogo/<chave>.json`) de cada chute comparadas com as
@@ -164,7 +164,7 @@ sem repetir) e Enter escolhe.
   tipo 2 com "Nenhum", geração, estágio, cor, forma, habitat, altura em m, peso em kg), JoJo (parte, alcance, forma,
   mecânica), SMT + Persona (raça, com "Persona" pras Personas, arcana, mitologia, nível, fraqueza, resiste, atributo
   mais forte) e Super Mario e Donkey Kong (tipo: jogável, aliado, coadjuvante, inimigo ou chefe; espécie; série e jogo
-  de estreia; ano de estreia).
+  de estreia; ano de estreia) e Mega Man (série, jogo de estreia, ano de lançamento, criador, fraqueza).
 - **Imagem**: um recorte nítido da arte (1/5 da largura) num ponto sorteado, longe de onde o rosto costuma ficar; cada
   erro abre um pouco, e a imagem inteira aparece no 10º erro. **Blur**: zoom desfocado que afasta e clareia aos poucos,
   também até o 10º erro.
@@ -179,7 +179,7 @@ sem repetir) e Enter escolhe.
 - **Livre**: um submodo solto (um personagem atrás do outro, com "Desistir") ou **Todos**, o ciclo das etapas ligadas
   com um personagem por etapa; no fim do ciclo, "Recomeçar o ciclo" ou "Próxima franquia".
 - **Recorte** (Pokémon: gerações I a IX; JoJo: Parte 3 a 9 e Kishibe Rohan, e o Stand entra se tiver uma das partes
-  ligadas; Super Mario e Donkey Kong: série do jogo de estreia): no Livre e na sala online dá pra escolher quem entra, com a contagem na tela, "Todas" pra voltar ao padrão e
+  ligadas; Super Mario e Donkey Kong: série do jogo de estreia; Mega Man: série clássica ou X): no Livre e na sala online dá pra escolher quem entra, com a contagem na tela, "Todas" pra voltar ao padrão e
   pelo menos uma ligada. Vale pro sorteio, pro chute e pro autocompletar; trocar no meio começa um personagem novo. Fica
   em `pdx-adivinha-v1` (`recortes`; sem o campo = todas). O desafio do dia não usa: é o mesmo personagem pra todo
   mundo. É genérico: cada franquia pode ter um `recorte` (campo do catálogo e valores) em `src/adivinha/grupos.ts`.
@@ -271,6 +271,7 @@ Cada franquia é um arquivo em `src/sources/`, na ordem de `SOURCES` (`src/sourc
 | `kamenrider` | Kamen Rider | `public/kamenrider/list.json`, gerado pelo `kamenrider.mjs` a partir da lista oficial de Riders da Kamen Rider Wiki | render do traje, da wiki |
 | `mario` | Super Mario | `public/mario/list.json`, gerado pelo `mario.mjs` a partir da Super Mario Wiki (série principal, pilotos do Mario Kart, chefes e parceiros dos RPGs) | imagem da ficha da wiki (`mario.wiki.gallery`) |
 | `dk` | Donkey Kong | `public/dk/list.json`, gerado pelo mesmo `mario.mjs` (série Donkey Kong: Kongs, Kremlings, bichos, inimigos e chefes) | imagem da ficha da wiki (`mario.wiki.gallery`) |
+| `megaman` | Mega Man | `public/megaman/list.json`, gerado pelo `megaman.mjs` a partir da Mega Man Knowledge Base (Robot Masters da série clássica, Mavericks da X e os principais) | arte da caixa de informações da wiki |
 | `sujimon` | Sujimon | `public/sujimon/list.json` (gerado pelo `sujimon.mjs`); sem ele, a Yakuza Wiki | `public/sujimon/*.webp` ou a wiki |
 
 - O nome de cada personagem precisa ser único dentro da franquia: o saco de sorteio e o placar guardam pelo nome. Por
@@ -317,7 +318,7 @@ node node_modules/@playwright/test/cli.js test
 - `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, nota, partida, recordes); a tela fica em
   `src/modes/paleta/`.
 - `src/customs/`: franquias personalizadas.
-- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`).
+- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`).
 
 ## Testes
 
@@ -360,6 +361,12 @@ Algumas fontes não podem ser lidas pelo navegador (sem CORS) ou dão trabalho d
   as revanches "X" dos Mario & Luigi, obstáculos (`NAO_PERSONAGEM`) e grupos cujos membros já estão na lista; `IMAGEM`
   troca a imagem de quem tem ficha ruim. O catálogo das duas (`catalogo/mario.mjs` e `catalogo/dk.mjs`) usa a mesma
   coleta: rode `node catalogo.mjs mario dk` depois.
+- `node megaman.mjs`: junta os chefes de cada jogo da série clássica (Mega Man de 1987 ao 11, Mega Man & Bass, os de
+  Game Boy e o Powered Up) e da X (X ao X8, os dois Xtreme e o Command Mission) da Mega Man Knowledge Base e grava
+  `public/megaman/list.json`, com série, jogo de estreia, número de série, criador, arma e fraqueza (da caixa de
+  informações) pro catálogo. Entra Robot Master e Maverick; máquina do castelo, forma e página dos quadrinhos, não.
+  `FORMAS`, `MAQUINAS` e `IMAGEM` cobrem os casos que as categorias da wiki não resolvem; confira a lista de quem ficou
+  de fora. Leva uns 15 s.
 - `node skins-lol.mjs`: lista as skins de cada campeão do LoL (Data Dragon) em `public/adivinha/skins/lol.json`, pro modo
   Imagem da aba Adivinha, que mostra o recorte da splash de uma skin sorteada. Confere cada splash com HEAD (as cromas
   não têm). Rode de novo quando saírem skins ou campeões novos.

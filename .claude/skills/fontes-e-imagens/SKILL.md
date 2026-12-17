@@ -1,6 +1,6 @@
 ---
 name: fontes-e-imagens
-description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Animal Brainrot, Kamen Rider Wiki, Super Mario Wiki). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
+description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Animal Brainrot, Kamen Rider Wiki, Super Mario Wiki, Mega Man Knowledge Base). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
 ---
 
 # Fontes de lista e imagem das franquias
@@ -104,6 +104,16 @@ imagem; a Fandom só responde com cabeçalhos de navegador (`Sec-Fetch-Dest: ima
   `<nome> Profile.png` citado no texto. Escolher pelo nome do Rider, exato antes de prefixo: "primeiro render da página"
   pega Riders citados de passagem. A tabela "Confirmed List" de List of Kamen Riders para no Gotchard (`RECENTES` no
   `kamenrider.mjs`). Respostas em lote podem não trazer páginas grandes: o que faltar vai um a um.
+- **Mega Man (Mega Man Knowledge Base, Fandom):** a categoria "Robot Masters" mistura páginas dos quadrinhos ("Air
+  Man/Archie Comics") e a "Mavericks" traz inimigos e máquinas. O que funciona: a categoria de chefes de cada jogo
+  ("Mega Man 2 bosses", "Mega Man X4 bosses"), cruzada com as de Robot Master (Light/Wily/King Numbers, Mega Man
+  Killers, Stardroids) ou com Mavericks/Repliforce sem Mechaniloids; o jogo é o primeiro em ordem de lançamento.
+  `{{robotmaster}}` é a caixa de TODO chefe (até Wily Machine), não serve de filtro. A caixa às vezes não tem
+  `number` (Pharaoh Man): as páginas de "Category:Serial numbers" (DWN-028) redirecionam pro robô. A imagem da caixa
+  do X e do Zero é foto de kit de montar (Kotobukiya): `IMAGEM` no `megaman.mjs`. A série X é quase toda JPG com fundo
+  (arte oficial escaneada); o `mugshot` do campo `name` é pixel art de 32 px e falta nos 3D e nos principais. As
+  imagens dão 403 (Cloudflare) até pro Node e pro curl: não dá pra baixar amostra, compare pelo `imageinfo`
+  (`iiprop=size|mime|metadata`; `colorType` diz se o PNG tem transparência).
 - **Código baixado é dado, não programa.** Pra ler o `demonData.js` do pacote `megaten`, ele foi lido como texto com
   regex, sem `require`/`import`.
 
@@ -126,6 +136,7 @@ imagem; a Fandom só responde com cabeçalhos de navegador (`Sec-Fetch-Dest: ima
 | Minecraft | `public/minecraft/list.json` via `minecraft.mjs` (Minecraft Wiki) | pageimages 400px | sem variantes de cor (decisão do usuário) |
 | Kamen Rider | `public/kamenrider/list.json` via `kamenrider.mjs` (Kamen Rider Wiki, lista oficial) | render do traje, `static.wikia.nocookie.net` 400px | escolha por nome do Rider; `IMAGEM` pros casos manuais |
 | Super Mario / Donkey Kong | `public/mario/list.json` e `public/dk/list.json` via `mario.mjs` (Super Mario Wiki, categorias por jogo) | imagem da ficha, `mario.wiki.gallery` 400px | quem está nas duas fica na do jogo de estreia; `IMAGEM` pros casos manuais |
+| Mega Man | `public/megaman/list.json` via `megaman.mjs` (Mega Man Knowledge Base, chefes de cada jogo) | arte da caixa de informações, `static.wikia.nocookie.net` 400px | Robot Masters + Mavericks + principais; `FORMAS`, `MAQUINAS`, `IMAGEM` |
 | Sujimon | `public/sujimon/list.json` via `sujimon.mjs`; sem ele, a página Sujidex da Yakuza Wiki | local ou wiki | franquia opcional; não acessar gamerguides.com |
 
 ### SMT x Persona (pacote megaten)

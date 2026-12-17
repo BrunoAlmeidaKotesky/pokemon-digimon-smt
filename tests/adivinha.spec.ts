@@ -158,7 +158,7 @@ test.describe('Adivinha sozinho', () => {
   test('etapas opcionais: sem o Blur, o percurso tem 3 etapas e o dia conta quando elas terminam; com tudo feito, o resumo do dia', async ({ page }) => {
     // as outras franquias já fizeram Clássico e Imagem hoje (nos testes só o LoL tem emojis)
     const dia: Record<string, unknown> = {};
-    for (const g of ['overwatch', 'deadlock', 'pokemon', 'jojo', 'megaten', 'mario', 'dk']) for (const s of ['classico', 'imagem']) dia[`${g}:${s}`] = feito('Alguém');
+    for (const g of ['overwatch', 'deadlock', 'pokemon', 'jojo', 'megaten', 'mario', 'dk', 'megaman']) for (const s of ['classico', 'imagem']) dia[`${g}:${s}`] = feito('Alguém');
     await inicio(page, { storage: { 'pdx-adivinha-v1': { v: 2, dia, stats: {}, cfg: null } } });
     await expect(page.locator('#advPercurso li')).toHaveCount(4);
     await expect(page.locator('#advFora')).toHaveCount(0);
@@ -182,7 +182,7 @@ test.describe('Adivinha sozinho', () => {
     await expect(page.locator('#advPercursoFeito')).toHaveText('Percurso de LoL concluído: 3 chutes em 3 etapas.');
     // as outras já terminaram (sem Blur e sem Emoji): resumo do dia, sem "Próxima franquia"
     await expect(page.locator('#advResumoDia')).toBeVisible();
-    await expect(page.locator('#advResumoDia li')).toHaveCount(8);
+    await expect(page.locator('#advResumoDia li')).toHaveCount(9);
     await expect(page.locator('#advResumoDia li[data-grupo="lol"]')).toContainText('3 chutes em 3 etapas');
     await expect(page.locator('#advProximaFranquia')).toHaveCount(0);
     await expect(page.locator('#advRelogio')).toHaveText('08:30:00');

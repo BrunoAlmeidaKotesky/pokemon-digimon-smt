@@ -134,5 +134,22 @@ describe('pistas por grupo', () => {
     expect(G('jojo').colunas.map(c => c.id)).toEqual(['parte', 'alcance', 'forma', 'mecanica']);
     expect(G('megaten').colunas.map(c => c.id)).toEqual(['raca', 'arcana', 'mitologia', 'nivel', 'fraco', 'resiste', 'atributo']);
     expect(G('megaten').frs).toEqual(['smt', 'persona']);
+    expect(G('megaman').colunas.map(c => [c.id, c.tipo])).toEqual([['serie', 'texto'], ['jogo', 'texto'], ['ano', 'numero'], ['criador', 'texto'], ['fraqueza', 'texto']]);
+  });
+
+  it('Mega Man: o mesmo jogo é verde, o ano aponta pro do secreto e os dois criadores do Mega Man 3 são parte em comum', () => {
+    const g = G('megaman');
+    const it = (info: Record<string, string | number | string[]>) => ({ fr: 'megaman', info });
+    const metal = it({ serie: 'Clássica', jogo: 'Mega Man 2', ano: 1988, criador: 'Dr. Wily', fraqueza: 'Quick Boomerang' });
+    const gemini = it({ serie: 'Clássica', jogo: 'Mega Man 3', ano: 1990, criador: ['Dr. Light', 'Dr. Wily'], fraqueza: 'Search Snake' });
+    const spark = it({ serie: 'X', jogo: 'Mega Man X', ano: 1993, criador: 'Desconhecido', fraqueza: 'Shotgun Ice' });
+    expect(pistas(g, metal, gemini)).toEqual([
+      { t: 'Clássica', c: 'certo' },
+      { t: 'Mega Man 2', c: 'errado' },
+      { t: '1988', c: 'errado', s: 'cima' },
+      { t: 'Dr. Wily', c: 'parcial' },
+      { t: 'Quick Boomerang', c: 'errado' },
+    ]);
+    expect(pistas(g, spark, metal).slice(0, 3)).toEqual([{ t: 'X', c: 'errado' }, { t: 'Mega Man X', c: 'errado' }, { t: '1993', c: 'errado', s: 'baixo' }]);
   });
 });

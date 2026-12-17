@@ -117,6 +117,12 @@ export const GRUPOS: Grupo[] = [
     recorte: { campo: 'serie', rotulo: 'Séries', valores: SERIES_DK.map(s => ({ id: s, rotulo: s })) },
     colunas: COLUNAS_MARIO_DK,
   },
+  {
+    // série e jogo de estreia; o número de série e a arma especial são de um personagem só e não dariam pista
+    id: 'megaman', rotulo: 'Mega Man', frs: ['megaman'],
+    recorte: { campo: 'serie', rotulo: 'Séries', valores: [{ id: 'Clássica', rotulo: 'Clássica' }, { id: 'X', rotulo: 'X' }] },
+    colunas: [t('serie', 'Série'), t('jogo', 'Jogo'), t('ano', 'Lançamento', 'numero'), t('criador', 'Criador'), t('fraqueza', 'Fraqueza')],
+  },
 ];
 export const GRUPO_PADRAO = 'lol';
 
