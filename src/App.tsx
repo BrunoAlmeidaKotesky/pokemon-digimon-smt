@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useApp, setMode, statusItens, label, type Mode } from './state/app';
 import { Duel } from './modes/duel/Duel';
 import { Trio } from './modes/trio/Trio';
@@ -20,7 +20,7 @@ export function App() {
     <div className="wrap">
       <header>
         <h1>Quem Você Prefere</h1>
-        <Franquias />
+        <AvisoCarga />
       </header>
       <Abas mode={app.mode} />
       <Duel />
@@ -39,32 +39,34 @@ export function App() {
 }
 
 /**
- * Faixa das franquias: o nome de cada uma na cor dela e quantos personagens carregou ("carregando", "falhou").
- * O texto do #status continua "Pokémon: 1270 · Digimon: 1488 · …". No celular fica numa linha só, que rola de lado;
- * o botão abre a lista inteira. O Sujimon (#h1suji, nome de quando ficava no título) some se a lista dele não vier.
+ * O cabeçalho é só o título. A lista das franquias ("Pokémon: 1270 · Digimon: 1488 · …") fica no #status, fora da
+ * tela (leitor de tela e testes leem); na tela aparece um aviso só quando alguma franquia está carregando ou não
+ * carregou. O Sujimon (#h1suji) some da lista se a dele não vier.
  */
-function Franquias() {
-  const [aberta, setAberta] = useState(false);
+function AvisoCarga() {
   const itens = statusItens();
+  const carregando = itens.filter(([, v]) => v === 'carregando').map(([k]) => label(k));
+  const falhou = itens.filter(([, v]) => v === 'falhou').map(([k]) => label(k));
   return (
-    <div className={'frs' + (aberta ? ' aberta' : '')}>
-      <div id="status">
+    <>
+      <div id="status" className="so-leitor">
         {itens.map(([k, v], i) => (
           <Fragment key={k}>
-            {i > 0 && <span className="sep"> · </span>}
-            <span className="st-fr" data-fr={k} id={k === 'sujimon' ? 'h1suji' : undefined} style={{ ['--c' as string]: `var(--${k})` }}>
-              <b>{label(k)}</b>: <span className={typeof v === 'number' ? 'n' : 'n ' + v}>{v}</span>
-            </span>
+            {i > 0 && ' · '}
+            <span className="st-fr" data-fr={k} id={k === 'sujimon' ? 'h1suji' : undefined}>{label(k)}: {v}</span>
           </Fragment>
         ))}
       </div>
-      <button type="button" className="frs-mais" aria-expanded={aberta} aria-controls="status"
-        aria-label={aberta ? 'Recolher a lista de franquias' : 'Ver todas as franquias'} onClick={() => setAberta(!aberta)}>
-        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
-    </div>
+      {(carregando.length > 0 || falhou.length > 0) && (
+        <p className="aviso-carga" id="avisoCarga" role="status">
+          {carregando.length > 0 && <span>Carregando {lista(carregando)}…</span>}
+          {falhou.length > 0 && <span className="falhou">Não deu pra carregar {lista(falhou)}: recarregue a página pra tentar de novo.</span>}
+        </p>
+      )}
+    </>
   );
 }
+const lista = (ns: string[]) => (ns.length <= 1 ? ns.join('') : ns.slice(0, -1).join(', ') + ' e ' + ns.at(-1));
 
 /**
  * Abas dos modos numa linha só. Onde não cabem (celular), a faixa rola de lado: a aba aberta fica sempre à vista e

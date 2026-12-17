@@ -2,7 +2,7 @@
 // Confere: cabeçalho compacto, abas alcançáveis numa faixa só, nenhuma aba com rolagem lateral da página, a rodada do
 // Duelo, do Trio e do Quarteto cabendo na tela, o chaveamento, o Clássico do Adivinha e o lobby online.
 import { test, expect, type Page } from '@playwright/test';
-import { prepare, abrir, aba, mockApis, seedRandom, LABEL } from './helpers';
+import { prepare, abrir, aba, mockApis, seedRandom } from './helpers';
 
 const LARGURA = 390, ALTURA = 844;
 test.use({ viewport: { width: LARGURA, height: ALTURA }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
@@ -23,32 +23,15 @@ async function cartas(page: Page, arena: string, n: number) {
 }
 
 test.describe('celular', () => {
-  test('cabeçalho compacto: título curto e franquias numa linha que abre', async ({ page }) => {
+  test('cabeçalho compacto: só o título, sem a lista das franquias na tela', async ({ page }) => {
     await prepare(page);
     await abrir(page);
     await expect(page.locator('h1')).toHaveText('Quem Você Prefere');
-    const status = page.locator('#status');
-    const fechado = (await status.boundingBox())!;
-    expect(fechado.height).toBeLessThan(30);
-    // o cabeçalho inteiro (título, franquias e abas) ocupa pouco da tela
+    await expect(page.locator('#avisoCarga')).toHaveCount(0);
+    // o cabeçalho inteiro (título e abas) ocupa pouco da tela
     const nav = await caixa(page, 'nav');
-    expect(nav.y + nav.height).toBeLessThan(140);
-    await semRolagemLateral(page, 'cabeçalho fechado');
-
-    const mais = page.locator('.frs-mais');
-    await expect(mais).toHaveAttribute('aria-expanded', 'false');
-    const botao = (await mais.boundingBox())!;
-    expect(Math.min(botao.width, botao.height)).toBeGreaterThanOrEqual(40);
-    await mais.tap();
-    await expect(mais).toHaveAttribute('aria-expanded', 'true');
-    // aberta: todas as franquias dentro da tela, em várias linhas
-    expect((await status.boundingBox())!.height).toBeGreaterThan(fechado.height * 2);
-    const itens = page.locator('#status .st-fr');
-    await expect(itens).toHaveCount(Object.keys(LABEL).length);
-    for (const r of await itens.evaluateAll(els => els.map(e => e.getBoundingClientRect().right))) expect(r).toBeLessThanOrEqual(LARGURA);
-    await semRolagemLateral(page, 'cabeçalho aberto');
-    await mais.tap();
-    await expect(mais).toHaveAttribute('aria-expanded', 'false');
+    expect(nav.y + nav.height).toBeLessThan(110);
+    await semRolagemLateral(page, 'cabeçalho');
   });
 
   test('abas numa faixa só: todas alcançáveis, a aberta fica à vista e nenhuma aba dá rolagem lateral', async ({ page }) => {

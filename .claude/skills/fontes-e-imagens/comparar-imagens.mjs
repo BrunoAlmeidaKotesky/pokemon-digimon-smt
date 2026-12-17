@@ -1,6 +1,6 @@
 // Monta uma grade de imagens em caixas quadradas do tamanho de uma carta do site e tira um screenshot, pra comparar
-// opções de arte (ex.: ícone x splash x render) antes de escolher. Abre o Chromium COM janela, porque a Fandom
-// (static.wikia.nocookie.net) bloqueia o navegador sem janela e as imagens de lá falham no modo headless.
+// opções de arte (ex.: ícone x splash x render) antes de escolher. Roda SEM janela (o usuário não quer navegador
+// abrindo na tela dele): as imagens da Fandom (static.wikia.nocookie.net) falham assim e aparecem como erro na grade.
 //
 // Uso (na pasta do repositório, que tem o @playwright/test):
 //   node .claude/skills/fontes-e-imagens/comparar-imagens.mjs grade.json saida.png
@@ -49,7 +49,8 @@ const html = `<!doctype html><meta charset="utf-8"><meta name="referrer" content
 
 const tmp = path.join(os.tmpdir(), `comparar-imagens-${process.pid}.html`);
 fs.writeFileSync(tmp, html);
-const b = await chromium.launch({ headless: false });
+// sem janela (regra do usuário; ver a skill sem-rastros): imagem da Fandom falha aqui, e a grade mostra o erro
+const b = await chromium.launch({ headless: true });
 const p = await b.newPage({ viewport: { width: 1100, height: 900 } });
 await p.goto(pathToFileURL(tmp).href);
 await p.waitForLoadState('networkidle');
