@@ -1,0 +1,95 @@
+/* Aba Paleta: mesmos tokens do site (painel, segmentado, chips de franquia); as cores do jogo em casas grandes. */
+#paleta{display:grid;gap:12px}
+#paleta[hidden]{display:none}
+#paleta h2{margin:0 0 4px}
+.pal-txt{margin:0;font-size:14px}
+.pal-opcoes{display:flex;flex-wrap:wrap;gap:10px 24px}
+.pal-op{display:grid;gap:4px}
+.pal-op>span{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.pal-acoes{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center}
+.pal-config .pal-acoes{justify-content:flex-start}
+.pal-recordes{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:2px;font-size:14px}
+.pal-recordes p{margin:0}
+
+/* cabeçalho da partida */
+.pal-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.pal-cab h2{font-size:19px}
+.pal-cab .grow{flex:1}
+.pal-nome{margin:0;text-align:center;font-size:15px}
+.pal-nome b{font:700 20px/1.2 var(--display);overflow-wrap:anywhere}
+.pal-nome .fr{--c:var(--line);display:inline-block;margin-left:6px;font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--c);vertical-align:2px}
+
+/* imagem (olhando e no resultado) */
+.pal-olhar,.pal-montar{display:grid;gap:12px;justify-items:center}
+/* a caixa toma a proporção da imagem (splash larga não deixa faixa vazia em cima e embaixo); alta demais fica contida */
+.pal-img{--c:var(--line);width:min(100%,420px);display:flex;align-items:center;justify-content:center;border-radius:12px;background:radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--c) 16%,transparent),transparent 75%)}
+.pal-img img{display:block;width:100%;height:auto;max-height:min(55vh,420px);object-fit:contain;border-radius:8px;user-select:none;-webkit-user-drag:none}
+.pal-img.media{width:min(100%,240px)}
+.pal-img.media img{max-height:240px}
+.pal-tempo{display:flex;align-items:center;gap:10px;width:min(100%,420px)}
+.pal-tempo b{font:700 18px var(--display);font-variant-numeric:tabular-nums;min-width:3.2ch;text-align:right}
+.pal-barra{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.pal-barra span{display:block;height:100%;background:var(--fg);transform-origin:left;animation:pal-tempo linear forwards}
+@keyframes pal-tempo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.pal-barra span{animation:none;opacity:.5}}
+
+/* montar: as casas e o seletor */
+.pal-casas{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.pal-casa{--a:#888;position:relative;width:64px;height:64px;border-radius:14px;border:2px solid color-mix(in srgb,var(--fg) 18%,transparent);background:var(--a);cursor:pointer;padding:0;box-shadow:inset 0 0 0 2px color-mix(in srgb,#fff 18%,transparent)}
+.pal-casa .n{position:absolute;left:4px;top:3px;min-width:18px;height:18px;border-radius:9px;background:var(--panel);color:var(--fg);font:700 11px/18px var(--display);text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.pal-casa.on{outline:3px solid var(--fg);outline-offset:3px}
+/* casa ainda sem cor: listras, sem dar ideia de cor nenhuma */
+.pal-casa.vazia{background:repeating-linear-gradient(135deg,var(--panel) 0 6px,color-mix(in srgb,var(--fg) 12%,var(--panel)) 6px 12px);border-style:dashed}
+.pal-casa:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.pal-seletor{display:grid;gap:10px;width:min(100%,360px)}
+.pal-seletor .react-colorful{width:100%;height:220px}
+.pal-seletor .react-colorful__saturation{border-radius:10px 10px 0 0}
+.pal-seletor .react-colorful__last-control{border-radius:0 0 10px 10px;height:28px}
+.pal-seletor .react-colorful__pointer{width:28px;height:28px}
+.pal-hex{display:flex;align-items:center;gap:8px}
+.pal-hex-amostra{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);flex:none}
+.pal-hex input{flex:1;min-width:0;font:600 16px ui-monospace,Consolas,monospace;text-transform:lowercase;color:var(--fg);background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:6px 10px}
+.pal-hex input:focus{border-color:var(--fg);outline:none}
+
+/* resultado da rodada */
+.pal-res-topo{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:center}
+.pal-res-nota{display:grid;gap:2px;justify-items:center}
+.pal-nota{margin:0;font-family:var(--display)}
+.pal-nota b{font-size:44px;line-height:1}
+.pal-nota small{font-size:16px;color:var(--mute)}
+.pal-res-nota>p.mute{margin:0}
+.pal-pares{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.pal-pares li{display:grid;grid-template-columns:112px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px 8px 8px}
+.pal-par{display:flex;height:56px;border-radius:10px;overflow:hidden;border:1px solid color-mix(in srgb,var(--fg) 15%,transparent)}
+.pal-par span{flex:1}
+.pal-par-txt{display:grid;gap:1px;font-size:13px;min-width:0}
+.pal-par-txt code{font:600 13px ui-monospace,Consolas,monospace}
+.pal-dica{overflow-wrap:anywhere}
+.pal-par-nota{font:700 22px var(--display);font-variant-numeric:tabular-nums}
+
+/* fim da partida */
+.pal-total{margin:0;font-size:16px}
+.pal-total b{font:700 34px var(--display)}
+.pal-recorde{margin:0;font-weight:700;color:var(--gold)}
+#palRecorde{margin:0}
+.pal-lista{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.pal-lista li{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(90px,1.4fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+.pal-th{--c:var(--line);width:44px;height:44px;border-radius:8px;display:flex;background:radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--c) 18%,transparent),transparent 75%)}
+.pal-th img{width:100%;height:100%;object-fit:contain}
+.pal-lista-nome{display:grid;min-width:0}
+.pal-lista-nome b{font:700 15px var(--display);overflow-wrap:anywhere}
+.pal-lista-nome small{font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+.pal-lista-cores{display:grid;gap:3px}
+.pal-mini{display:flex;height:14px;border-radius:4px;overflow:hidden;border:1px solid color-mix(in srgb,var(--fg) 12%,transparent)}
+.pal-mini span{flex-basis:0}
+.pal-lista-nota{font:700 18px var(--display);font-variant-numeric:tabular-nums}
+
+@media (max-width:560px){
+  .pal-casa{width:56px;height:56px;border-radius:12px}
+  .pal-seletor .react-colorful{height:190px}
+  .pal-pares li{grid-template-columns:76px 1fr auto;gap:8px;padding:6px 8px 6px 6px}
+  .pal-par{height:48px}
+  .pal-nota b{font-size:38px}
+  .pal-lista li{grid-template-columns:36px minmax(0,1fr) 80px auto;gap:8px}
+  .pal-th{width:36px;height:36px}
+}

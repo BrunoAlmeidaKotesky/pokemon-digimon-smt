@@ -44,7 +44,9 @@ Depois de pronto, publique com a skill `publicar`.
    cover` como a do LoL (carta, `.slot .th img` do chaveamento e `.team li img` do Draft).
 6. `src/online/room.ts`: `LABELS` e `DEFAULT_CONFIG.cup.frs`. Franquia fora da Autobatalha: chave em `NAO_SAO_CAMPEOES`
    (`src/catalog/custos.ts`), senão ela entra nas cotas da subaba Custos.
-7. A roleta (`SpinButton.tsx`) e o placar já se montam a partir de `KEYS`: nada a fazer.
+7. A roleta (`SpinButton.tsx`) e o placar já se montam a partir de `KEYS`: nada a fazer. O modo Paleta também, se as
+   imagens mandam CORS (teste na skill `fontes-e-imagens`); sem CORS, ponha a chave em `PADRAO` no `paleta.mjs` e rode
+   `node paleta.mjs <chave>` (grava `public/paleta/<chave>.json` e o índice).
 
 **Vitest**
 8. `src/sources/<chave>.test.ts` (modelo: `bakugan.test.ts`, `deadlock.test.ts`): rótulo e chave, URLs pedidas,

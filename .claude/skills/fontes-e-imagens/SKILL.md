@@ -6,7 +6,9 @@ description: Como achar e avaliar a fonte da lista e das imagens de uma franquia
 # Fontes de lista e imagem das franquias
 
 O site é estático (GitHub Pages): tudo o que ele lê de outro domínio precisa vir com CORS liberado. Imagem em `<img>`
-não precisa de CORS, só a lista (JSON).
+não precisa de CORS, só a lista (JSON). A exceção é o modo Paleta, que lê os pixels da imagem (canvas): imagem sem
+CORS precisa da paleta pré-calculada (`node paleta.mjs <chave>`). Teste com o mesmo `curl` do passo 2 na URL de uma
+imagem; a Fandom só responde com cabeçalhos de navegador (`Sec-Fetch-Dest: image` e um User-Agent de navegador).
 
 ## Passo a passo pra avaliar uma fonte nova
 
