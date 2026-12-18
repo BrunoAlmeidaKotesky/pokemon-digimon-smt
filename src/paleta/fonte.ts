@@ -17,7 +17,16 @@ import { LADO_MAPA, mapaDosPixels, type MapaDoResumo } from './regioes.ts';
  * não com crossOrigin. Franquia nova entra sozinha; só vem pra cá se as imagens dela não deixarem ler.
  */
 export const SEM_CORS: ReadonlySet<string> = new Set(['jojo', 'ygo', 'ff', 'brainrot', 'deadlock']);
-export const recolorivel = (fr: string): boolean => !SEM_CORS.has(fr);
+/**
+ * Franquias cuja arte é uma cena inteira, com fundo (a splash do LoL): dá pra ler, mas a figura vira manchas grandes
+ * do cenário, sem partes do personagem. O usuário tirou o LoL da Paleta em 17/12/2026.
+ */
+export const COM_CENARIO: ReadonlySet<string> = new Set(['lol']);
+export const MOTIVO_SEM_CORS = 'a imagem dessa franquia não deixa recolorir';
+export const MOTIVO_CENARIO = 'a arte dessa franquia é uma cena com fundo, sem partes do personagem pra pintar';
+/** Por que a franquia está fora da Paleta ('' = está dentro). */
+export const motivoFora = (fr: string): string => (SEM_CORS.has(fr) ? MOTIVO_SEM_CORS : COM_CENARIO.has(fr) ? MOTIVO_CENARIO : '');
+export const recolorivel = (fr: string): boolean => !motivoFora(fr);
 
 export interface Lida {
   /** endereço pra mostrar (carregar com crossOrigin, pra usar o mesmo pedido) */

@@ -9,14 +9,13 @@ import { FranchiseToggle, Segmented } from '../../components/Controls';
 import { CORES, OLHAR, RODADAS, media, rodadaAtual, temProxima, total, type Rodada } from '../../paleta/partida';
 import { dica, fmtNota } from '../../paleta/nota';
 import { chaveRecorde, type Recorde } from '../../paleta/placar';
-import { recolorivel } from '../../paleta/fonte';
+import { motivoFora, recolorivel } from '../../paleta/fonte';
 import {
   comecar, confirmar, escolherCasa, esconder, franquiasProntas, marcarFranquia, mudarConfig, mudarCor, sair, salvoAtual, seguir,
   usePaleta, type EstadoPaleta,
 } from '../../paleta/jogo';
 import { Recolorida } from './Recolorida';
 
-const SEM_RECOLORIR = 'a imagem dessa franquia não deixa recolorir';
 
 const pct = (w: number) => `${Math.max(1, Math.round(w * 100))}%`;
 const dataBR = (d: string) => d.split('-').reverse().join('/');
@@ -43,6 +42,13 @@ function Conteudo() {
   return <Jogo e={e} />;
 }
 
+/** "JoJo, Yu-Gi-Oh! (motivo); LoL (outro motivo)": as franquias de fora juntas pelo motivo. */
+function porMotivo(fora: readonly string[]): string {
+  const grupos = new Map<string, string[]>();
+  for (const k of fora) grupos.set(motivoFora(k), [...(grupos.get(motivoFora(k)) ?? []), label(k)]);
+  return [...grupos].map(([motivo, nomes]) => `${nomes.join(', ')} (${motivo})`).join('; ');
+}
+
 function Configuracao({ e }: { e: EstadoPaleta }) {
   const c = e.cfg;
   const carregando = app.avail.filter(k => c.frs.includes(k) && recolorivel(k) && app.st[k] === 'carregando');
@@ -61,9 +67,9 @@ function Configuracao({ e }: { e: EstadoPaleta }) {
       <div className="fr-toggles" id="palFr" aria-label="Franquias do sorteio">
         {app.avail.map(k => recolorivel(k)
           ? <FranchiseToggle key={k} k={k} id={'pal_' + k} checked={c.frs.includes(k)} onChange={on => marcarFranquia(k, on)} />
-          : <FranchiseToggle key={k} k={k} id={'pal_' + k} checked={false} disabled title={SEM_RECOLORIR} onChange={() => {}} />)}
+          : <FranchiseToggle key={k} k={k} id={'pal_' + k} checked={false} disabled title={motivoFora(k)} onChange={() => {}} />)}
       </div>
-      {fora.length > 0 && <p className="mute pal-txt" id="palFora">Fora da Paleta: {fora.map(label).join(', ')} ({SEM_RECOLORIR}).</p>}
+      {fora.length > 0 && <p className="mute pal-txt" id="palFora">Fora da Paleta: {porMotivo(fora)}.</p>}
       <div className="pal-opcoes">
         <div className="pal-op"><span>Rodadas</span><Segmented id="palRodadas" ariaLabel="Rodadas" value={c.rodadas} options={RODADAS.map(n => ({ value: n, label: n }))} onChange={rodadas => mudarConfig({ rodadas })} /></div>
         <div className="pal-op"><span>Cores</span><Segmented id="palCores" ariaLabel="Cores da paleta" value={c.cores} options={CORES.map(n => ({ value: n, label: n }))} onChange={cores => mudarConfig({ cores })} /></div>

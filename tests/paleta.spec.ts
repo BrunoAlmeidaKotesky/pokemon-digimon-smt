@@ -68,20 +68,20 @@ async function pintar(page: Page, i: number, hex: string) {
 
 test.describe('Paleta', () => {
   test('link direto, configuração salva e franquias', async ({ page }) => {
-    await inicio(page, { frs: ['pokemon', 'lol'], rodadas: 5, cores: 4, olhar: 5 });
+    await inicio(page, { frs: ['pokemon', 'zelda'], rodadas: 5, cores: 4, olhar: 5 });
     await expect(page.locator('nav button.on')).toHaveText('Paleta');
     await expect(page.locator('#palRodadas button.on')).toHaveText('5');
     await expect(page.locator('#palCores button.on')).toHaveText('4');
     await expect(page.locator('#palOlhar button.on')).toHaveText('5 s');
     await expect(page.locator('#pal_pokemon')).toBeChecked();
-    await expect(page.locator('#pal_lol')).toBeChecked();
+    await expect(page.locator('#pal_zelda')).toBeChecked();
     await expect(page.locator('#pal_digimon')).not.toBeChecked();
     await expect(page.locator('#palRecordes')).toContainText('Recorde com 4 cores e 5 s: nenhum ainda');
 
     await page.locator('#palCores button[data-n="3"]').click();
     await page.locator('#palOlhar button[data-n="8"]').click();
     await page.locator('#palRodadas button[data-n="10"]').click();
-    await page.locator('#pal_lol').uncheck();
+    await page.locator('#pal_zelda').uncheck();
     await page.locator('#pal_digimon').check();
     await expect(page.locator('#palRecordes')).toContainText('Recorde com 3 cores e 8 s');
     const s = await lerStorage<{ cfg: Cfg }>(page, 'pdx-paleta-v1');
@@ -259,11 +259,14 @@ test.describe('Paleta', () => {
       await expect(chip).not.toBeChecked();
       await expect(page.locator('#palFr label', { has: chip })).toHaveAttribute('title', 'a imagem dessa franquia não deixa recolorir');
     }
-    for (const k of ['pokemon', 'digimon', 'lol', 'zelda', 'minecraft', 'mario', 'dk', 'bakugan', 'kamenrider', 'overwatch', 'megaman', 'smt', 'persona']) {
+    // o LoL também fica de fora: a splash é uma cena com fundo, sem partes do personagem
+    await expect(page.locator('#pal_lol')).toBeDisabled();
+    await expect(page.locator('#palFr label', { has: page.locator('#pal_lol') })).toHaveAttribute('title', 'a arte dessa franquia é uma cena com fundo, sem partes do personagem pra pintar');
+    for (const k of ['pokemon', 'digimon', 'zelda', 'minecraft', 'mario', 'dk', 'bakugan', 'kamenrider', 'overwatch', 'megaman', 'smt', 'persona']) {
       await expect(page.locator('#pal_' + k)).toBeEnabled();
     }
     await expect(page.locator('#pal_pokemon')).toBeChecked();
-    await expect(page.locator('#palFora')).toHaveText(/^Fora da Paleta: JoJo, Yu-Gi-Oh!, .*\(a imagem dessa franquia não deixa recolorir\)\.$/);
+    await expect(page.locator('#palFora')).toHaveText(/^Fora da Paleta: JoJo, Yu-Gi-Oh!, .*\(a imagem dessa franquia não deixa recolorir\); LoL \(a arte dessa franquia é uma cena com fundo, sem partes do personagem pra pintar\)\.$/);
     // só com elas marcadas, não começa
     await page.locator('#pal_pokemon').uncheck();
     await expect(page.locator('#palComecar')).toBeDisabled();

@@ -241,7 +241,7 @@ vendo a figura mudar junto. Só sozinho por enquanto.
   Sujimon e as personalizadas são do próprio site. As da Fandom (Bakugan, Kamen Rider, Overwatch e Mega Man) não
   carregam no navegador headless (Cloudflare), mas respondem com `access-control-allow-origin: *` a um pedido com
   cabeçalhos de navegador. Não deixam (carregam, mas não com `crossOrigin`): JoJo, Yu-Gi-Oh!, Final Fantasy, Brainrot e
-  os renders da Deadlock Wiki; essas ficam fora da Paleta (`SEM_CORS`). Se a imagem de um personagem não deixar ler
+  os renders da Deadlock Wiki; essas ficam fora da Paleta (`SEM_CORS`). O LoL também fica de fora (`COM_CENARIO`): a splash é uma cena com fundo e vira manchas grandes, sem partes do personagem. Se a imagem de um personagem não deixar ler
   mesmo assim (o servidor mudou), o jogo sorteia outro (até 12 tentativas por rodada; depois avisa). Franquia nova com
   imagem que deixa ler funciona sem nada; sem CORS, ponha a chave em `SEM_CORS`.
 - **Online**: não tem ainda. Faltaria um modo na sala (`OnlineMode`, configuração, jogo e visão em `src/online/`,
