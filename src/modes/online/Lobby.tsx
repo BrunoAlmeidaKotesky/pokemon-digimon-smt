@@ -61,7 +61,7 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
   { m: 'desenho', t: 'Desenho', d: 'desenhe e vote, adivinhe ao vivo, telefone sem fio, monstro em partes' },
-  { m: 'camiseta', t: 'Camiseta', d: 'desenhos e frases de todos viram camisetas que duelam' },
+  { m: 'camiseta', t: 'Camiseta', d: 'desenhos e respostas de todos viram camisetas que duelam' },
 ];
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */

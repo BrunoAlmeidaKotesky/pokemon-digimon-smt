@@ -17,8 +17,8 @@ export function Players({ v }: { v: RoomView }) {
   const cam = v.game?.mode === 'camiseta' ? v.game : null;
   const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam)?.placar.find(p => p.id === id)?.pontos ?? 0;
   // Camiseta: nas fases de criar, quem já terminou (quem entrou no meio da rodada não tem marca)
-  const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'escrever' || cam.passo === 'montar') ? cam : null;
-  const camFazendo = { desenhar: 'desenhando…', escrever: 'escrevendo…', montar: 'montando…' } as const;
+  const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'perguntar' || cam.passo === 'responder' || cam.passo === 'montar') ? cam : null;
+  const camFazendo = { desenhar: 'desenhando…', perguntar: 'perguntando…', responder: 'respondendo…', montar: 'montando…' } as const;
   return (
     <ul className="chips" id="onPlayers" aria-label="Jogadores">
       {v.players.map(p => (

@@ -35,16 +35,35 @@
 .cam-ideia-p b{font-family:var(--display);font-size:17px}
 .cam-ideia-nota{margin:0;font-size:12.5px}
 .cam-fr{margin-left:8px;font:600 11px var(--display);text-transform:uppercase;letter-spacing:.6px;color:var(--c,var(--mute))}
-/* na fase de escrever, a ideia fica numa linha: a imagem pequena do lado do texto */
-.cam-ideia.frase{grid-template-columns:auto minmax(0,1fr);align-items:center;padding:8px;border:1px dashed var(--line);border-radius:10px}
-.cam-ideia.frase > .ref-botao{width:72px}
-.cam-ideia.frase > .cam-ideia-txt:only-child{grid-column:1 / -1}
+/* na fase de perguntar, a inspiração fica numa linha: a imagem pequena do lado do texto */
+.cam-ideia.pergunta{grid-template-columns:auto minmax(0,1fr);align-items:center;padding:8px;border:1px dashed var(--line);border-radius:10px}
+.cam-ideia.pergunta > .ref-botao{width:72px}
+.cam-ideia.pergunta > .cam-ideia-txt:only-child{grid-column:1 / -1}
 
 .cam-campo{display:flex;gap:8px}
 #online .cam-campo input{flex:1;min-width:0;font-size:17px;padding:10px 12px}
 .cam-campo .btn{font-size:16px;padding:8px 16px}
 .cam-conta{margin:0;font-size:13px}
 .cam-minhas-frases{margin:0;padding-left:22px;display:grid;gap:4px;font-size:15px}
+
+/* responder: um cartão por pergunta recebida, com o campo da resposta */
+.cam-respostas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:10px}
+.cam-resp{display:grid;gap:10px;align-content:start;margin:0}
+.cam-resp.feita{border-color:var(--ok)}
+.cam-resp-pergunta{margin:0;display:flex;gap:8px;align-items:baseline;font:700 17px/1.3 var(--display);overflow-wrap:anywhere}
+.cam-resp-n{flex:0 0 auto;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:999px;background:var(--line);font-size:12px;line-height:1}
+.cam-resp.feita .cam-resp-n{background:var(--ok);color:#fff}
+.cam-resp-feita{margin:0;color:var(--ok);font:600 16px/1.3 var(--display);overflow-wrap:anywhere}
+
+/* a pergunta (contexto da resposta estampada) e o original (o personagem que inspirou o desenho), pequenos junto da camiseta */
+.cam-pergunta{display:block;max-width:100%;font-size:12.5px;line-height:1.3;color:var(--mute);text-align:center;overflow-wrap:anywhere}
+.cam-pergunta-rot{font:600 10.5px var(--display);text-transform:uppercase;letter-spacing:.5px}
+.cam-pergunta.grande{font-size:15px}
+.cam-inspirado{display:inline-flex;align-items:center;gap:6px;max-width:100%;font-size:12.5px;line-height:1.2;color:var(--mute);text-align:left}
+.cam-inspirado b{color:var(--fg);font-weight:600;overflow-wrap:anywhere}
+.cam-inspirado .cam-inspirado-img{flex:0 0 auto;display:block;width:30px;height:30px;padding:0;border-radius:6px;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.cam-inspirado .cam-inspirado-img img{display:block;width:100%;height:100%;object-fit:contain}
+.cam-inspirado .ref-lupa{display:none}
 
 /* ---------- montar ---------- */
 .cam-montar{display:grid;grid-template-columns:minmax(240px,340px) minmax(0,1fr);gap:12px;align-items:start}
@@ -57,11 +76,22 @@
 .cam-cor.on{border-color:var(--fg);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--fg)}
 .cam-cor:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
 .cam-mao h4{margin:0;font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
-.cam-desenhos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cam-h4-nota{font-weight:400;text-transform:none;letter-spacing:0}
+/* cada desenho da mistura com o original do lado: a miniatura do personagem, o nome e a franquia */
+.cam-desenhos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
+.cam-op-des{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
+.cam-op-des.com-original{grid-template-columns:minmax(0,3fr) minmax(64px,2fr)}
+.cam-original{display:grid;gap:3px;justify-items:center;text-align:center;min-width:0;font-size:12px}
+.cam-original .ref-img{border-width:1px;border-radius:8px}
+.cam-original .ref-lupa{width:22px;height:22px;right:4px;top:4px}
+.cam-original .ref-lupa svg{width:13px;height:13px}
+.cam-original-nome{font:600 13px/1.2 var(--display);overflow-wrap:anywhere}
+.cam-original .cam-fr{margin-left:0;font-size:10px}
 .cam-frases{display:grid;gap:6px}
 .cam-opcao{padding:4px;border:2px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;color:inherit}
 .cam-opcao img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:6px}
-.cam-opcao.txt{padding:8px 12px;text-align:left;font:600 15px/1.3 var(--display);overflow-wrap:anywhere}
+.cam-opcao.txt{display:grid;gap:2px;padding:8px 12px;text-align:left;font:600 15px/1.3 var(--display);overflow-wrap:anywhere}
+.cam-op-pergunta{font:400 12.5px/1.3 var(--body);color:var(--mute)}
 .cam-opcao.on{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
 @media (hover:hover){.cam-opcao:not(.on):hover{border-color:var(--fg)}}
 .cam-carregando-txt{display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:12px;color:var(--mute)}
@@ -107,7 +137,8 @@
 .cam-pts{font-size:12px}
 .cam-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .cam-item{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:13px}
-.cam-item.win .cam{outline:3px solid var(--gold);outline-offset:4px;border-radius:12px}
+/* o contorno da campeã fica pra fora da camiseta: espaço pra ele não passar por cima da pergunta e do original */
+.cam-item.win > .cam{margin:8px 0;outline:3px solid var(--gold);outline-offset:4px;border-radius:12px}
 .cam-grande{border-color:var(--gold);justify-items:center;text-align:center}
 .cam-grande-arte{width:100%;max-width:360px}
 .cam-grande-creditos{margin:0;font-size:16px}
