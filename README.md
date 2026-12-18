@@ -133,42 +133,63 @@ Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho e Camiseta, via PeerJS).
 - Aba Online, modo Camiseta (carta própria no lobby). Inspirado na mecânica de um jogo de festa de estampar camisetas,
   com nome, textos, cores e a silhueta da camiseta nossos. O host marca as franquias das ideias (com o
   [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-e-ranking)), as rodadas (1 a 3), o tempo
-  de cada fase (desenhar, escrever, montar; ou sem limite), o voto secreto e a roleta nos duelos. Precisa de 3 jogadores.
-- Cada rodada tem quatro fases:
+  de cada fase (desenhar, perguntar, responder, montar; ou sem limite), o voto secreto e a roleta nos duelos. Precisa
+  de 3 jogadores. Configuração salva de antes das perguntas (com um tempo só pra "escrever", `tempoFrase`) continua
+  valendo: esse tempo vira o de perguntar, e o de responder fica no padrão (`camSettings`).
+- Cada rodada tem cinco fases:
   - **Desenhar**: cada um desenha quantos quiser (até 6) no quadro do Desenho, apertando "Guardar e desenhar outro". Do
     lado aparece uma ideia com um personagem sorteado ("Pikachu de férias na praia", com a imagem), e dá pra passar pra
-    outra; o desenho é livre. Termina quando todos apertam "Terminei", o tempo acaba (o que estiver no quadro é
-    guardado sozinho) ou o host encerra.
-  - **Escrever**: cada um escreve quantas frases quiser (até 8, de até 60 letras), com ideias do mesmo jeito ("O que
-    Agumon diria numa segunda-feira"). A frase é limpa como o texto livre do Telefone (`src/online/texto.ts`); repetida
-    não entra.
-  - **Montar**: cada um recebe uma mistura de 3 desenhos e 3 frases dos outros, pode pedir outra mistura (2 vezes por
-    camiseta) e estampa: escolhe o desenho, a frase, a cor (10) e se a frase vai em cima ou embaixo, vendo a prévia. Com
-    até 4 jogadores cada um monta 2 camisetas; com mais, 1. Na mistura, nesta ordem: o que é dos outros e não está na
-    mistura de ninguém; o que é dos outros; os próprios, só quando não sobra nada dos outros. Desenho e frase estampados
-    saem das misturas de todos (quem perdeu um ganha outro); o que não for estampado volta nas misturas da rodada
-    seguinte. No fim do tempo, o que estiver escolhido é estampado sozinho.
-  - **Desafio**: as camisetas da rodada, em ordem sorteada. A primeira defende e a seguinte desafia; todo mundo no ar
-    vota (inclusive em quem montou a sua, e quem entrou no meio da rodada, como plateia), e a que vence fica pra
-    enfrentar a próxima. Anônimo: quem desenhou, escreveu e montou só aparece no fim da rodada. Empate, ou duelo sem
-    ninguém no ar pra votar, vai pra roleta (a mesma do Batizado); com a roleta nos duelos ligada, o host pode girar.
+    outra; o desenho é livre. Cada desenho guarda o personagem da ideia que estava na tela (o **original**: a mensagem
+    `camDesenho` leva o índice da ideia, e o host confere que é uma ideia de quem desenhou); guardar passa pra ideia
+    seguinte. Desenho sem ideia fica sem original. Termina quando todos apertam "Terminei", o tempo acaba (o que estiver
+    no quadro é guardado sozinho) ou o host encerra.
+  - **Perguntar**: cada um escreve de 1 a 3 perguntas livres (até 80 letras) pros outros responderem; do lado, um
+    personagem sorteado de inspiração (opcional). O texto é limpo como o texto livre do Telefone
+    (`src/online/texto.ts`); pergunta repetida (sem diferença de maiúsculas) não entra, e "Terminei" só vale com pelo
+    menos uma. Se ninguém perguntou nada, a rodada pula a fase de responder.
+  - **Responder**: cada um recebe até 4 perguntas sorteadas dos outros, nunca as próprias, e responde quantas
+    conseguir (até 60 letras); as respostas são as frases das camisetas. O sorteio (`sortearPerguntas`): primeiro cada
+    pergunta ganha uma pessoa (toda pergunta tem quem responda quando dá), depois cada um completa até 4 com as que têm
+    menos gente, e no fim troca de uma mais cheia pra uma mais vazia até a diferença ser de no máximo 1; ninguém recebe a
+    mesma pergunta duas vezes, e a lista de cada um começa pelas que têm menos gente. Quem responde todas termina
+    sozinho. A visão de cada um só traz as perguntas que ele recebeu.
+  - **Montar**: cada um recebe uma mistura de 3 desenhos e 3 respostas dos outros, pode pedir outra mistura (2 vezes
+    por camiseta) e estampa: escolhe o desenho, a resposta, a cor (10) e se a frase vai em cima ou embaixo, vendo a
+    prévia. Cada desenho aparece com o original do lado (miniatura com o nome e a franquia; o clique amplia), cada
+    resposta com a pergunta que ela responde, pequena; na prévia, a pergunta em cima e "inspirado em: Pikachu" embaixo
+    da camiseta. Com até 4 jogadores cada um monta 2 camisetas; com mais, 1. Na mistura, nesta ordem: o que é dos
+    outros e não está na mistura de ninguém; o que é dos outros; os próprios, só quando não sobra nada dos outros.
+    Desenho e resposta estampados saem das misturas de todos (quem perdeu um ganha outro); o que não for estampado volta
+    nas misturas da rodada seguinte (a resposta com a pergunta dela). No fim do tempo, o que estiver escolhido é
+    estampado sozinho.
+  - **Desafio**: as camisetas da rodada, em ordem sorteada, cada uma com a pergunta em cima e o original embaixo. A
+    primeira defende e a seguinte desafia; todo mundo no ar vota (inclusive em quem montou a sua, e quem entrou no meio
+    da rodada, como plateia), e a que vence fica pra enfrentar a próxima. Anônimo: quem desenhou, respondeu, perguntou e
+    montou só aparece no fim da rodada. Empate, ou duelo sem ninguém no ar pra votar, vai pra roleta (a mesma do
+    Batizado); com a roleta nos duelos ligada, o host pode girar.
 - Campeãs da rodada: a última de pé e a de mais vitórias seguidas (se for a mesma, uma só). Depois da última rodada, as
-  campeãs de todas as rodadas fazem a final, no mesmo formato; a última de pé é a campeã, com os créditos ("desenho de
-  Ana · frase de Beto · montada por Caio"). Com uma campeã só, não tem final.
-- Pontos: cada duelo vencido dá 2 a quem montou a camiseta, 1 a quem desenhou e 1 a quem escreveu a frase; cada campeã
-  da rodada dá mais 2/1/1; a campeã da final, mais 4/2/2. Placar e vencedor no fim, mais a galeria das campeãs de cada
-  rodada e de todas as camisetas.
-- Quem entra no meio da rodada assiste (e vota nos duelos) e joga a partir da próxima rodada (`participantes`). Quem
-  cai não segura a fase; quem volta retoma (os desenhos e as frases ficam, e na montagem recebe a mistura dele). Sair no
-  meio conta como cair; quem o host remove perde a mistura.
+  campeãs de todas as rodadas fazem a final, no mesmo formato; a última de pé é a campeã, com a pergunta, o original e
+  os créditos ("desenho de Ana · resposta de Beto (pergunta de Caio) · montada por Duda"). Com uma campeã só, não tem
+  final.
+- Pontos: cada duelo vencido dá 2 a quem montou a camiseta, 1 a quem desenhou e 1 a quem respondeu; cada campeã da
+  rodada dá mais 2/1/1 e 1 a quem fez a pergunta; a campeã da final, mais 4/2/2 e 1 a quem perguntou. Quem pergunta só
+  ganha nas campeãs: a graça da camiseta está na resposta, mas a boa pergunta aparece no placar. Placar e vencedor no
+  fim, mais a galeria das campeãs de cada rodada e de todas as camisetas.
+- Quem entra no meio da rodada assiste (e vota nos duelos) e joga a partir da próxima rodada (`participantes`): não
+  pergunta nem recebe perguntas. Quem cai não segura a fase; o que fez fica (desenhos, perguntas, que continuam valendo
+  e vão pros outros, e respostas). Quem cai respondendo volta com as mesmas perguntas e as respostas que já deu; quem
+  estava fora quando as perguntas foram sorteadas recebe as dele ao voltar (as com menos respostas primeiro); na
+  montagem, quem volta recebe a mistura dele. Sair no meio conta como cair; quem o host remove perde as perguntas que
+  recebeu e a mistura.
 - A camiseta (`src/modes/online/Estampa.tsx`) é um SVG nosso na cor escolhida, com a estampa no peito; o branco do papel
   do desenho vira transparente pra cor da camiseta aparecer. No celular, a frase também aparece embaixo de cada camiseta
   do duelo, em letra de ler.
-- As imagens não vão no estado da sala: o host guarda à parte (pela chave `d1`, `d2`...) e manda a cada um só as que
-  ele precisa ver agora (a mistura dele, as duas camisetas do duelo e a próxima desafiante, a galeria), em lotes de até
-  30 por mensagem `desenhos`; quem volta recebe de novo. Código: `src/online/camiseta.ts` (regras, puro),
-  `src/modes/online/Camiseta.tsx` (tela) e as mensagens `camDesenho`, `camFrase`, `camPronto`, `camMistura` e
-  `camMontar` (`src/online/protocol.ts`).
+- As imagens dos desenhos não vão no estado da sala: o host guarda à parte (pela chave `d1`, `d2`...) e manda a cada um
+  só as que ele precisa ver agora (a mistura dele, as duas camisetas do duelo e a próxima desafiante, a galeria), em
+  lotes de até 30 por mensagem `desenhos`; quem volta recebe de novo. O original vai na visão como o personagem (nome,
+  endereço da imagem e franquia), sem imagem dentro. Código: `src/online/camiseta.ts` (regras, puro),
+  `src/modes/online/Camiseta.tsx` (tela) e as mensagens `camDesenho`, `camPergunta`, `camResposta`, `camPronto`,
+  `camMistura` e `camMontar` (`src/online/protocol.ts`).
 
 ### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft e Ranking)
 

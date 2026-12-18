@@ -16,7 +16,7 @@ import { TEL_PADRAO, startTelefone, telEnviar, telMudou, telNext, telPular, telT
 import { PT_PADRAO, ptMudou, ptNext, ptPronto, ptPular, ptTempo, ptTrocar, startPartes } from './partes';
 import { DES_PADRAO, type DesIO, desChat, desDelegar, desDesenho, desFechar, desMudou, desNext, desPular, desTempo, desTrocar, desVoto, startDesenho } from './desenho';
 import { BAT_PADRAO, type BatIO, batFechar, batGirar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
-import { CAM_PADRAO, type CamIO, camDesenho, camFechar, camFrase, camGirar, camMistura, camMontar, camMudou, camNext, camPronto, camPular, camTempo, camVoto, startCamiseta } from './camiseta';
+import { CAM_PADRAO, type CamIO, camDesenho, camFechar, camGirar, camMistura, camMontar, camMudou, camNext, camPergunta, camPronto, camPular, camResposta, camTempo, camVoto, startCamiseta } from './camiseta';
 import { avisoDoFiltro, ctxComFiltro } from './filtros';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
@@ -246,8 +246,10 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
     // Camiseta
     case 'camDesenho':
       return camDesenho(s, a);
-    case 'camFrase':
-      return camFrase(s, a);
+    case 'camPergunta':
+      return camPergunta(s, a);
+    case 'camResposta':
+      return camResposta(s, a, ctx);
     case 'camPronto':
       return camPronto(s, a, ctx);
     case 'camMistura':

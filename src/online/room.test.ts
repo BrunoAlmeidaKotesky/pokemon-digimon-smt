@@ -99,7 +99,7 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       aovivo: { frs: ['pokemon', 'digimon'], rodadas: 2, tempo: 80, dicas: true },
       telefone: { frs: ['pokemon', 'digimon'], tempoDesenho: 90, tempoTexto: 30 },
       partes: { frs: ['pokemon', 'digimon'], rodadas: 3, tempo: 120, aoVivo: true },
-      camiseta: { frs: ['pokemon', 'digimon'], rodadas: 2, tempoDesenho: 120, tempoFrase: 60, tempoMontar: 60 },
+      camiseta: { frs: ['pokemon', 'digimon'], rodadas: 2, tempoDesenho: 120, tempoPergunta: 60, tempoResposta: 90, tempoMontar: 60 },
     });
   });
 

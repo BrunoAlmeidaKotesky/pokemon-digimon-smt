@@ -65,10 +65,11 @@ export interface OnlineConfig {
   /** Monstro em partes: franquias, rodadas, segundos (0 = sem limite) e se cada um vê os outros desenhando ao vivo */
   partes: { frs: FranchiseKey[]; rodadas: number; tempo: number; aoVivo: boolean };
   /**
-   * Camiseta: franquias das ideias (personagens sorteados pra inspirar desenhos e frases), rodadas e segundos de cada
-   * fase (desenhar, escrever, montar; 0 = sem limite). Host de versão anterior não manda.
+   * Camiseta: franquias das ideias (personagens sorteados pra inspirar desenhos e perguntas), rodadas e segundos de
+   * cada fase (desenhar, perguntar, responder, montar; 0 = sem limite). Host de versão anterior não manda; o de antes
+   * das perguntas manda `tempoFrase` no lugar de `tempoPergunta` e `tempoResposta` (camSettings converte).
    */
-  camiseta: { frs: FranchiseKey[]; rodadas: number; tempoDesenho: number; tempoFrase: number; tempoMontar: number; filtros?: Filtros };
+  camiseta: { frs: FranchiseKey[]; rodadas: number; tempoDesenho: number; tempoPergunta: number; tempoResposta: number; tempoMontar: number; filtros?: Filtros };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -486,16 +487,29 @@ export interface CamDesenho {
   id: string;
   autor: string;
   rodada: number;
+  /** o original: o personagem da ideia que estava na tela quando foi guardado (null = sem ideia) */
+  alvo: Entry | null;
 }
-/** Camiseta: uma frase escrita pra estampar. */
-export interface CamFrase {
-  /** "f1", "f2"... */
+/** Camiseta: uma pergunta pros outros responderem. */
+export interface CamPergunta {
+  /** "p1", "p2"... */
   id: string;
   autor: string;
   texto: string;
   rodada: number;
 }
-/** Uma camiseta montada: um desenho e uma frase (de outros, quando deu), a cor e onde vai a frase. */
+/** Camiseta: uma resposta, a frase pra estampar. */
+export interface CamFrase {
+  /** "f1", "f2"... */
+  id: string;
+  /** quem respondeu */
+  autor: string;
+  texto: string;
+  rodada: number;
+  /** a pergunta que ela responde (id) */
+  pergunta: string;
+}
+/** Uma camiseta montada: um desenho e uma resposta (de outros, quando deu), a cor e onde vai a frase. */
 export interface Camisa {
   /** "c1", "c2"... */
   id: string;
@@ -506,13 +520,13 @@ export interface Camisa {
   cor: string;
   pos: 'cima' | 'baixo';
 }
-/** A mistura que um jogador recebeu pra montar a camiseta da vez (ids de desenhos e frases) e quantas vezes pediu outra. */
+/** A mistura que um jogador recebeu pra montar a camiseta da vez (ids de desenhos e respostas) e quantas vezes pediu outra. */
 export interface CamMao {
   desenhos: string[];
   frases: string[];
   trocas: number;
 }
-/** Uma ideia pra inspirar (o desenho e a frase são livres): o personagem sorteado, quando tem, e o texto. */
+/** Uma ideia pra inspirar (o desenho e a pergunta são livres): o personagem sorteado, quando tem, e o texto. */
 export interface CamIdeia {
   alvo: Entry | null;
   texto: string;
@@ -528,35 +542,42 @@ export interface CamDuelo {
   giro: SpinPlan | null;
 }
 /**
- * Camiseta (só online): cada rodada tem desenhar (quantos quiser), escrever frases (quantas quiser), montar (cada um
- * recebe uma mistura dos desenhos e frases dos outros e estampa camisetas) e o desafio: a camiseta que vence fica e
- * enfrenta a próxima. Campeãs da rodada: a última de pé e a de mais vitórias seguidas. Depois da última rodada, as
- * campeãs fazem a final, no mesmo formato. As imagens dos desenhos não ficam aqui (o runtime do host guarda à parte).
+ * Camiseta (só online): cada rodada tem desenhar (quantos quiser), perguntar (de 1 a 3 perguntas), responder (as
+ * perguntas sorteadas dos outros; as respostas são as frases), montar (cada um recebe uma mistura dos desenhos e
+ * respostas dos outros e estampa camisetas) e o desafio: a camiseta que vence fica e enfrenta a próxima. Campeãs da
+ * rodada: a última de pé e a de mais vitórias seguidas. Depois da última rodada, as campeãs fazem a final, no mesmo
+ * formato. As imagens dos desenhos não ficam aqui (o runtime do host guarda à parte).
  */
 export interface CamisetaGame {
   mode: 'camiseta';
   frs: FranchiseKey[];
   rodadas: number;
   tempoDesenho: number;
-  tempoFrase: number;
+  tempoPergunta: number;
+  tempoResposta: number;
   tempoMontar: number;
   rodada: number;
-  passo: 'desenhar' | 'escrever' | 'montar' | 'duelo' | 'resultado' | 'final' | 'fim';
+  passo: 'desenhar' | 'perguntar' | 'responder' | 'montar' | 'duelo' | 'resultado' | 'final' | 'fim';
   /** quando acaba a fase (ms, relógio do host; 0 = sem limite) */
   prazo: number;
   encerrando: boolean;
   /** quem joga a rodada: a sala quando ela abriu (quem entra no meio assiste e joga a partir da próxima rodada) */
   participantes: string[];
-  /** quem disse "terminei" na fase de desenhar ou de escrever */
+  /** quem disse "terminei" na fase de desenhar, de perguntar ou de responder */
   prontos: string[];
   /** ideias de cada participante nesta rodada (só ele vê as dele) */
-  ideias: Record<string, { desenho: CamIdeia[]; frase: CamIdeia[] }>;
-  /** tudo o que já foi desenhado e escrito no jogo (o que não foi estampado volta nas misturas da rodada seguinte) */
+  ideias: Record<string, { desenho: CamIdeia[]; pergunta: CamIdeia[] }>;
+  /** tudo o que já foi desenhado, perguntado e respondido no jogo (o que não foi estampado volta na rodada seguinte) */
   desenhos: CamDesenho[];
+  perguntas: CamPergunta[];
+  /** na fase de responder: as perguntas (ids) que cada um recebeu, na ordem da tela (sem a chave = ainda não recebeu) */
+  recebidas: Record<string, string[]>;
+  /** as respostas: as frases das camisetas */
   frases: CamFrase[];
-  /** ids de desenhos e frases já estampados (não voltam) */
+  /** ids de desenhos e respostas já estampados (não voltam) */
   usados: string[];
   nDesenho: number;
+  nPergunta: number;
   nFrase: number;
   nCamisa: number;
   /** a mistura de cada um na montagem (vazia = terminou ou acabou o que montar) */
@@ -656,12 +677,17 @@ export type Action =
    * Memória), do turno (Ao vivo), da etapa (Telefone) ou da rodada (Monstro); `troca` = quantas trocas a tela viu.
    */
   | { type: 'trocar'; id: string; vez: number; troca: number; pedir: boolean }
-  /** Camiseta: guardei um desenho (a imagem fica com o runtime do host) */
-  | { type: 'camDesenho'; id: string; rodada: number }
-  /** Camiseta: escrevi uma frase */
-  | { type: 'camFrase'; id: string; rodada: number; texto: string }
-  /** Camiseta: terminei (ou voltei a mexer) na fase de desenhar ou de escrever */
-  | { type: 'camPronto'; id: string; rodada: number; passo: 'desenhar' | 'escrever'; pronto: boolean }
+  /**
+   * Camiseta: guardei um desenho (a imagem fica com o runtime do host); `ideia` = índice da ideia que estava na tela
+   * (o personagem dela fica com o desenho; sem o campo, o desenho fica sem original)
+   */
+  | { type: 'camDesenho'; id: string; rodada: number; ideia?: number | null }
+  /** Camiseta: escrevi uma pergunta pros outros responderem */
+  | { type: 'camPergunta'; id: string; rodada: number; texto: string }
+  /** Camiseta: respondi uma das perguntas que recebi (a resposta é a frase da camiseta) */
+  | { type: 'camResposta'; id: string; rodada: number; pergunta: string; texto: string }
+  /** Camiseta: terminei (ou voltei a mexer) na fase de desenhar, de perguntar ou de responder */
+  | { type: 'camPronto'; id: string; rodada: number; passo: 'desenhar' | 'perguntar' | 'responder'; pronto: boolean }
   /** Camiseta: outra mistura; `troca` = quantas eu já tinha pedido (clique repetido não troca duas vezes) */
   | { type: 'camMistura'; id: string; rodada: number; troca: number }
   /** Camiseta: estampei uma camiseta com um desenho e uma frase da minha mistura */
@@ -1032,13 +1058,21 @@ export interface CamisaView {
   id: string;
   /** chave da imagem do desenho (loja de imagens, partida PARTIDA_CAM) */
   desenho: string;
+  /** a resposta estampada */
   frase: string;
+  /** a pergunta que ela responde ('' = sem pergunta) */
+  pergunta: string;
+  /** o personagem que inspirou o desenho (null = desenho sem ideia) */
+  original: Entry | null;
   cor: string;
   pos: 'cima' | 'baixo';
   /** fui eu que montei */
   minha: boolean;
-  /** quem desenhou, quem escreveu e quem montou: só depois que a rodada acaba (null nos duelos da rodada) */
-  creditos: { desenho: string; frase: string; montou: string } | null;
+  /**
+   * quem desenhou, quem respondeu (`frase`), quem fez a pergunta e quem montou: só depois que a rodada acaba (null nos
+   * duelos da rodada)
+   */
+  creditos: { desenho: string; frase: string; pergunta: string; montou: string } | null;
   /** vitórias no desafio da rodada (só na galeria do resultado) */
   vitorias?: number;
 }
@@ -1057,24 +1091,26 @@ export interface CamisetaView {
   encerrando: boolean;
   /** jogo esta rodada (quem entrou no meio assiste até a próxima) */
   participo: boolean;
-  /** quem joga a rodada e, da fase de desenhar, escrever ou montar, quem já terminou (ids) */
+  /** quem joga a rodada e, das fases de criar (desenhar, perguntar, responder, montar), quem já terminou (ids) */
   jogam: string[];
   prontos: string[];
   /** quantos jogam e estão no ar, e desses quantos terminaram a fase */
   total: number;
   feitos: number;
-  /** as minhas ideias da rodada (só na fase de desenhar e de escrever) */
-  ideias: { desenho: CamIdeia[]; frase: CamIdeia[] } | null;
+  /** as minhas ideias da rodada (só na fase de desenhar e de perguntar) */
+  ideias: { desenho: CamIdeia[]; pergunta: CamIdeia[] } | null;
   /** quantos desenhos eu guardei nesta rodada e o máximo */
   meusDesenhos: number;
   maxDesenhos: number;
-  /** as frases que eu escrevi nesta rodada e o máximo */
-  minhasFrases: string[];
-  maxFrases: number;
-  /** montagem: a minha mistura (null = não monto agora) */
+  /** as perguntas que eu fiz nesta rodada (só na fase de perguntar) e o máximo */
+  minhasPerguntas: string[];
+  maxPerguntas: number;
+  /** na fase de responder: as perguntas que eu recebi, com a minha resposta (null = ainda não respondi); senão, null */
+  responder: { id: string; texto: string; resposta: string | null }[] | null;
+  /** montagem: a minha mistura (null = não monto agora); cada desenho com o original, cada resposta com a pergunta */
   mao: {
-    desenhos: string[];
-    frases: { id: string; texto: string }[];
+    desenhos: { id: string; original: Entry | null }[];
+    frases: { id: string; texto: string; pergunta: string }[];
     trocas: number;
     maxTrocas: number;
     /** tem outra mistura pra dar (algo fora da atual) */
@@ -1165,10 +1201,12 @@ export type ClientMsg =
   | { t: 'pronto'; rodada: number; pronto: boolean }
   /** Desenho e os tipos dele: trocar o personagem, ou pedir outro (ver a ação 'trocar') */
   | { t: 'trocar'; vez: number; troca: number; pedir: boolean }
-  /** Camiseta: um desenho guardado (data URL de imagem) */
-  | { t: 'camDesenho'; rodada: number; data: string }
-  | { t: 'camFrase'; rodada: number; texto: string }
-  | { t: 'camPronto'; rodada: number; passo: 'desenhar' | 'escrever'; pronto: boolean }
+  /** Camiseta: um desenho guardado (data URL de imagem) e o índice da ideia que estava na tela (sem ideia: sem o campo) */
+  | { t: 'camDesenho'; rodada: number; data: string; ideia?: number }
+  | { t: 'camPergunta'; rodada: number; texto: string }
+  /** Camiseta: a resposta a uma das perguntas que recebi (`pergunta` = id) */
+  | { t: 'camResposta'; rodada: number; pergunta: string; texto: string }
+  | { t: 'camPronto'; rodada: number; passo: 'desenhar' | 'perguntar' | 'responder'; pronto: boolean }
   | { t: 'camMistura'; rodada: number; troca: number }
   | { t: 'camMontar'; rodada: number; desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' }
   /** pedido de mudança nas franquias customizadas do host (só vale com cfg.customEdit) */
