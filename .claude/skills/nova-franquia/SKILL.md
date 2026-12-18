@@ -45,8 +45,9 @@ Depois de pronto, publique com a skill `publicar`.
 6. `src/online/room.ts`: `LABELS` e `DEFAULT_CONFIG.cup.frs`. Franquia fora da Autobatalha: chave em `NAO_SAO_CAMPEOES`
    (`src/catalog/custos.ts`), senão ela entra nas cotas da subaba Custos.
 7. A roleta (`SpinButton.tsx`) e o placar já se montam a partir de `KEYS`: nada a fazer. O modo Paleta também, se as
-   imagens mandam CORS (teste na skill `fontes-e-imagens`); sem CORS, ponha a chave em `PADRAO` no `paleta.mjs` e rode
-   `node paleta.mjs <chave>` (grava `public/paleta/<chave>.json` e o índice).
+   imagens mandam CORS (teste na skill `fontes-e-imagens`); sem CORS, a franquia não dá pra recolorir: ponha a chave
+   em `SEM_CORS` (`src/paleta/fonte.ts`), que ela aparece desabilitada na Paleta, e acrescente no teste
+   "franquias cujas imagens não deixam recolorir" de `tests/paleta.spec.ts`.
 
 **Vitest**
 8. `src/sources/<chave>.test.ts` (modelo: `bakugan.test.ts`, `deadlock.test.ts`): rótulo e chave, URLs pedidas,

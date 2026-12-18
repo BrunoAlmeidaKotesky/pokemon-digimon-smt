@@ -1,0 +1,120 @@
+/* Camiseta (online): a camiseta em SVG com a estampa, as fases de criar, a montagem, o desafio e as campeãs. */
+
+/* ---------- a camiseta (Estampa.tsx) ---------- */
+.cam{position:relative;margin:0;width:100%;aspect-ratio:240/250;container-type:inline-size}
+.cam-svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
+.cam-corpo{fill:var(--cam-cor);stroke:color-mix(in srgb,var(--cam-cor) 68%,#000);stroke-width:2;stroke-linejoin:round}
+.cam-gola-dentro{fill:color-mix(in srgb,var(--cam-cor) 72%,#000)}
+.cam-gola{fill:none;stroke:color-mix(in srgb,var(--cam-cor) 80%,#000);stroke-width:5;stroke-linecap:round}
+.cam-costura{fill:none;stroke:color-mix(in srgb,var(--cam-cor) 78%,#000);stroke-width:1.2;stroke-dasharray:3 3;opacity:.7}
+/* área de estampa no peito: o desenho encolhe quando a frase precisa de mais linhas */
+.cam-estampa{position:absolute;left:27%;width:46%;top:16%;height:74%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw}
+.cam-estampa.cima{justify-content:flex-start}
+.cam-arte{flex:0 1 auto;width:100%;aspect-ratio:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.cam-arte img{display:block;width:100%;height:100%;object-fit:contain}
+.cam-carregando{width:70%;aspect-ratio:1;border-radius:8px;border:2px dashed color-mix(in srgb,var(--cam-tinta) 35%,transparent)}
+.cam-frase{margin:0;max-width:100%;color:var(--cam-tinta);font:700 6.6cqw/1.05 var(--display);text-align:center;overflow-wrap:anywhere;text-wrap:balance}
+.cam-frase.m{font-size:5.2cqw}
+.cam-frase.p{font-size:4.1cqw}
+
+/* ---------- fases de criar ---------- */
+.cam-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.cam-faixa .grow{flex:1}
+.cam-pedido{margin:0;font-size:16px}
+.cam-pedido b{font-family:var(--display)}
+.cam-seg{font:700 20px var(--display);font-variant-numeric:tabular-nums}
+.cam-seg.pouco{color:var(--bad)}
+.cam-aviso{color:var(--bad);font-weight:600}
+.cam-acoes{margin-top:10px;align-items:center}
+.cam-miniaturas{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.cam-miniaturas img{display:block;width:72px;height:72px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+
+.cam-ideia{display:grid;gap:8px;align-content:start}
+.cam-ideia-txt{display:grid;gap:6px;justify-items:start}
+.cam-ideia-p{margin:0;font-size:15px}
+.cam-ideia-p b{font-family:var(--display);font-size:17px}
+.cam-ideia-nota{margin:0;font-size:12.5px}
+.cam-fr{margin-left:8px;font:600 11px var(--display);text-transform:uppercase;letter-spacing:.6px;color:var(--c,var(--mute))}
+/* na fase de escrever, a ideia fica numa linha: a imagem pequena do lado do texto */
+.cam-ideia.frase{grid-template-columns:auto minmax(0,1fr);align-items:center;padding:8px;border:1px dashed var(--line);border-radius:10px}
+.cam-ideia.frase > .ref-botao{width:72px}
+.cam-ideia.frase > .cam-ideia-txt:only-child{grid-column:1 / -1}
+
+.cam-campo{display:flex;gap:8px}
+#online .cam-campo input{flex:1;min-width:0;font-size:17px;padding:10px 12px}
+.cam-campo .btn{font-size:16px;padding:8px 16px}
+.cam-conta{margin:0;font-size:13px}
+.cam-minhas-frases{margin:0;padding-left:22px;display:grid;gap:4px;font-size:15px}
+
+/* ---------- montar ---------- */
+.cam-montar{display:grid;grid-template-columns:minmax(240px,340px) minmax(0,1fr);gap:12px;align-items:start}
+.cam-previa-col{justify-items:center}
+.cam-previa-col > .seg,.cam-previa-col > .btn{justify-self:stretch}
+.cam-previa-col .cam{max-width:300px}
+.cam-qual{margin:0;font:700 15px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.cam-cores{display:grid;grid-template-columns:repeat(5,30px);justify-content:center;gap:8px}
+.cam-cor{width:30px;height:30px;border-radius:999px;border:2px solid var(--line);background:var(--c);cursor:pointer;padding:0}
+.cam-cor.on{border-color:var(--fg);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--fg)}
+.cam-cor:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.cam-mao h4{margin:0;font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.cam-desenhos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cam-frases{display:grid;gap:6px}
+.cam-opcao{padding:4px;border:2px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;color:inherit}
+.cam-opcao img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:6px}
+.cam-opcao.txt{padding:8px 12px;text-align:left;font:600 15px/1.3 var(--display);overflow-wrap:anywhere}
+.cam-opcao.on{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+@media (hover:hover){.cam-opcao:not(.on):hover{border-color:var(--fg)}}
+.cam-carregando-txt{display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:12px;color:var(--mute)}
+@media (max-width:640px){
+  .cam-montar{grid-template-columns:minmax(0,1fr)}
+  .cam-previa-col .cam{max-width:240px}
+}
+
+/* ---------- desafio ---------- */
+.cam-arena{display:flex;align-items:stretch;justify-content:center;gap:10px}
+.cam-lado{flex:1;max-width:360px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:2px solid var(--line);border-radius:14px;
+  background:var(--panel);color:inherit;cursor:pointer;text-align:center;transition:transform .12s,border-color .12s}
+.cam-lado:not(:disabled):hover{border-color:var(--fg);transform:translateY(-2px)}
+.cam-lado:disabled{cursor:default}
+.cam-lado.mine{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.cam-lado.win,.cam-lado.lit{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.cam-lado.lit{transform:translateY(-3px)}
+.cam-lado.lose{opacity:.55}
+.cam-lado.picked{animation:pick .3s ease-in-out 3}
+.cam-lado .tag{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.cam-lado .tag.voto{color:var(--ok)}
+.cam-lado .info{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.cam-lado .who{color:var(--mute);font-size:12px}
+.cam-selo{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.cam-lado[data-lado="0"] .cam-selo{color:var(--gold)}
+/* a frase embaixo da camiseta só aparece quando a estampa fica pequena demais pra ler */
+.cam-legenda{display:none;font:600 14px/1.25 var(--display);overflow-wrap:anywhere}
+.cam-creditos{font-size:12.5px;color:var(--mute)}
+.cam-creditos b{color:var(--fg);font-weight:600}
+@media (max-width:560px){
+  .cam-arena{gap:4px}
+  .cam-arena .vs{font-size:13px}
+  .cam-lado{padding:6px;gap:4px}
+  .cam-legenda{display:block}
+  .cam-selo{font-size:10.5px}
+}
+
+/* ---------- campeãs e galeria ---------- */
+.cam-podio{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.cam-campea{margin:0;flex:1 1 220px;max-width:320px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.cam-campea figcaption{font:700 16px var(--display)}
+.cam-campea .crown,.cam-grande .crown{color:var(--gold)}
+.cam-pts{font-size:12px}
+.cam-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.cam-item{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:13px}
+.cam-item.win .cam{outline:3px solid var(--gold);outline-offset:4px;border-radius:12px}
+.cam-grande{border-color:var(--gold);justify-items:center;text-align:center}
+.cam-grande-arte{width:100%;max-width:360px}
+.cam-grande-creditos{margin:0;font-size:16px}
+.cam-grande-creditos b{font-family:var(--display)}
+
+.cam-placar{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.cam-placar li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--bg)}
+.cam-placar .pos{color:var(--mute);min-width:24px}
+.cam-placar .nm{flex:1}
+.cam-placar li.lider{border-color:var(--gold)}

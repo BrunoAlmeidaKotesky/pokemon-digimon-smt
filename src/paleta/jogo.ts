@@ -9,15 +9,16 @@ import { Bags, memoryBagStore } from '../core/bags';
 import { rnd } from '../core/random';
 import { readJSON, writeJSON } from '../core/storage';
 import { hexParaRgb, rgbParaHex } from './cor.ts';
-import { paletaDe } from './extrair.ts';
-import { lerPersonagem } from './fonte.ts';
+import { paletaComGrupos } from './extrair.ts';
+import { lerPersonagem, recolorivel } from './fonte.ts';
+import { regioesDe } from './regioes.ts';
 import {
   configPadrao, encerrar, esconder as esconderImagem, novaPartida, novaRodada, notas, proxima as proximaRodada,
   responder, rodadaAtual, temProxima, type Config, type Partida, type Rodada,
 } from './partida.ts';
 import { PALETA_KEY, lerSalvo, registrarPartida, type Recorde, type Salvo } from './placar.ts';
 
-/** Tentativas de achar um personagem com paleta antes de desistir (imagens sem CORS e sem arquivo, que não carregam...). */
+/** Tentativas de achar um personagem com paleta antes de desistir (imagem que não deixa ler os pixels, que não carrega...). */
 const TENTATIVAS = 12;
 const COR_INICIAL = '#808080';
 
@@ -28,8 +29,8 @@ export interface EstadoPaleta {
   preparando: boolean;
   erro: string;
   /**
-   * cores sendo montadas, uma casa por cor da paleta real; null = casa ainda sem cor (todas começam assim, pra não dar
-   * ponto de graça: só confirma com todas pintadas)
+   * cores sendo montadas, uma casa por região da figura (a cor real `i` é a da região `i`); null = casa ainda sem cor
+   * (todas começam assim, pra não dar ponto de graça: só confirma com todas pintadas)
    */
   chute: (string | null)[];
   /** casa sendo editada */
@@ -89,8 +90,8 @@ let geracao = 0;
 let relogio: ReturnType<typeof setTimeout> | null = null;
 
 const pronta = (k: string) => !!app.lists[k]?.length;
-/** Franquias marcadas que podem sortear agora (lista carregada). */
-export const franquiasProntas = (cfg: Config = estado.cfg): string[] => app.avail.filter(k => cfg.frs.includes(k) && pronta(k));
+/** Franquias marcadas que podem sortear agora (lista carregada e imagens que deixam recolorir). */
+export const franquiasProntas = (cfg: Config = estado.cfg): string[] => app.avail.filter(k => cfg.frs.includes(k) && recolorivel(k) && pronta(k));
 
 export function mudarConfig(patch: Partial<Config>) {
   estado.cfg = { ...estado.cfg, ...patch };
@@ -114,12 +115,12 @@ async function sortear(cfg: Config, usados: ReadonlySet<string>): Promise<Rodada
     const alvo = bags.pick(fr, lista, lista.filter(x => fora(fr, x)));
     if (usados.has(chaveDe(alvo)) || semPaleta.has(chaveDe(alvo))) continue;
     const lida = await lerPersonagem(alvo);
-    const real = lida ? paletaDe(lida.resumo, cfg.cores) : [];
-    if (!lida || real.length < 2) {
+    const pal = lida ? paletaComGrupos(lida.resumo, cfg.cores) : null;
+    if (!lida || !pal || pal.paleta.length < 2) {
       semPaleta.add(chaveDe(alvo));
       continue;
     }
-    return novaRodada(alvo, lida.img, real, lida.cors);
+    return novaRodada(alvo, lida.img, pal.paleta, regioesDe(lida.mapa, pal.grupo, pal.paleta));
   }
   return null;
 }

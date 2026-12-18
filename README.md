@@ -7,9 +7,9 @@ https://brunoalmeidakotesky.github.io/pokemon-digimon-smt/
 vai pra uma posição do top e fica travado lá), Placar, franquias personalizadas (grupos
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
-sozinho ou online; detalhes logo abaixo), Paleta (decorar as cores de um personagem visto por alguns segundos; detalhes
-logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
+detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
+Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -36,7 +36,7 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   Tipos: Tema, Narração e Memória (abaixo) e Ao vivo, Telefone sem fio e Monstro em partes (seção seguinte), que correm
   como uma partida com as regras deles dentro do Desenho; as opções deles (dicas, tempo de escrever, ver os outros) ficam
   nas regras do Desenho quando o tipo está marcado. O filtro por franquia (gerações do Pokémon, partes do JoJo...;
-  seção [Filtro por franquia](#filtro-por-franquia-desenho-campeonato-draft-e-ranking)) vale pra todos os tipos.
+  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-e-ranking)) vale pra todos os tipos.
   - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
     pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
@@ -128,12 +128,54 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
     lobby não mistura o quadro do jogo anterior. Ao (re)entrar, o aparelho esquece traços e imagens e o host manda de
     novo o que vale.
 
-### Filtro por franquia (Desenho, Campeonato, Draft e Ranking)
+### Camiseta (só online)
 
-- Na configuração do Desenho, do Campeonato, do Draft e do Ranking (na sala online e, no Campeonato e no Ranking,
-  sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do Pokémon, partes do JoJo e o
-  que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da franquia (`public/catalogo/`, o
-  mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
+- Aba Online, modo Camiseta (carta própria no lobby). Inspirado na mecânica de um jogo de festa de estampar camisetas,
+  com nome, textos, cores e a silhueta da camiseta nossos. O host marca as franquias das ideias (com o
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-e-ranking)), as rodadas (1 a 3), o tempo
+  de cada fase (desenhar, escrever, montar; ou sem limite), o voto secreto e a roleta nos duelos. Precisa de 3 jogadores.
+- Cada rodada tem quatro fases:
+  - **Desenhar**: cada um desenha quantos quiser (até 6) no quadro do Desenho, apertando "Guardar e desenhar outro". Do
+    lado aparece uma ideia com um personagem sorteado ("Pikachu de férias na praia", com a imagem), e dá pra passar pra
+    outra; o desenho é livre. Termina quando todos apertam "Terminei", o tempo acaba (o que estiver no quadro é
+    guardado sozinho) ou o host encerra.
+  - **Escrever**: cada um escreve quantas frases quiser (até 8, de até 60 letras), com ideias do mesmo jeito ("O que
+    Agumon diria numa segunda-feira"). A frase é limpa como o texto livre do Telefone (`src/online/texto.ts`); repetida
+    não entra.
+  - **Montar**: cada um recebe uma mistura de 3 desenhos e 3 frases dos outros, pode pedir outra mistura (2 vezes por
+    camiseta) e estampa: escolhe o desenho, a frase, a cor (10) e se a frase vai em cima ou embaixo, vendo a prévia. Com
+    até 4 jogadores cada um monta 2 camisetas; com mais, 1. Na mistura, nesta ordem: o que é dos outros e não está na
+    mistura de ninguém; o que é dos outros; os próprios, só quando não sobra nada dos outros. Desenho e frase estampados
+    saem das misturas de todos (quem perdeu um ganha outro); o que não for estampado volta nas misturas da rodada
+    seguinte. No fim do tempo, o que estiver escolhido é estampado sozinho.
+  - **Desafio**: as camisetas da rodada, em ordem sorteada. A primeira defende e a seguinte desafia; todo mundo no ar
+    vota (inclusive em quem montou a sua, e quem entrou no meio da rodada, como plateia), e a que vence fica pra
+    enfrentar a próxima. Anônimo: quem desenhou, escreveu e montou só aparece no fim da rodada. Empate, ou duelo sem
+    ninguém no ar pra votar, vai pra roleta (a mesma do Batizado); com a roleta nos duelos ligada, o host pode girar.
+- Campeãs da rodada: a última de pé e a de mais vitórias seguidas (se for a mesma, uma só). Depois da última rodada, as
+  campeãs de todas as rodadas fazem a final, no mesmo formato; a última de pé é a campeã, com os créditos ("desenho de
+  Ana · frase de Beto · montada por Caio"). Com uma campeã só, não tem final.
+- Pontos: cada duelo vencido dá 2 a quem montou a camiseta, 1 a quem desenhou e 1 a quem escreveu a frase; cada campeã
+  da rodada dá mais 2/1/1; a campeã da final, mais 4/2/2. Placar e vencedor no fim, mais a galeria das campeãs de cada
+  rodada e de todas as camisetas.
+- Quem entra no meio da rodada assiste (e vota nos duelos) e joga a partir da próxima rodada (`participantes`). Quem
+  cai não segura a fase; quem volta retoma (os desenhos e as frases ficam, e na montagem recebe a mistura dele). Sair no
+  meio conta como cair; quem o host remove perde a mistura.
+- A camiseta (`src/modes/online/Estampa.tsx`) é um SVG nosso na cor escolhida, com a estampa no peito; o branco do papel
+  do desenho vira transparente pra cor da camiseta aparecer. No celular, a frase também aparece embaixo de cada camiseta
+  do duelo, em letra de ler.
+- As imagens não vão no estado da sala: o host guarda à parte (pela chave `d1`, `d2`...) e manda a cada um só as que
+  ele precisa ver agora (a mistura dele, as duas camisetas do duelo e a próxima desafiante, a galeria), em lotes de até
+  30 por mensagem `desenhos`; quem volta recebe de novo. Código: `src/online/camiseta.ts` (regras, puro),
+  `src/modes/online/Camiseta.tsx` (tela) e as mensagens `camDesenho`, `camFrase`, `camPronto`, `camMistura` e
+  `camMontar` (`src/online/protocol.ts`).
+
+### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft e Ranking)
+
+- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft e do Ranking (na sala online e, no
+  Campeonato e no Ranking, sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do
+  Pokémon, partes do JoJo e o que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da
+  franquia (`public/catalogo/`, o mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
 - Uma linha pequena, "Filtrar: Pokémon: geração I ▾", com um botão por franquia escolhida que tem filtro (com mais de
   4, as sem filtro ficam atrás de "escolher entre N franquias"). O botão abre um chip por valor, com quantos personagens
   têm cada um, "Todas" pra voltar ao padrão, pelo menos um ligado e quantos personagens entram. Com mais da metade
@@ -141,11 +183,12 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - Quando o filtro deixa menos personagens que o modo pede, aparece um aviso na configuração: o campeonato fica com a
   chave que cabe (12 personagens num de 16 = 8), o top do Ranking fica do tamanho do que sobrou, e no Draft cada um vê
   menos opções daquela franquia. O resumo da barra de começar cita o filtro.
-- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `desenho`; sem o
-  campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os catálogos das franquias
-  filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo (`src/online/filtros.ts`),
-  inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o catálogo não carregou ou se ninguém
-  passa no filtro. Quem recebe a configuração limpa o filtro com `limparFiltros` (`src/online/protocol.ts`).
+- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `desenho`,
+  `camiseta`; sem o campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os
+  catálogos das franquias filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo
+  (`src/online/filtros.ts`), inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o
+  catálogo não carregou ou se ninguém passa no filtro. Quem recebe a configuração limpa o filtro com `limparFiltros`
+  (`src/online/protocol.ts`).
 - Sozinho, o filtro do Campeonato e do Ranking fica só na memória, como o resto da configuração deles. O Ranking com
   filtro sorteia com um saco só na memória, pra não mexer no saco salvo da franquia (`pdx-bags`).
 - Código: `src/filtros/` (facetas, listas filtradas e avisos) e `src/components/FiltroFranquias.tsx` (tela).
@@ -196,21 +239,28 @@ sem repetir) e Enter escolhe.
 
 ### Paleta
 
-Aba **Paleta** (link direto `?aba=paleta`): a imagem de um personagem aparece por alguns segundos e some; depois a
-pessoa monta de memória as cores principais dele. Só sozinho por enquanto.
+Aba **Paleta** (link direto `?aba=paleta`): a imagem de um personagem aparece por alguns segundos; depois a figura
+fica sem cor, dividida nas partes das cores principais (tipo livro de colorir), e a pessoa pinta cada parte de memória,
+vendo a figura mudar junto. Só sozinho por enquanto.
 
 - **Configuração** (fica em `pdx-paleta-v1`): as franquias do sorteio (as do site e as personalizadas; cada rodada
   sorteia uma das marcadas e depois o personagem, com um saco só na memória, sem repetir na partida), as rodadas (3, 5
-  ou 10), as cores (3, 4 ou 5) e o tempo pra olhar (3, 5 ou 8 s).
+  ou 10), as cores (3, 4 ou 5) e o tempo pra olhar (3, 5 ou 8 s). As franquias cujas imagens não deixam recolorir
+  aparecem desabilitadas, com o aviso "a imagem dessa franquia não deixa recolorir" (veja "De onde vêm os pixels").
 - **Rodada**: a imagem (já carregada antes de o tempo começar) fica na tela com a barra do tempo ("Já decorei" esconde
-  antes). Depois, cada casa, que começa sem cor (pra não dar ponto de graça), é pintada no seletor (react-colorful, com
-  o campo hexadecimal); "Confirmar paleta" só libera com todas pintadas e dá a nota. A ordem das casas não importa.
-  Enquanto a pessoa vê o resultado, a próxima rodada já é sorteada e carregada.
-- **Nota**: cada cor real é pareada com uma das montadas pelo melhor pareamento (todas as permutações, no máximo 120) e
-  ganha `10·e^-(ΔE/0,16)^1,6`, com ΔE a distância no OKLab (0,02 ≈ 9,6; 0,08 ≈ 7,2; 0,15 ≈ 4,1; 0,25 ≈ 1,3). A rodada
-  vale a média das cores (0 a 10) e a partida soma as rodadas. O resultado mostra a imagem de novo, cada cor real (com
-  a fração da figura) ao lado da montada, a nota de cada uma e o que mais as separa ("mais escura", "mais apagada",
-  "outro tom (a real puxa pro azul)"). No fim, as rodadas com as duas paletas e a soma.
+  antes). Depois, no lugar dela, a figura recolorida (canvas): cada parte da figura é uma casa, da que ocupa mais área
+  pra que ocupa menos. Parte ainda sem cor fica cinza neutro, claro e listrado (como as casas vazias), com a luz e a
+  sombra do original em pouco contraste: a forma aparece sem entregar a cor. Toque numa casa ou direto na parte, na
+  figura (um toque um pouco fora de uma parte fina ainda acerta), e escolha a cor no seletor (react-colorful, com o
+  campo hexadecimal); a parte escolhida ganha um contorno que pulsa (parado com movimento reduzido) e a figura muda
+  enquanto o seletor é arrastado. As casas começam sem cor (pra não dar ponto de graça); "Confirmar paleta" só libera
+  com todas pintadas. Enquanto a pessoa vê o resultado, a próxima rodada já é sorteada e carregada.
+- **Nota**: cada casa é uma parte, então a cor da casa `i` é comparada com a cor real da parte `i` (a cor certa na parte
+  errada não vale) e ganha `10·e^-(ΔE/0,16)^1,6`, com ΔE a distância no OKLab (0,02 ≈ 9,6; 0,08 ≈ 7,2; 0,15 ≈ 4,1;
+  0,25 ≈ 1,3). A rodada vale a média das partes (0 a 10) e a partida soma as rodadas. O resultado mostra o original ao
+  lado da figura com as cores da pessoa e, parte a parte, a cor real (com a fração da figura) ao lado da montada, a
+  nota e o que mais as separa ("mais escura", "mais apagada", "outro tom (a real puxa pro azul)"). No fim, as rodadas
+  com as duas paletas e a soma.
 - **Recorde**: a melhor média por rodada numa partida, separado por dificuldade (cores e segundos), em `pdx-paleta-v1`
   (junto com a configuração e quantas partidas foram jogadas).
 - **Paleta real** (`src/paleta/extrair.ts`, sem navegador): a imagem reduzida (lado maior de 96 px) perde o fundo
@@ -219,19 +269,31 @@ pessoa monta de memória as cores principais dele. Só sozinho por enquanto.
   semente fixa) e o resumo é juntado até as N cores: sai mancha de menos de 1% da área, e juntam primeiro as mais
   parecidas, com luz e sombra da mesma cor antes de cores diferentes e área pequena antes de área grande. Cores a menos
   de 0,04 uma da outra viram uma, então personagem de poucas cores tem menos casas do que o pedido (nunca menos de 2).
-- **De onde vêm os pixels** (`src/paleta/fonte.ts`): ler a imagem no canvas só funciona se o servidor dela manda CORS.
-  Medido em 17/12/2026: deixam Pokémon, Digimon, LoL, Zelda, Minecraft e as imagens da Fandom (Bakugan, Kamen Rider,
-  render do Overwatch); SMT, Persona, Sujimon e as personalizadas são do próprio site. Não deixam: JoJo, Yu-Gi-Oh!,
-  Final Fantasy, Brainrot e os renders da Deadlock Wiki. Pra essas, `node paleta.mjs` grava o resumo de cada personagem
-  em `public/paleta/<chave>.json` (com um hash do endereço da imagem: se a imagem mudar, a linha não vale) e
-  `public/paleta/index.json` diz quais franquias têm arquivo. Sem arquivo e sem CORS, o jogo sorteia outro personagem
-  (até 12 tentativas por rodada; depois avisa). Franquia nova com imagem que deixa ler funciona sem nada; sem CORS,
-  é só pôr a chave no `paleta.mjs`.
+  `paletaComGrupos` diz em qual das N cores foi parar cada cor do resumo.
+- **Partes e recoloração** (`src/paleta/regioes.ts`, sem navegador): a mesma imagem, reduzida a 300 px no lado maior,
+  vira um mapa uma vez por rodada: cada pixel fica com a cor do resumo mais perto dele (e daí com a cor real em que
+  ela foi parar), a claridade e a opacidade dele; o fundo é o mesmo da paleta (o serrilhado do recorte entra, com a
+  opacidade dele) e um filtro de maioria limpa os pixels soltos. Pra pintar, no OKLab, a claridade de cada pixel é a
+  da cor escolhida mais a diferença entre a dele e a da cor real da parte (a luz e a sombra do original ficam), e o
+  croma é o da cor escolhida, apagando na direção do branco ou do preto quando a claridade sobe ou desce. Pintada com
+  as cores reais, a figura volta quase ao original. Cada troca de cor refaz uma tabela de 256 tons por parte e o
+  canvas é repintado no máximo uma vez por quadro: cerca de 1 ms por pintura num mapa de 300×300.
+- **De onde vêm os pixels** (`src/paleta/fonte.ts`): ler a imagem no canvas só funciona se o servidor dela manda CORS,
+  e sem os pixels não dá pra recolorir. Medido em 17/12/2026 num Chromium headless na origem do site publicado (seis
+  imagens de cada franquia): deixam Pokémon, Digimon, LoL, Zelda, Minecraft, Super Mario e Donkey Kong; SMT, Persona,
+  Sujimon e as personalizadas são do próprio site. As da Fandom (Bakugan, Kamen Rider, Overwatch e Mega Man) não
+  carregam no navegador headless (Cloudflare), mas respondem com `access-control-allow-origin: *` a um pedido com
+  cabeçalhos de navegador. Não deixam (carregam, mas não com `crossOrigin`): JoJo, Yu-Gi-Oh!, Final Fantasy, Brainrot e
+  os renders da Deadlock Wiki; essas ficam fora da Paleta (`SEM_CORS`). O LoL também fica de fora (`COM_CENARIO`): a splash é uma cena com fundo e vira manchas grandes, sem partes do personagem. Se a imagem de um personagem não deixar ler
+  mesmo assim (o servidor mudou), o jogo sorteia outro (até 12 tentativas por rodada; depois avisa). Franquia nova com
+  imagem que deixa ler funciona sem nada; sem CORS, ponha a chave em `SEM_CORS`.
 - **Online**: não tem ainda. Faltaria um modo na sala (`OnlineMode`, configuração, jogo e visão em `src/online/`,
   regras no `room.ts`, validação no `protocol.ts`, relógio no `runtime.ts`, tela e lobby em `src/modes/online/`): o
-  host sorteia e lê a paleta (só o aparelho dele precisa ler a imagem), manda a imagem a todos na hora de olhar, guarda
-  a paleta real até todo mundo responder (pra ninguém achar a resposta no estado da sala) e soma as notas.
-- Código: `src/paleta/` (cores, extração, nota, partida, recorde, sorteio) e `src/modes/paleta/Paleta.tsx` (tela).
+  host sorteia e lê a paleta (só o aparelho dele precisa ler a imagem pra paleta; as partes, cada aparelho tira da
+  imagem ou recebe do host), manda a imagem a todos na hora de olhar, guarda a paleta real até todo mundo responder (pra
+  ninguém achar a resposta no estado da sala) e soma as notas.
+- Código: `src/paleta/` (cores, extração, partes e recoloração, nota, partida, recorde, sorteio) e `src/modes/paleta/`
+  (`Paleta.tsx`, a tela; `Recolorida.tsx`, o canvas da figura).
 
 ### Autobatalha com amigos
 
@@ -315,8 +377,8 @@ node node_modules/@playwright/test/cli.js test
   (anfitrião, convidado, protocolo, visão de cada um); a tela fica em `src/modes/autobatalha/`.
 - `src/adivinha/`: o Adivinha (franquias e colunas, pistas, desafio do dia, pool, emojis, zoom da imagem, estatísticas,
   carga do catálogo e dos emojis); a tela fica em `src/modes/adivinha/` e a sala online em `src/online/adivinha.ts`.
-- `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, nota, partida, recordes); a tela fica em
-  `src/modes/paleta/`.
+- `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, partes e recoloração, nota, partida,
+  recordes); a tela fica em `src/modes/paleta/`.
 - `src/customs/`: franquias personalizadas.
 - `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`).
 
@@ -370,11 +432,6 @@ Algumas fontes não podem ser lidas pelo navegador (sem CORS) ou dão trabalho d
 - `node skins-lol.mjs`: lista as skins de cada campeão do LoL (Data Dragon) em `public/adivinha/skins/lol.json`, pro modo
   Imagem da aba Adivinha, que mostra o recorte da splash de uma skin sorteada. Confere cada splash com HEAD (as cromas
   não têm). Rode de novo quando saírem skins ou campeões novos.
-- `node paleta.mjs [chaves]`: pras franquias cujas imagens o navegador não deixa ler (padrão: JoJo, Yu-Gi-Oh!, Final
-  Fantasy, Brainrot e Deadlock), baixa cada imagem e grava o resumo das cores em `public/paleta/<chave>.json` pro modo
-  Paleta, com o mesmo código do site (`src/paleta/extrair.ts`, carregado pelo Vite junto com a lista de `src/sources`).
-  Rodar de novo só baixa o que mudou (o hash do endereço da imagem); `--de-novo` refaz tudo. Leva uns 20 minutos com
-  as cinco.
 - `node sujimon.mjs recortar`: recorta os screenshots do Sujidex de `sujimon/_orig/` pra `public/sujimon/`. Instruções
   no começo do arquivo.
 - `node catalogo.mjs [chaves]`: gera `public/catalogo/<chave>.json` com o que a fonte informa de cada personagem (um

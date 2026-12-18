@@ -72,9 +72,9 @@ export function Switch({ id, checked, onChange, disabled, title, children }: {
 }
 
 /** Chip de franquia que liga/desliga (na cor da franquia). */
-export function FranchiseToggle({ k, id, checked, onChange, disabled }: { k: string; id: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function FranchiseToggle({ k, id, checked, onChange, disabled, title }: { k: string; id: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; title?: string }) {
   return (
-    <label className={'fr-toggle' + (checked ? ' on' : '')} style={{ ['--c' as string]: frColor(k) }}>
+    <label className={'fr-toggle' + (checked ? ' on' : '')} style={{ ['--c' as string]: frColor(k) }} title={title}>
       <input type="checkbox" id={id} checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
       <span className="dot" aria-hidden="true" />{label(k)}
     </label>

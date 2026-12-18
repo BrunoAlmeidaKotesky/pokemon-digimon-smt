@@ -14,7 +14,11 @@ export function Players({ v }: { v: RoomView }) {
   const des = v.game?.mode === 'desenho' ? v.game : null;
   // Ao vivo sozinho ou como a partida da vez do Desenho
   const av = v.game?.mode === 'aovivo' ? v.game : v.game?.mode === 'desenho' && v.game.sub?.mode === 'aovivo' ? v.game.sub : null;
-  const pontos = (id: string) => (adv ?? bat ?? des ?? av)?.placar.find(p => p.id === id)?.pontos ?? 0;
+  const cam = v.game?.mode === 'camiseta' ? v.game : null;
+  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam)?.placar.find(p => p.id === id)?.pontos ?? 0;
+  // Camiseta: nas fases de criar, quem já terminou (quem entrou no meio da rodada não tem marca)
+  const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'escrever' || cam.passo === 'montar') ? cam : null;
+  const camFazendo = { desenhar: 'desenhando…', escrever: 'escrevendo…', montar: 'montando…' } as const;
   return (
     <ul className="chips" id="onPlayers" aria-label="Jogadores">
       {v.players.map(p => (
@@ -26,12 +30,17 @@ export function Players({ v }: { v: RoomView }) {
           {!p.online && <span className="tag off">fora do ar</span>}
           {voting && <span className="tag vt">{p.voted ? '✓ votou' : 'votando…'}</span>}
           {draft && estado(p.id) && <span className={'tag dr ' + estado(p.id)}>{estado(p.id) === 'pronto' ? '✓ pronto' : estado(p.id) === 'pulado' ? 'fora da rodada' : 'escolhendo…'}</span>}
-          {(adv || bat || des || av) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {(adv || bat || des || av || cam) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
           {/* Batizado: só quem já mandou o nome (nos duelos, nada: diria quem são os autores) */}
           {av && av.passo === 'desenhar' && av.desenhista === p.id && <span className="tag vez">desenhando</span>}
           {av && av.passo === 'desenhar' && av.acertos.some(a => a.id === p.id) && <span className="tag dr pronto">✓ acertou</span>}
           {des?.narrador === p.id && des.passo !== 'fim' && <span className="tag vez">narrador</span>}
           {des?.passo === 'desenhar' && des.narrador !== p.id && <span className={'tag dr ' + (des.enviados.includes(p.id) ? 'pronto' : '')}>{des.enviados.includes(p.id) ? '✓ enviou' : 'desenhando…'}</span>}
+          {camFase && camFase.jogam.includes(p.id) && (
+            <span className={'tag dr ' + (camFase.prontos.includes(p.id) ? 'pronto' : '')}>
+              {camFase.prontos.includes(p.id) ? (camFase.passo === 'montar' ? '✓ montou' : '✓ pronto') : camFazendo[camFase.passo as keyof typeof camFazendo]}
+            </span>
+          )}
           {bat?.passo === 'nomear' && <span className={'tag dr ' + (bat.quemMandou.includes(p.id) ? 'pronto' : '')}>{bat.quemMandou.includes(p.id) ? '✓ pronto' : 'escrevendo…'}</span>}
           {adv?.passo === 'chute' && adv.vez === p.id && <span className="tag vez">na vez</span>}
           {isHost && !p.host && (

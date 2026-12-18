@@ -1,4 +1,4 @@
-// Ajudantes dos testes dos modos online de desenho (Desenho, Ao vivo, Telefone sem fio e Monstro em partes): a sala
+// Ajudantes dos testes dos modos online de desenho (Desenho, Ao vivo, Telefone sem fio, Monstro em partes e Camiseta): a sala
 // com várias abas no transporte local, rabiscos no quadro (arrastando o mouse sobre a folha) e a tinta contada no
 // canvas de baixo do Fabric, onde fica o desenho em si.
 import { expect, type BrowserContext, type Page } from '@playwright/test';
@@ -13,9 +13,9 @@ export async function abrir(ctx: BrowserContext, n: number, sala?: string): Prom
 
 /**
  * Sala com os jogadores (o primeiro é o host), já no modo pedido. Ao vivo, Telefone e Monstro são tipos do Desenho:
- * entra pelo Desenho, marca o tipo e desmarca o Tema (o padrão).
+ * entra pelo Desenho, marca o tipo e desmarca o Tema (o padrão). A Camiseta é um modo próprio.
  */
-export async function sala(context: BrowserContext, nomes: string[], modo: 'desenho' | 'aovivo' | 'telefone' | 'partes'): Promise<Page[]> {
+export async function sala(context: BrowserContext, nomes: string[], modo: 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta'): Promise<Page[]> {
   await mockApis(context);
   const host = await abrir(context, 1);
   await host.locator('nav button', { hasText: 'Online' }).click();
@@ -31,7 +31,7 @@ export async function sala(context: BrowserContext, nomes: string[], modo: 'dese
     ps.push(p);
   }
   await expect(host.locator('#onPlayers .chip')).toHaveCount(nomes.length);
-  if (modo === 'desenho') await host.locator('#onLobby [data-modo="desenho"]').click();
+  if (modo === 'desenho' || modo === 'camiseta') await host.locator(`#onLobby [data-modo="${modo}"]`).click();
   else {
     await host.locator('#onLobby [data-modo="desenho"]').click();
     await host.locator(`#onDesTipos [data-tipo="${modo}"]`).click();

@@ -74,6 +74,19 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
         return isNat(x.rodada) && isBool(x.pronto) ? { t: 'pronto', rodada: x.rodada, pronto: x.pronto } : null;
       case 'trocar':
         return isNat(x.vez) && isNat(x.troca) && isBool(x.pedir) ? { t: 'trocar', vez: x.vez, troca: x.troca, pedir: x.pedir } : null;
+      // Camiseta (o host ainda confere tudo de novo: rodada, fase, mistura, cor)
+      case 'camDesenho':
+        return isNat(x.rodada) && isDataImg(x.data) ? { t: 'camDesenho', rodada: x.rodada, data: x.data } : null;
+      case 'camFrase':
+        return isNat(x.rodada) && isStr(x.texto, 400) && x.texto.trim() ? { t: 'camFrase', rodada: x.rodada, texto: x.texto } : null;
+      case 'camPronto':
+        return isNat(x.rodada) && (x.passo === 'desenhar' || x.passo === 'escrever') && isBool(x.pronto)
+          ? { t: 'camPronto', rodada: x.rodada, passo: x.passo, pronto: x.pronto } : null;
+      case 'camMistura':
+        return isNat(x.rodada) && isNat(x.troca) ? { t: 'camMistura', rodada: x.rodada, troca: x.troca } : null;
+      case 'camMontar':
+        return isNat(x.rodada) && isStr(x.desenho, 12) && isStr(x.frase, 12) && isStr(x.cor, 16) && (x.pos === 'cima' || x.pos === 'baixo')
+          ? { t: 'camMontar', rodada: x.rodada, desenho: x.desenho, frase: x.frase, cor: x.cor, pos: x.pos } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -137,7 +150,10 @@ function isCfg(c: unknown): boolean {
     // host de versão anterior não manda os modos de desenho ao vivo
     (c.aovivo === undefined || (isRec(c.aovivo) && isArr(c.aovivo.frs, isText) && isNat(c.aovivo.rodadas) && isNat(c.aovivo.tempo) && isBool(c.aovivo.dicas))) &&
     (c.telefone === undefined || (isRec(c.telefone) && isArr(c.telefone.frs, isText) && isNat(c.telefone.tempoDesenho) && isNat(c.telefone.tempoTexto))) &&
-    (c.partes === undefined || (isRec(c.partes) && isArr(c.partes.frs, isText) && isNat(c.partes.rodadas) && isNat(c.partes.tempo) && isBool(c.partes.aoVivo)));
+    (c.partes === undefined || (isRec(c.partes) && isArr(c.partes.frs, isText) && isNat(c.partes.rodadas) && isNat(c.partes.tempo) && isBool(c.partes.aoVivo))) &&
+    // host de versão anterior à Camiseta não manda `camiseta`
+    (c.camiseta === undefined || (isRec(c.camiseta) && isArr(c.camiseta.frs, isText) && isNat(c.camiseta.rodadas) && isNat(c.camiseta.tempoDesenho) &&
+      isNat(c.camiseta.tempoFrase) && isNat(c.camiseta.tempoMontar) && filtrosOk(c.camiseta)));
 }
 
 /** Pedido de mudança nas franquias customizadas (o host ainda confere tudo de novo ao aplicar). */
@@ -161,6 +177,12 @@ const isChute = (c: unknown): boolean => isRec(c) && isText(c.por) && isText(c.p
 const trocaOk = (t: unknown): boolean => t === undefined || t === null ||
   (isRec(t) && (t.como === 'sozinho' || t.como === 'votacao') && isNat(t.feitas) && isNat(t.max) && isNat(t.pedidos) &&
     isNat(t.podem) && isBool(t.pedi) && isNat(t.vez));
+
+/** Camiseta: uma camiseta na tela (créditos só depois da rodada). */
+const isCamisa = (c: unknown): boolean => isRec(c) && isText(c.id) && isText(c.desenho) && isText(c.frase) && isText(c.cor) &&
+  (c.pos === 'cima' || c.pos === 'baixo') && isBool(c.minha) && (c.vitorias === undefined || isNat(c.vitorias)) &&
+  (c.creditos === null || (isRec(c.creditos) && isText(c.creditos.desenho) && isText(c.creditos.frase) && isText(c.creditos.montou)));
+const isIdeia = (x: unknown): boolean => isRec(x) && (x.alvo === null || isEntry(x.alvo)) && isText(x.texto);
 
 /** O jogo, conferido pelo modo (o que a tela de cada modo usa direto). */
 function isGame(g: unknown): boolean {
@@ -265,6 +287,32 @@ function isGame(g: unknown): boolean {
         isArr(g.cadeias, c => isRec(c) && isText(c.dono) && isEntry(c.alvo) &&
           isArr(c.itens, it => isRec(it) && isText(it.autor) && (it.tipo === 'desenho' || it.tipo === 'texto') && isText(it.texto) && isText(it.chave))) &&
         isRec(g.mostra) && isNat(g.mostra.cadeia) && isNat(g.mostra.item);
+    }
+    case 'camiseta': {
+      const d = g.duelo;
+      const par = (x: unknown, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length === 2 && x.every(ok);
+      const lado = (x: unknown) => x === 0 || x === 1;
+      const r = isRec(d) ? d.resultado : null;
+      const dOk = d === null || (isRec(d) && isNat(d.seq) && isText(d.titulo) && par(d.camisas, isCamisa) && isNat(d.seguidas) && isNat(d.faltam) &&
+        isBool(d.possoVotar) && (d.mine === null || lado(d.mine)) && isNat(d.podem) && isNat(d.votaram) &&
+        (r === null || (isRec(r) && lado(r.w) && par(r.votos, isNat) && ['votos', 'empate', 'sorteio', 'roleta'].includes(r.como as string) &&
+          (r.giro === null || (isRec(r.giro) && isNat(r.giro.id) && par(r.giro.among, lado) && isNat(r.giro.start) && isNat(r.giro.total) && isNum(r.giro.age))) &&
+          (r.quem === null || par(r.quem, q => isArr(q, isText))))));
+      const m = g.mao;
+      const maoOk = m === null || (isRec(m) && isArr(m.desenhos, isText) && isArr(m.frases, f => isRec(f) && isText(f.id) && isText(f.texto)) &&
+        isNat(m.trocas) && isNat(m.maxTrocas) && isBool(m.outra));
+      const id = g.ideias;
+      const ideiasOk = id === null || (isRec(id) && isArr(id.desenho, isIdeia) && isArr(id.frase, isIdeia));
+      return dOk && maoOk && ideiasOk && isNat(g.rodadas) && isNat(g.rodada) &&
+        ['desenhar', 'escrever', 'montar', 'duelo', 'resultado', 'final', 'fim'].includes(g.passo as string) &&
+        isNat(g.tempo) && isNum(g.restante) && isBool(g.relogio) && isBool(g.encerrando) && isBool(g.participo) &&
+        isArr(g.jogam, isText) && isArr(g.prontos, isText) && isNat(g.total) && isNat(g.feitos) &&
+        isNat(g.meusDesenhos) && isNat(g.maxDesenhos) && isArr(g.minhasFrases, isText) && isNat(g.maxFrases) && isNat(g.porJogador) &&
+        isArr(g.minhas, isCamisa) &&
+        isArr(g.campeas, c => isRec(c) && isNat(c.rodada) && (c.desafio === null || isCamisa(c.desafio)) &&
+          (c.sequencia === null || isCamisa(c.sequencia)) && isNat(c.seguidas)) &&
+        isArr(g.galeria, isCamisa) && (g.campea === null || isCamisa(g.campea)) &&
+        isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos));
     }
     case 'partes': {
       const area = (a: unknown) => isRec(a) && isNum(a.x) && isNum(a.y) && isNum(a.w) && isNum(a.h);

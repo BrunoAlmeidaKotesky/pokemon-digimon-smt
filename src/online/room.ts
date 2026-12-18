@@ -1,6 +1,6 @@
 // Sala do modo online: o estado vive no navegador do host e só muda por reduce(estado, ação, ctx).
 // Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now, personagens só de ctx.lists (nada de Math.random, Date ou DOM).
-// Filtro por franquia (Campeonato, Draft, Ranking e Desenho): o reduce troca ctx.lists pelas listas filtradas (filtros.ts),
+// Filtro por franquia (Campeonato, Draft, Ranking, Desenho e Camiseta): o reduce troca ctx.lists pelas listas filtradas (filtros.ts),
 // inclusive na troca de personagem dos modos de desenho (trocas.ts).
 // Cada escolha vira uma votação: quando todos da sala votam (ou o host encerra) ela é apurada; empate vira roleta entre os empatados.
 // No Ranking a votação é da posição do personagem da vez (Vote.pos), não de uma carta.
@@ -16,6 +16,7 @@ import { TEL_PADRAO, startTelefone, telEnviar, telMudou, telNext, telPular, telT
 import { PT_PADRAO, ptMudou, ptNext, ptPronto, ptPular, ptTempo, ptTrocar, startPartes } from './partes';
 import { DES_PADRAO, type DesIO, desChat, desDelegar, desDesenho, desFechar, desMudou, desNext, desPular, desTempo, desTrocar, desVoto, startDesenho } from './desenho';
 import { BAT_PADRAO, type BatIO, batFechar, batGirar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
+import { CAM_PADRAO, type CamIO, camDesenho, camFechar, camFrase, camGirar, camMistura, camMontar, camMudou, camNext, camPronto, camPular, camTempo, camVoto, startCamiseta } from './camiseta';
 import { avisoDoFiltro, ctxComFiltro } from './filtros';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
@@ -41,6 +42,7 @@ export const DEFAULT_CONFIG: OnlineConfig = {
   aovivo: structuredClone(AV_PADRAO),
   telefone: structuredClone(TEL_PADRAO),
   partes: structuredClone(PT_PADRAO),
+  camiseta: structuredClone(CAM_PADRAO),
 };
 
 const LABELS: Record<string, string> = {
@@ -86,6 +88,8 @@ const DRAFT_IO: DraftIO = { openVote: (s, items, extras) => openVote(s, items, e
 const BAT_IO: BatIO = { sortear: (s, ctx, k, list) => pick(s, ctx, k, list, []), label: frLabel };
 /** O mesmo pro Desenho (desenho.ts) e os tipos dele; na troca de personagem, o sorteio evita os nomes pedidos. */
 const DES_IO: DesIO = { sortear: (s, ctx, k, list, evitar = []) => pick(s, ctx, k, list, evitar), label: frLabel };
+/** O mesmo pra Camiseta (camiseta.ts): as ideias de cada um evitam repetir personagem. */
+const CAM_IO: CamIO = DES_IO;
 
 export function createRoom(code: string, host: { id: string; name: string }, cfg: OnlineConfig = DEFAULT_CONFIG): RoomState {
   return {
@@ -139,6 +143,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
         batMudou(s, ctx);
         desMudou(s, ctx, DES_IO);
         mudouDesenhos(s, ctx);
+        camMudou(s, ctx);
       }
       return id !== null;
     }
@@ -153,12 +158,14 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       batMudou(s, ctx);
       desMudou(s, ctx, DES_IO);
       mudouDesenhos(s, ctx);
+      camMudou(s, ctx);
       return true;
     }
     case 'leave': {
-      // no meio de um Desenho, sair conta como cair: o lugar, os pontos e a vez ficam, e a pessoa volta pelo apelido
+      // no meio de um Desenho ou de uma Camiseta, sair conta como cair: o lugar, os pontos, a vez, os desenhos e as
+      // frases ficam, e a pessoa volta pelo apelido
       const p = s.players.find(x => x.id === a.id);
-      if (s.phase === 'play' && s.game?.mode === 'desenho' && p && !p.host) {
+      if (s.phase === 'play' && (s.game?.mode === 'desenho' || s.game?.mode === 'camiseta') && p && !p.host) {
         return p.online ? apply(s, { type: 'online', id: a.id, online: false }, ctx, cru) : false;
       }
       return remove(s, a.id, ctx);
@@ -181,14 +188,17 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       return true;
     case 'vote':
       if (s.game?.mode === 'batizado') return batVoto(s, a, ctx);
+      if (s.game?.mode === 'camiseta') return camVoto(s, a, ctx);
       return vote(s, a.id, a.seq, a.idx, ctx);
     case 'close':
       if (s.game?.mode === 'batizado') return batFechar(s, ctx);
       if (s.game?.mode === 'desenho') return desFechar(s, ctx);
+      if (s.game?.mode === 'camiseta') return camFechar(s, ctx);
       if (!isOpen(s)) return false;
       tally(s, ctx);
       return true;
     case 'spin':
+      if (s.game?.mode === 'camiseta') return camGirar(s, ctx);
       return s.game?.mode === 'batizado' ? batGirar(s, ctx) : hostSpin(s, ctx);
     case 'next':
       return next(s, ctx);
@@ -200,6 +210,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       if (s.game?.mode === 'aovivo') return avPular(s, ctx, DES_IO);
       if (s.game?.mode === 'telefone') return telPular(s, ctx);
       if (s.game?.mode === 'partes') return ptPular(s, ctx);
+      if (s.game?.mode === 'camiseta') return camPular(s, ctx);
       return s.game?.mode === 'adivinha' ? advRevelar(s) : draftSkip(s, ctx, DRAFT_IO);
     case 'chute':
       return advChute(s, a, ctx);
@@ -208,6 +219,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       if (s.game?.mode === 'aovivo') return avTempo(s, ctx, DES_IO);
       if (s.game?.mode === 'telefone') return telTempo(s, ctx);
       if (s.game?.mode === 'partes') return ptTempo(s, ctx);
+      if (s.game?.mode === 'camiseta') return camTempo(s, ctx);
       return s.game?.mode === 'batizado' ? batTempo(s, ctx) : advTempo(s, ctx);
     case 'nome':
       return batNome(s, a, ctx);
@@ -231,6 +243,17 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       if (s.game?.mode === 'aovivo') return avTrocar(s, a, ctx, DES_IO);
       if (s.game?.mode === 'telefone') return telTrocar(s, a, ctx, DES_IO);
       return s.game?.mode === 'partes' ? ptTrocar(s, a, ctx, DES_IO) : false;
+    // Camiseta
+    case 'camDesenho':
+      return camDesenho(s, a);
+    case 'camFrase':
+      return camFrase(s, a);
+    case 'camPronto':
+      return camPronto(s, a, ctx);
+    case 'camMistura':
+      return camMistura(s, a, ctx);
+    case 'camMontar':
+      return camMontar(s, a, ctx);
     default:
       return false;
   }
@@ -268,6 +291,7 @@ function remove(s: RoomState, id: string, ctx: Ctx): boolean {
   batMudou(s, ctx);
   desMudou(s, ctx, DES_IO);
   mudouDesenhos(s, ctx);
+  camMudou(s, ctx);
   return true;
 }
 
@@ -334,6 +358,7 @@ function start(s: RoomState, ctx: Ctx): boolean {
   if (cfg.mode === 'aovivo') return startAoVivo(s, ctx, DES_IO);
   if (cfg.mode === 'telefone') return startTelefone(s, ctx, DES_IO);
   if (cfg.mode === 'partes') return startPartes(s, ctx, DES_IO);
+  if (cfg.mode === 'camiseta') return startCamiseta(s, ctx, CAM_IO);
   if (cfg.mode === 'draft') {
     const frs: unknown[] = Array.isArray(cfg.draft?.frs) ? cfg.draft.frs : [];
     if (!frs.length) return notice(s, 'Escolha pelo menos uma franquia.');
@@ -404,6 +429,7 @@ function next(s: RoomState, ctx: Ctx): boolean {
   if (g?.mode === 'aovivo') return avPular(s, ctx, DES_IO);
   if (g?.mode === 'telefone') return telNext(s);
   if (g?.mode === 'partes') return ptNext(s, ctx, DES_IO);
+  if (g?.mode === 'camiseta') return camNext(s, ctx, CAM_IO);
   const v = s.vote;
   if (s.phase !== 'play' || !g || !v || !v.result) return false;
   if (g.mode === 'draft') return draftNext(s, ctx, DRAFT_IO);

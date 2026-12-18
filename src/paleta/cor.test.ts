@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distancia, hashTexto, hexParaLab, hexParaRgb, labParaHex, lch, nomeDaCor, rgbParaHex, rgbParaLab } from './cor';
+import { distancia, hexParaLab, hexParaRgb, labParaHex, lch, nomeDaCor, rgbParaHex, rgbParaLab } from './cor';
 
 describe('cor: conversões', () => {
   it('hex ↔ rgb, com e sem #, maiúscula e forma curta; inválido = null', () => {
@@ -58,12 +58,5 @@ describe('cor: distância e nomes', () => {
     expect(nomeDaCor(hexParaLab('#1f6fd1'))).toBe('azul');
     expect(nomeDaCor(hexParaLab('#7a1fa8'))).toBe('roxo');
     expect(nomeDaCor(hexParaLab('#7b4a2a'))).toBe('marrom');
-  });
-
-  it('hash do endereço: 8 dígitos, fixo e diferente pra endereços diferentes', () => {
-    expect(hashTexto('https://a/1.png')).toMatch(/^[0-9a-f]{8}$/);
-    expect(hashTexto('https://a/1.png')).toBe(hashTexto('https://a/1.png'));
-    expect(hashTexto('https://a/1.png')).not.toBe(hashTexto('https://a/2.png'));
-    expect(hashTexto('')).toBe('811c9dc5');
   });
 });

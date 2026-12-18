@@ -1,13 +1,13 @@
-// Filtro por franquia na sala online (gerações do Pokémon, partes do JoJo...): Campeonato, Draft, Ranking e Desenho
-// guardam o filtro na configuração do modo (`filtros`, opcional: configuração antiga não tem). O host aplica o filtro
-// em todo sorteio do modo trocando as listas do ctx pelas filtradas (inclusive nas partidas de Ao vivo, Telefone sem fio
-// e Monstro em partes do Desenho, que sorteiam com a configuração do Desenho). Lógica pura.
+// Filtro por franquia na sala online (gerações do Pokémon, partes do JoJo...): Campeonato, Draft, Ranking, Desenho e
+// Camiseta (nas ideias) guardam o filtro na configuração do modo (`filtros`, opcional: configuração antiga não tem). O
+// host aplica o filtro em todo sorteio do modo trocando as listas do ctx pelas filtradas (inclusive nas partidas de Ao
+// vivo, Telefone sem fio e Monstro em partes do Desenho, que sorteiam com a configuração do Desenho). Lógica pura.
 import { limparFiltros, type Filtros } from '../filtros/facetas';
 import { listasComFiltro, problemaDoFiltro } from '../filtros/listas';
 import type { Ctx, OnlineConfig, OnlineMode } from './types';
 
 /** Modos da sala que têm filtro por franquia. */
-export const MODOS_COM_FILTRO = ['cup', 'draft', 'rank', 'desenho'] as const;
+export const MODOS_COM_FILTRO = ['cup', 'draft', 'rank', 'desenho', 'camiseta'] as const;
 type ModoComFiltro = (typeof MODOS_COM_FILTRO)[number];
 const temFiltro = (m: OnlineMode): m is ModoComFiltro => (MODOS_COM_FILTRO as readonly string[]).includes(m);
 

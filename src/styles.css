@@ -33,6 +33,8 @@ nav button:focus-visible{outline:2px solid var(--fg);outline-offset:-3px}
 nav.mais-dir{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)}
 nav.mais-esq{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent)}
 nav.mais-esq.mais-dir{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+/* tela larga: as abas quebram em linhas, todas à vista e fáceis de clicar; a faixa que rola de lado é só do celular */
+@media (min-width:641px){nav{flex-wrap:wrap;overflow-x:visible}nav button{padding:10px 7px}nav.mais-dir,nav.mais-esq,nav.mais-esq.mais-dir{-webkit-mask-image:none;mask-image:none}}
 button,select{font:inherit;color:inherit}
 button{touch-action:manipulation}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distancia, hexParaLab, hexParaRgb } from './cor';
-import { DISTINCAO, K_RESUMO, agrupar, codificar, decodificar, paletaDe, pesosDoFundo, resumir, tamanhoAmostra, type Amostra, type Resumo } from './extrair';
+import { DISTINCAO, K_RESUMO, agrupar, paletaComGrupos, paletaDe, pesosDoFundo, resumir, tamanhoAmostra, type Amostra, type Resumo } from './extrair';
 
 type Px = [number, number, number, number];
 /** Imagem sintética w×h: cada pixel vem de `px(x, y)` (RGBA). */
@@ -123,7 +123,7 @@ describe('extrair: resumo e paleta', () => {
     expect(resumir(imagem(8, 8, () => TRANSP)).resumo).toEqual([]);
   });
 
-  it('o mesmo resultado sempre (semente fixa): o arquivo pré-calculado e o navegador concordam', () => {
+  it('o mesmo resultado sempre (semente fixa)', () => {
     const a = imagem(40, 40, (x, y) => [(x * 37 + y * 11) % 256, (x * y) % 256, (y * 23) % 256, 255]);
     expect(resumir(a)).toEqual(resumir(a));
   });
@@ -136,16 +136,25 @@ describe('extrair: resumo e paleta', () => {
   });
 });
 
-describe('extrair: arquivo pré-calculado', () => {
-  it('codificar e decodificar: hash, cores e pesos (em milésimos) voltam', () => {
-    const resumo: Resumo = [{ hex: '#d6302a', w: 0.5 }, { hex: '#1f6fd1', w: 0.3 }, { hex: '#f5d142', w: 0.2 }];
-    const txt = codificar('0123abcd', resumo);
-    expect(txt).toBe('0123abcd|d6302a:500,1f6fd1:300,f5d142:200');
-    expect(decodificar(txt)).toEqual({ hash: '0123abcd', resumo });
+describe('extrair: grupos (de qual cor da paleta é cada cor do resumo)', () => {
+  it('cada cor do resumo aponta pra cor da paleta em que foi juntada; a mancha, pra mais perto', () => {
+    const resumo: Resumo = [
+      { hex: '#f5d142', w: 0.45 }, { hex: '#c9a227', w: 0.3 }, // amarelo e a sombra: juntam
+      { hex: '#1a1a1a', w: 0.15 }, { hex: '#e3242b', w: 0.095 },
+      { hex: '#ff2a30', w: 0.005 }, // mancha (menos de 1%): fica de fora da conta, mas vai pro vermelho
+    ];
+    const { paleta, grupo } = paletaComGrupos(resumo, 3);
+    expect(paleta).toEqual(paletaDe(resumo, 3));
+    expect(paleta).toHaveLength(3);
+    const de = (hex: string) => paleta.findIndex(c => c.hex === perto(paleta, hex).hex);
+    expect(grupo).toEqual([de('#e0b935'), de('#e0b935'), de('#1a1a1a'), de('#e3242b'), de('#e3242b')]);
+    // a paleta continua da que mais ocupa área pra que menos ocupa
+    expect(grupo[0]).toBe(0);
   });
 
-  it('peso minúsculo vira 1 milésimo (não some); texto estragado = null', () => {
-    expect(codificar('0123abcd', [{ hex: '#000000', w: 0.0001 }])).toBe('0123abcd|000000:1');
-    for (const ruim of ['', 'xyz', '0123abcd|', '0123abcd|gg0000:10', '0123abc|000000:10', '0123abcd|000000:0']) expect(decodificar(ruim)).toBeNull();
+  it('cores quase iguais juntas abaixo de n também ficam no mesmo grupo', () => {
+    const { paleta, grupo } = paletaComGrupos([{ hex: '#808080', w: 0.4 }, { hex: '#828282', w: 0.3 }, { hex: '#2244aa', w: 0.3 }], 4);
+    expect(paleta).toHaveLength(2);
+    expect(grupo).toEqual([0, 0, 1]);
   });
 });

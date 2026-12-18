@@ -23,6 +23,7 @@ import { PT_GRACA_MS } from './partes';
 import { QuadroGuardado, emLotes, type OpQuadro } from './ops';
 import { esquecerTracos, limparTracos, receberTracos } from './tracos';
 import { filtroDaSala, limparFiltrosDaConfig } from './filtros';
+import { CAM_GRACA_MS, PARTIDA_CAM, camImagensPara, camUltimoDesenho } from './camiseta';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
 
 // ---------- parâmetros da página ----------
@@ -344,12 +345,49 @@ function mandarImagensTel() {
   mandar(room.hostId, lista => guardarArtes(lote, lista));
 }
 
+// ---------- Camiseta: cada um recebe só as imagens que precisa ver (a mistura dele, o duelo, a galeria) ----------
+/** imagem de cada desenho guardado, pela chave ("d1", "d2"...) */
+const imagensCam = new Map<string, string>();
+/** imagens já mandadas a cada jogador (pra não repetir; quem volta recebe de novo) */
+const camMandadas = new Map<string, Set<string>>();
+/** Um desenho guardado: a sala conta (e dá a chave); a imagem fica aqui se a sala aceitou. */
+function receberCamDesenho(pid: string, rodada: number, data: string) {
+  if (!room) return;
+  const antes = room;
+  room = reduce(room, { type: 'camDesenho', id: pid, rodada }, ctx());
+  if (room === antes) return;
+  const chave = camUltimoDesenho(room, pid);
+  if (chave) imagensCam.set(chave, data);
+  broadcast();
+}
+function mandarImagensCam() {
+  if (!room || room.game?.mode !== 'camiseta') return;
+  const sala = room;
+  const mandar = (pid: string, entregar: (lista: { chave: string; data: string }[]) => void) => {
+    const ja = camMandadas.get(pid) ?? new Set<string>();
+    const novas = camImagensPara(sala, pid).filter(k => imagensCam.has(k) && !ja.has(k));
+    if (!novas.length) return;
+    novas.forEach(k => ja.add(k));
+    camMandadas.set(pid, ja);
+    const lista = novas.map(k => ({ chave: k, data: imagensCam.get(k) as string }));
+    // a mensagem 'desenhos' leva no máximo 32 imagens: na galeria do fim, vai em lotes
+    for (let i = 0; i < lista.length; i += 30) entregar(lista.slice(i, i + 30));
+  };
+  for (const [pid, link] of links) mandar(pid, lista => send(link, { t: 'desenhos', partida: PARTIDA_CAM, lista }));
+  mandar(room.hostId, lista => guardarArtes(PARTIDA_CAM, lista));
+}
+function limparCamiseta() {
+  imagensCam.clear();
+  camMandadas.clear();
+}
+
 function broadcast() {
   if (!room) return;
   marcarRevelacao();
   mandarDesenhos();
   revelarTracos();
   mandarImagensTel();
+  mandarImagensCam();
   const now = Date.now();
   for (const [pid, link] of links) send(link, { t: 'state', view: viewFor(room, pid, now) });
   online.view = viewFor(room, room.hostId, now);
@@ -421,6 +459,8 @@ function acceptLink(link: Link) {
       // Ao vivo e Monstro: o quadro da vez e os monstros montados; Telefone: as imagens de novo
       mandarQuadrosPraQuemEntra(link, pid);
       telMandadas.delete(pid);
+      // Camiseta: o aparelho esquece as imagens no 'welcome'; as que ele precisa vão de novo
+      camMandadas.delete(pid);
       dispatch({ type: 'join', id: pid, name });
       return;
     }
@@ -437,6 +477,11 @@ function acceptLink(link: Link) {
     else if (msg.t === 'telefone') receberTelefone(pid, msg.etapa, msg.texto, msg.data, msg.troca);
     else if (msg.t === 'pronto') dispatch({ type: 'pronto', id: pid, rodada: msg.rodada, pronto: msg.pronto });
     else if (msg.t === 'trocar') dispatch({ type: 'trocar', id: pid, vez: msg.vez, troca: msg.troca, pedir: msg.pedir });
+    else if (msg.t === 'camDesenho') receberCamDesenho(pid, msg.rodada, msg.data);
+    else if (msg.t === 'camFrase') dispatch({ type: 'camFrase', id: pid, rodada: msg.rodada, texto: msg.texto });
+    else if (msg.t === 'camPronto') dispatch({ type: 'camPronto', id: pid, rodada: msg.rodada, passo: msg.passo, pronto: msg.pronto });
+    else if (msg.t === 'camMistura') dispatch({ type: 'camMistura', id: pid, rodada: msg.rodada, troca: msg.troca });
+    else if (msg.t === 'camMontar') dispatch({ type: 'camMontar', id: pid, rodada: msg.rodada, desenho: msg.desenho, frase: msg.frase, cor: msg.cor, pos: msg.pos });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -490,6 +535,8 @@ export async function hostRoom(name: string) {
     const g = room?.game;
     if (g?.mode === 'adivinha' && g.passo === 'chute' && g.vez && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'batizado' && g.passo === 'nomear' && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
+    if (g?.mode === 'camiseta' && (g.passo === 'desenhar' || g.passo === 'escrever' || g.passo === 'montar') && g.prazo > 0 &&
+      Date.now() >= g.prazo + CAM_GRACA_MS) dispatch({ type: 'tempo' });
     // Ao vivo, Telefone e Monstro: sozinhos ou dentro do Desenho
     const sub = jogoAtual();
     if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
@@ -534,13 +581,14 @@ export const host = {
     if (room) await pedirCatalogos(Object.keys(filtroDaSala(room.cfg).filtros));
     // Desenho: as imagens do jogo anterior não valem mais
     if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); limparDesenhosAoVivo(); }
+    if (room?.cfg.mode === 'camiseta') { limparCamiseta(); limparArtes(); }
     if (room && ['aovivo', 'telefone', 'partes'].includes(room.cfg.mode)) limparDesenhosAoVivo();
     dispatch({ type: 'start' });
   },
   lobby: () => {
     dispatch({ type: 'lobby' });
     // o host também: o que ficou do jogo que acabou não vale no próximo
-    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo();
+    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo(); limparCamiseta();
   },
   close: () => dispatch({ type: 'close' }),
   spin: () => dispatch({ type: 'spin' }),
@@ -560,7 +608,7 @@ function endHost() {
   setTimeout(() => { ep?.close(); }, 150);
   links.clear(); lastSeen.clear(); tokens.clear();
   artesHost.clear(); pacotes.clear(); limparArtes();
-  limparDesenhosAoVivo();
+  limparDesenhosAoVivo(); limparCamiseta();
   if (hostTimer) clearInterval(hostTimer);
   if (advTimer) clearInterval(advTimer);
   hostTimer = null; advTimer = null; endpoint = null; room = null;
@@ -764,6 +812,31 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'chat', id: room.hostId, texto });
     else clientSend({ t: 'chat', texto });
   },
+  /** Camiseta: guardei um desenho (data URL) */
+  camDesenho: (rodada: number, data: string) => {
+    if (online.stage === 'host' && room) receberCamDesenho(room.hostId, rodada, data);
+    else clientSend({ t: 'camDesenho', rodada, data });
+  },
+  /** Camiseta: escrevi uma frase */
+  camFrase: (rodada: number, texto: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'camFrase', id: room.hostId, rodada, texto });
+    else clientSend({ t: 'camFrase', rodada, texto });
+  },
+  /** Camiseta: terminei (ou voltei a mexer) na fase de desenhar ou de escrever */
+  camPronto: (rodada: number, passo: 'desenhar' | 'escrever', pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'camPronto', id: room.hostId, rodada, passo, pronto });
+    else clientSend({ t: 'camPronto', rodada, passo, pronto });
+  },
+  /** Camiseta: outra mistura (`troca` = quantas eu já tinha pedido, da visão) */
+  camMistura: (rodada: number, troca: number) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'camMistura', id: room.hostId, rodada, troca });
+    else clientSend({ t: 'camMistura', rodada, troca });
+  },
+  /** Camiseta: estampei uma camiseta */
+  camMontar: (rodada: number, c: { desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' }) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'camMontar', id: room.hostId, rodada, ...c });
+    else clientSend({ t: 'camMontar', rodada, ...c });
+  },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
@@ -802,6 +875,14 @@ setOnlineKey(e => {
   const g = v?.game;
   // Adivinha e os modos de desenho: o teclado é do campo de chute, do quadro e do chat
   if (g?.mode === 'adivinha' || g?.mode === 'desenho' || g?.mode === 'aovivo' || g?.mode === 'telefone' || g?.mode === 'partes') return;
+  // Camiseta: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do quadro e
+  // dos campos
+  if (g?.mode === 'camiseta') {
+    const d = g.duelo;
+    if (d && !d.resultado && d.possoVotar && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
+    if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();
+    return;
+  }
   // Batizado: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do campo do nome
   if (g?.mode === 'batizado') {
     const d = g.duelo;

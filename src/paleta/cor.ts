@@ -1,7 +1,6 @@
-// Contas de cor do modo Paleta, sem React nem navegador (o paleta.mjs usa as mesmas no Node).
+// Contas de cor do modo Paleta, sem React nem navegador.
 // A distância é medida no OKLab (Björn Ottosson, 2020; o mesmo do CSS Color 4): uma escala perceptual, em que a mesma
 // distância parece a mesma diferença em qualquer cor, ao contrário do RGB puro. ΔE de 0,02 já é perceptível lado a lado.
-// Os imports levam ".ts" pra este arquivo e os vizinhos rodarem direto no Node (paleta.mjs), sem o Vite.
 
 export type Rgb = readonly [r: number, g: number, b: number];
 /** OKLab: L (0 = preto, 1 = branco), a (verde → vermelho), b (azul → amarelo). */
@@ -81,12 +80,3 @@ export function nomeDaCor(lab: Lab): string {
   return 'roxo';
 }
 
-/** FNV-1a de 32 bits em 8 dígitos hexadecimais: marca de qual imagem saiu uma paleta pré-calculada. */
-export function hashTexto(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
-}

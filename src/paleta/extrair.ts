@@ -1,11 +1,11 @@
-// Paleta real de uma imagem, sem navegador: quem lê os pixels é a tela (canvas) ou o paleta.mjs (sharp).
+// Paleta real de uma imagem, sem navegador: quem lê os pixels é a tela (canvas, em fonte.ts).
 //   1. Tira o fundo: transparente (render sem fundo) ou, sem transparência, a cor da borda (branco, cinza, qualquer
 //      fundo liso), apagada por inundação a partir da borda. Arte com cenário (splash, carta) fica inteira, com mais
 //      peso no meio, onde o personagem costuma estar.
 //   2. Agrupa as cores (k-means no OKLab, com pesos) num resumo de até 12 cores, cada uma com a fração da área.
 //   3. paletaDe(resumo, n) junta o resumo nas n cores principais: tira as manchas pequenas (contorno, brilho, serrilhado)
 //      e junta as cores mais parecidas entre si até sobrarem n (ou menos, se o resto for quase igual).
-// O resumo é o que vai pros arquivos pré-calculados (public/paleta/); as n cores saem na hora, com o mesmo código.
+// O resumo também diz de qual região é cada pixel na hora de recolorir (paletaComGrupos e regioes.ts).
 // Os números (12 cores, 1%, ALFA, PESO_L) foram escolhidos olhando ~20 imagens reais de franquias diferentes
 // (Pikachu: amarelo, marrom, preto e, com 5, o vermelho da bochecha; Lapras: o casco cinza separado do azul).
 import { distancia, hexParaLab, labParaHex, rgbParaLab, type Lab } from './cor.ts';
@@ -186,10 +186,17 @@ export function agrupar(pts: readonly Lab[], ws: readonly number[], k: number, s
  * as duas mais parecidas (custo de juntar(): média com peso, no OKLab) até sobrarem `n`, e depois as que ainda
  * estiverem a menos de DISTINCAO uma da outra (pode sobrar menos que `n`, nunca menos que 2 se houver 2).
  */
-export function paletaDe(resumo: Resumo, n: number): Resumo {
-  const todas = [...resumo].sort((x, y) => y.w - x.w);
+export const paletaDe = (resumo: Resumo, n: number): Resumo => paletaComGrupos(resumo, n).paleta;
+
+/**
+ * paletaDe() e em qual cor da paleta cada cor do resumo foi parar (`grupo[i]` = índice na paleta da cor `resumo[i]`):
+ * é isso que diz de qual região é cada pixel na hora de recolorir (regioes.ts). Mancha que ficou de fora vai pra cor
+ * da paleta mais perto dela.
+ */
+export function paletaComGrupos(resumo: Resumo, n: number): { paleta: Resumo; grupo: number[] } {
+  const todas = resumo.map((c, i) => ({ ...c, i })).sort((x, y) => y.w - x.w);
   const grandes = todas.filter(c => c.w >= PESO_MINIMO);
-  let cs = (grandes.length >= n ? grandes : todas.slice(0, n)).map(c => ({ lab: hexParaLab(c.hex), w: c.w }));
+  let cs = (grandes.length >= n ? grandes : todas.slice(0, n)).map(c => ({ lab: hexParaLab(c.hex), w: c.w, membros: [c.i] }));
   type C = (typeof cs)[number];
   /** custo de juntar duas cores: claridade pela metade, vezes o peso da menor elevado a ALFA */
   const juntar = (a: C, b: C) =>
@@ -210,27 +217,20 @@ export function paletaDe(resumo: Resumo, n: number): Resumo {
     const a = cs[bi]!, b = cs[bj]!, w = a.w + b.w;
     const lab: Lab = [(a.lab[0] * a.w + b.lab[0] * b.w) / w, (a.lab[1] * a.w + b.lab[1] * b.w) / w, (a.lab[2] * a.w + b.lab[2] * b.w) / w];
     cs = cs.filter((_, i) => i !== bi && i !== bj);
-    cs.push({ lab, w });
+    cs.push({ lab, w, membros: [...a.membros, ...b.membros] });
   }
   const total = cs.reduce((s, c) => s + c.w, 0) || 1;
-  return cs.map(c => ({ hex: labParaHex(c.lab), w: c.w / total })).sort((x, y) => y.w - x.w);
+  const finais = cs.map(c => ({ hex: labParaHex(c.lab), w: c.w / total, lab: c.lab, membros: c.membros })).sort((x, y) => y.w - x.w);
+  const grupo = resumo.map(() => -1);
+  finais.forEach((c, g) => { for (const i of c.membros) grupo[i] = g; });
+  // as manchas que ficaram de fora: a cor da paleta mais perto
+  resumo.forEach((c, i) => {
+    if (grupo[i] !== -1 || !finais.length) return;
+    const lab = hexParaLab(c.hex);
+    let g = 0, dm = Infinity;
+    finais.forEach((f, j) => { const d = distancia(lab, f.lab); if (d < dm) { dm = d; g = j; } });
+    grupo[i] = g;
+  });
+  return { paleta: finais.map(c => ({ hex: c.hex, w: c.w })), grupo };
 }
 
-/** Resumo em texto compacto pros arquivos pré-calculados: "hash|rrggbb:peso,..." (peso em milésimos da área). */
-export function codificar(hash: string, resumo: Resumo): string {
-  return hash + '|' + resumo.map(c => c.hex.slice(1) + ':' + Math.max(1, Math.round(c.w * 1000))).join(',');
-}
-
-/** Lê o texto de codificar(); texto estragado = null. Os pesos voltam a somar 1. */
-export function decodificar(s: string): { hash: string; resumo: Resumo } | null {
-  const m = /^([0-9a-f]{8})\|(.+)$/.exec(s);
-  if (!m) return null;
-  const cores: Resumo = [];
-  for (const p of m[2]!.split(',')) {
-    const x = /^([0-9a-f]{6}):(\d+)$/.exec(p);
-    if (!x) return null;
-    cores.push({ hex: '#' + x[1], w: +x[2]! });
-  }
-  const tot = cores.reduce((s, c) => s + c.w, 0);
-  return tot > 0 ? { hash: m[1]!, resumo: cores.map(c => ({ hex: c.hex, w: c.w / tot })).sort((x, y) => y.w - x.w) } : null;
-}
