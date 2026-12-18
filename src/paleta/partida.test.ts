@@ -4,9 +4,13 @@ import {
   configPadrao, encerrar, esconder, media, notas, novaPartida, novaRodada, proxima, responder, rodadaAtual, temProxima, total,
 } from './partida';
 import { chaveRecorde, lerSalvo, registrarPartida, vazio } from './placar';
+import { regioesDe } from './regioes';
 
 const alvo = (name: string): Entry => ({ name, img: `https://x/${name}.png`, fr: 'pokemon' });
-const rodada = (name: string) => novaRodada(alvo(name), `https://x/${name}.png`, [{ hex: '#d6302a', w: 0.6 }, { hex: '#1f6fd1', w: 0.4 }], true);
+const REAL = [{ hex: '#d6302a', w: 0.6 }, { hex: '#1f6fd1', w: 0.4 }];
+/** figura de 2 pixels, um de cada região */
+const MAPA = regioesDe({ w: 2, h: 1, cor: Uint8Array.from([0, 1]), luz: Uint8Array.from([128, 128]), alfa: Uint8Array.from([255, 255]) }, [0, 1], REAL);
+const rodada = (name: string) => novaRodada(alvo(name), `https://x/${name}.png`, REAL, MAPA);
 const cfg = { ...configPadrao(['pokemon']), rodadas: 2, cores: 3, olhar: 5 };
 
 describe('partida', () => {
@@ -17,10 +21,13 @@ describe('partida', () => {
     expect(responder(p, ['#d6302a', '#1f6fd1'])).toBe(p);
     p = esconder(p);
     expect(p.fase).toBe('montando');
-    p = responder(p, ['#1f6fd1', '#d6302a']);
+    // casa i = região i: as cores certas na ordem trocada valem pouco
+    expect(rodadaAtual(responder(p, ['#1f6fd1', '#d6302a'])).nota).toBeLessThan(1);
+    p = responder(p, ['#d6302a', '#1f6fd1']);
     expect(p.fase).toBe('resultado');
     expect(rodadaAtual(p).nota).toBe(10);
-    expect(rodadaAtual(p).pares!.map(x => x.chute)).toEqual([1, 0]);
+    expect(rodadaAtual(p).pares!.map(x => x.nota)).toEqual([10, 10]);
+    expect(rodadaAtual(p).mapa).toBe(MAPA);
     expect(temProxima(p)).toBe(true);
     // encerrar só depois da última
     expect(encerrar(p)).toBe(p);

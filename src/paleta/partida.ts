@@ -1,8 +1,9 @@
 // Uma partida do modo Paleta, sem navegador: configuração, rodadas, resposta e soma. O sorteio e a leitura da imagem
-// ficam em jogo.ts; aqui só entram personagens que já têm a paleta real.
+// ficam em jogo.ts; aqui só entram personagens que já têm a paleta real e o mapa das regiões.
 import type { Entry } from '../types';
 import type { Resumo } from './extrair.ts';
-import { notaDaRodada, parear, type Par } from './nota.ts';
+import { comparar, notaDaRodada, type Par } from './nota.ts';
+import type { MapaRegioes } from './regioes.ts';
 
 export const RODADAS = [3, 5, 10] as const;
 export const CORES = [3, 4, 5] as const;
@@ -26,12 +27,13 @@ export interface Rodada {
   alvo: Entry;
   /** endereço da imagem pra mostrar (já resolvido) */
   img: string;
-  /** a imagem foi lida no aparelho (carregar com crossOrigin pra usar o mesmo pedido) */
-  cors: boolean;
-  /** paleta real, da cor que mais ocupa área pra que menos ocupa */
+  /** paleta real, da cor que mais ocupa área pra que menos ocupa: a cor `i` é a da região `i` (e da casa `i`) */
   real: Resumo;
+  /** de qual região é cada pixel da figura (pra recolorir) */
+  mapa: MapaRegioes;
+  /** a cor que a pessoa pôs em cada casa (casa `i` = região `i`) */
   chute: string[] | null;
-  /** um par por cor real, na ordem da paleta real */
+  /** uma comparação por região, na ordem da paleta real */
   pares: Par[] | null;
   nota: number | null;
 }
@@ -48,19 +50,19 @@ export interface Partida {
 /** Partida nova com a primeira rodada já pronta (olhando). */
 export const novaPartida = (cfg: Config, r: Rodada): Partida => ({ cfg: { ...cfg, frs: [...cfg.frs] }, rodadas: [r], fase: 'olhando', fim: false });
 export const rodadaAtual = (p: Partida): Rodada => p.rodadas[p.rodadas.length - 1]!;
-/** Monta a rodada de um personagem com a paleta real. */
-export const novaRodada = (alvo: Entry, img: string, real: Resumo, cors: boolean): Rodada => ({ alvo, img, cors, real, chute: null, pares: null, nota: null });
+/** Monta a rodada de um personagem com a paleta real e o mapa das regiões. */
+export const novaRodada = (alvo: Entry, img: string, real: Resumo, mapa: MapaRegioes): Rodada => ({ alvo, img, real, mapa, chute: null, pares: null, nota: null });
 
 /** A imagem sumiu: hora de montar as cores. */
 export function esconder(p: Partida): Partida {
   return p.fase === 'olhando' ? { ...p, fase: 'montando' } : p;
 }
 
-/** Manda as cores montadas: pareia com a real e dá a nota da rodada. Fora da fase de montar, nada muda. */
+/** Manda as cores montadas: compara cada casa com a cor real da região dela e dá a nota. Fora da fase de montar, nada muda. */
 export function responder(p: Partida, chute: readonly string[]): Partida {
   if (p.fase !== 'montando' || p.fim) return p;
   const r = rodadaAtual(p);
-  const pares = parear(r.real.map(c => c.hex), chute);
+  const pares = comparar(r.real.map(c => c.hex), chute);
   const nova: Rodada = { ...r, chute: [...chute], pares, nota: notaDaRodada(pares) };
   return { ...p, rodadas: [...p.rodadas.slice(0, -1), nova], fase: 'resultado' };
 }

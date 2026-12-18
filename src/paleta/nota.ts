@@ -1,6 +1,5 @@
-// Nota do modo Paleta: cada cor da paleta real é pareada com uma das cores montadas (o melhor pareamento, testando
-// todas as permutações: são no máximo 5 cores, 120 jeitos) e ganha de 0 a 10 pela distância no OKLab. A nota da
-// rodada é a média das cores.
+// Nota do modo Paleta: cada casa é uma região da figura (uma cor real), e a cor montada nela ganha de 0 a 10 pela
+// distância até a cor real da região, no OKLab. A nota da rodada é a média das regiões.
 import { distancia, hexParaLab, lch, nomeDaCor, type Lab } from './cor.ts';
 
 /** Nota 10 a uma distância 0; a curva cai devagar no começo e rápido depois (ver notaDaCor). */
@@ -15,43 +14,26 @@ export function notaDaCor(d: number): number {
   return 10 * Math.exp(-((Math.max(0, d) / ESCALA) ** CURVA));
 }
 
-/** Uma cor da paleta real e a que ficou pareada com ela. */
+/** Uma região: a distância entre a cor real dela e a que a pessoa pôs na casa dela, e a nota (0 a 10). */
 export interface Par {
-  /** índice na paleta real */
-  real: number;
-  /** índice nas cores montadas */
-  chute: number;
   d: number;
   nota: number;
 }
 
-/** Todas as permutações de 0..n-1 (n pequeno). */
-function permutacoes(n: number): number[][] {
-  if (n <= 0) return [[]];
-  const out: number[][] = [];
-  for (const p of permutacoes(n - 1)) for (let i = 0; i <= p.length; i++) out.push([...p.slice(0, i), n - 1, ...p.slice(i)]);
-  return out;
-}
-
 /**
- * O pareamento que dá a maior soma de notas entre a paleta real e as cores montadas (mesmo tamanho). Devolve um par
- * por cor real, na ordem da paleta real. Empate: a primeira permutação achada (resultado fixo pra mesma entrada).
+ * Compara casa com região: a casa `i` é a região `i` da figura, então a cor montada `i` vale contra a cor real `i`
+ * (sem pareamento: pôr a cor certa na parte errada não vale). Casa que faltar ganha 0.
  */
-export function parear(real: readonly string[], chute: readonly string[]): Par[] {
-  const n = Math.min(real.length, chute.length);
-  const lr = real.slice(0, n).map(hexParaLab), lc = chute.slice(0, n).map(hexParaLab);
-  const d = lr.map(a => lc.map(b => distancia(a, b)));
-  const nt = d.map(l => l.map(notaDaCor));
-  let melhor: number[] = [], soma = -1;
-  for (const p of permutacoes(n)) {
-    let s = 0;
-    for (let i = 0; i < n; i++) s += nt[i]![p[i]!]!;
-    if (s > soma + 1e-9) { soma = s; melhor = p; }
-  }
-  return melhor.map((c, i) => ({ real: i, chute: c, d: d[i]![c]!, nota: nt[i]![c]! }));
+export function comparar(real: readonly string[], chute: readonly string[]): Par[] {
+  return real.map((r, i) => {
+    const c = chute[i];
+    if (c === undefined) return { d: 1, nota: 0 };
+    const d = distancia(hexParaLab(r), hexParaLab(c));
+    return { d, nota: notaDaCor(d) };
+  });
 }
 
-/** Nota da rodada: a média das notas das cores (0 a 10). */
+/** Nota da rodada: a média das notas das regiões (0 a 10). */
 export const notaDaRodada = (pares: readonly Par[]): number => (pares.length ? pares.reduce((s, p) => s + p.nota, 0) / pares.length : 0);
 
 /** Nota pra mostrar: uma casa decimal, com vírgula ("7,4"). */

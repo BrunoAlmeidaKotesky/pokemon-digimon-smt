@@ -7,8 +7,8 @@ https://brunoalmeidakotesky.github.io/pokemon-digimon-smt/
 vai pra uma posição do top e fica travado lá), Placar, franquias personalizadas (grupos
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
-sozinho ou online; detalhes logo abaixo), Paleta (decorar as cores de um personagem visto por alguns segundos; detalhes
-logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
+sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
+detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
 Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
@@ -196,21 +196,28 @@ sem repetir) e Enter escolhe.
 
 ### Paleta
 
-Aba **Paleta** (link direto `?aba=paleta`): a imagem de um personagem aparece por alguns segundos e some; depois a
-pessoa monta de memória as cores principais dele. Só sozinho por enquanto.
+Aba **Paleta** (link direto `?aba=paleta`): a imagem de um personagem aparece por alguns segundos; depois a figura
+fica sem cor, dividida nas partes das cores principais (tipo livro de colorir), e a pessoa pinta cada parte de memória,
+vendo a figura mudar junto. Só sozinho por enquanto.
 
 - **Configuração** (fica em `pdx-paleta-v1`): as franquias do sorteio (as do site e as personalizadas; cada rodada
   sorteia uma das marcadas e depois o personagem, com um saco só na memória, sem repetir na partida), as rodadas (3, 5
-  ou 10), as cores (3, 4 ou 5) e o tempo pra olhar (3, 5 ou 8 s).
+  ou 10), as cores (3, 4 ou 5) e o tempo pra olhar (3, 5 ou 8 s). As franquias cujas imagens não deixam recolorir
+  aparecem desabilitadas, com o aviso "a imagem dessa franquia não deixa recolorir" (veja "De onde vêm os pixels").
 - **Rodada**: a imagem (já carregada antes de o tempo começar) fica na tela com a barra do tempo ("Já decorei" esconde
-  antes). Depois, cada casa, que começa sem cor (pra não dar ponto de graça), é pintada no seletor (react-colorful, com
-  o campo hexadecimal); "Confirmar paleta" só libera com todas pintadas e dá a nota. A ordem das casas não importa.
-  Enquanto a pessoa vê o resultado, a próxima rodada já é sorteada e carregada.
-- **Nota**: cada cor real é pareada com uma das montadas pelo melhor pareamento (todas as permutações, no máximo 120) e
-  ganha `10·e^-(ΔE/0,16)^1,6`, com ΔE a distância no OKLab (0,02 ≈ 9,6; 0,08 ≈ 7,2; 0,15 ≈ 4,1; 0,25 ≈ 1,3). A rodada
-  vale a média das cores (0 a 10) e a partida soma as rodadas. O resultado mostra a imagem de novo, cada cor real (com
-  a fração da figura) ao lado da montada, a nota de cada uma e o que mais as separa ("mais escura", "mais apagada",
-  "outro tom (a real puxa pro azul)"). No fim, as rodadas com as duas paletas e a soma.
+  antes). Depois, no lugar dela, a figura recolorida (canvas): cada parte da figura é uma casa, da que ocupa mais área
+  pra que ocupa menos. Parte ainda sem cor fica cinza neutro, claro e listrado (como as casas vazias), com a luz e a
+  sombra do original em pouco contraste: a forma aparece sem entregar a cor. Toque numa casa ou direto na parte, na
+  figura (um toque um pouco fora de uma parte fina ainda acerta), e escolha a cor no seletor (react-colorful, com o
+  campo hexadecimal); a parte escolhida ganha um contorno que pulsa (parado com movimento reduzido) e a figura muda
+  enquanto o seletor é arrastado. As casas começam sem cor (pra não dar ponto de graça); "Confirmar paleta" só libera
+  com todas pintadas. Enquanto a pessoa vê o resultado, a próxima rodada já é sorteada e carregada.
+- **Nota**: cada casa é uma parte, então a cor da casa `i` é comparada com a cor real da parte `i` (a cor certa na parte
+  errada não vale) e ganha `10·e^-(ΔE/0,16)^1,6`, com ΔE a distância no OKLab (0,02 ≈ 9,6; 0,08 ≈ 7,2; 0,15 ≈ 4,1;
+  0,25 ≈ 1,3). A rodada vale a média das partes (0 a 10) e a partida soma as rodadas. O resultado mostra o original ao
+  lado da figura com as cores da pessoa e, parte a parte, a cor real (com a fração da figura) ao lado da montada, a
+  nota e o que mais as separa ("mais escura", "mais apagada", "outro tom (a real puxa pro azul)"). No fim, as rodadas
+  com as duas paletas e a soma.
 - **Recorde**: a melhor média por rodada numa partida, separado por dificuldade (cores e segundos), em `pdx-paleta-v1`
   (junto com a configuração e quantas partidas foram jogadas).
 - **Paleta real** (`src/paleta/extrair.ts`, sem navegador): a imagem reduzida (lado maior de 96 px) perde o fundo
@@ -219,19 +226,31 @@ pessoa monta de memória as cores principais dele. Só sozinho por enquanto.
   semente fixa) e o resumo é juntado até as N cores: sai mancha de menos de 1% da área, e juntam primeiro as mais
   parecidas, com luz e sombra da mesma cor antes de cores diferentes e área pequena antes de área grande. Cores a menos
   de 0,04 uma da outra viram uma, então personagem de poucas cores tem menos casas do que o pedido (nunca menos de 2).
-- **De onde vêm os pixels** (`src/paleta/fonte.ts`): ler a imagem no canvas só funciona se o servidor dela manda CORS.
-  Medido em 17/12/2026: deixam Pokémon, Digimon, LoL, Zelda, Minecraft e as imagens da Fandom (Bakugan, Kamen Rider,
-  render do Overwatch); SMT, Persona, Sujimon e as personalizadas são do próprio site. Não deixam: JoJo, Yu-Gi-Oh!,
-  Final Fantasy, Brainrot e os renders da Deadlock Wiki. Pra essas, `node paleta.mjs` grava o resumo de cada personagem
-  em `public/paleta/<chave>.json` (com um hash do endereço da imagem: se a imagem mudar, a linha não vale) e
-  `public/paleta/index.json` diz quais franquias têm arquivo. Sem arquivo e sem CORS, o jogo sorteia outro personagem
-  (até 12 tentativas por rodada; depois avisa). Franquia nova com imagem que deixa ler funciona sem nada; sem CORS,
-  é só pôr a chave no `paleta.mjs`.
+  `paletaComGrupos` diz em qual das N cores foi parar cada cor do resumo.
+- **Partes e recoloração** (`src/paleta/regioes.ts`, sem navegador): a mesma imagem, reduzida a 300 px no lado maior,
+  vira um mapa uma vez por rodada: cada pixel fica com a cor do resumo mais perto dele (e daí com a cor real em que
+  ela foi parar), a claridade e a opacidade dele; o fundo é o mesmo da paleta (o serrilhado do recorte entra, com a
+  opacidade dele) e um filtro de maioria limpa os pixels soltos. Pra pintar, no OKLab, a claridade de cada pixel é a
+  da cor escolhida mais a diferença entre a dele e a da cor real da parte (a luz e a sombra do original ficam), e o
+  croma é o da cor escolhida, apagando na direção do branco ou do preto quando a claridade sobe ou desce. Pintada com
+  as cores reais, a figura volta quase ao original. Cada troca de cor refaz uma tabela de 256 tons por parte e o
+  canvas é repintado no máximo uma vez por quadro: cerca de 1 ms por pintura num mapa de 300×300.
+- **De onde vêm os pixels** (`src/paleta/fonte.ts`): ler a imagem no canvas só funciona se o servidor dela manda CORS,
+  e sem os pixels não dá pra recolorir. Medido em 17/12/2026 num Chromium headless na origem do site publicado (seis
+  imagens de cada franquia): deixam Pokémon, Digimon, LoL, Zelda, Minecraft, Super Mario e Donkey Kong; SMT, Persona,
+  Sujimon e as personalizadas são do próprio site. As da Fandom (Bakugan, Kamen Rider, Overwatch e Mega Man) não
+  carregam no navegador headless (Cloudflare), mas respondem com `access-control-allow-origin: *` a um pedido com
+  cabeçalhos de navegador. Não deixam (carregam, mas não com `crossOrigin`): JoJo, Yu-Gi-Oh!, Final Fantasy, Brainrot e
+  os renders da Deadlock Wiki; essas ficam fora da Paleta (`SEM_CORS`). Se a imagem de um personagem não deixar ler
+  mesmo assim (o servidor mudou), o jogo sorteia outro (até 12 tentativas por rodada; depois avisa). Franquia nova com
+  imagem que deixa ler funciona sem nada; sem CORS, ponha a chave em `SEM_CORS`.
 - **Online**: não tem ainda. Faltaria um modo na sala (`OnlineMode`, configuração, jogo e visão em `src/online/`,
   regras no `room.ts`, validação no `protocol.ts`, relógio no `runtime.ts`, tela e lobby em `src/modes/online/`): o
-  host sorteia e lê a paleta (só o aparelho dele precisa ler a imagem), manda a imagem a todos na hora de olhar, guarda
-  a paleta real até todo mundo responder (pra ninguém achar a resposta no estado da sala) e soma as notas.
-- Código: `src/paleta/` (cores, extração, nota, partida, recorde, sorteio) e `src/modes/paleta/Paleta.tsx` (tela).
+  host sorteia e lê a paleta (só o aparelho dele precisa ler a imagem pra paleta; as partes, cada aparelho tira da
+  imagem ou recebe do host), manda a imagem a todos na hora de olhar, guarda a paleta real até todo mundo responder (pra
+  ninguém achar a resposta no estado da sala) e soma as notas.
+- Código: `src/paleta/` (cores, extração, partes e recoloração, nota, partida, recorde, sorteio) e `src/modes/paleta/`
+  (`Paleta.tsx`, a tela; `Recolorida.tsx`, o canvas da figura).
 
 ### Autobatalha com amigos
 
@@ -315,8 +334,8 @@ node node_modules/@playwright/test/cli.js test
   (anfitrião, convidado, protocolo, visão de cada um); a tela fica em `src/modes/autobatalha/`.
 - `src/adivinha/`: o Adivinha (franquias e colunas, pistas, desafio do dia, pool, emojis, zoom da imagem, estatísticas,
   carga do catálogo e dos emojis); a tela fica em `src/modes/adivinha/` e a sala online em `src/online/adivinha.ts`.
-- `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, nota, partida, recordes); a tela fica em
-  `src/modes/paleta/`.
+- `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, partes e recoloração, nota, partida,
+  recordes); a tela fica em `src/modes/paleta/`.
 - `src/customs/`: franquias personalizadas.
 - `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`).
 
@@ -370,11 +389,6 @@ Algumas fontes não podem ser lidas pelo navegador (sem CORS) ou dão trabalho d
 - `node skins-lol.mjs`: lista as skins de cada campeão do LoL (Data Dragon) em `public/adivinha/skins/lol.json`, pro modo
   Imagem da aba Adivinha, que mostra o recorte da splash de uma skin sorteada. Confere cada splash com HEAD (as cromas
   não têm). Rode de novo quando saírem skins ou campeões novos.
-- `node paleta.mjs [chaves]`: pras franquias cujas imagens o navegador não deixa ler (padrão: JoJo, Yu-Gi-Oh!, Final
-  Fantasy, Brainrot e Deadlock), baixa cada imagem e grava o resumo das cores em `public/paleta/<chave>.json` pro modo
-  Paleta, com o mesmo código do site (`src/paleta/extrair.ts`, carregado pelo Vite junto com a lista de `src/sources`).
-  Rodar de novo só baixa o que mudou (o hash do endereço da imagem); `--de-novo` refaz tudo. Leva uns 20 minutos com
-  as cinco.
 - `node sujimon.mjs recortar`: recorta os screenshots do Sujidex de `sujimon/_orig/` pra `public/sujimon/`. Instruções
   no começo do arquivo.
 - `node catalogo.mjs [chaves]`: gera `public/catalogo/<chave>.json` com o que a fonte informa de cada personagem (um
