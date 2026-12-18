@@ -11,7 +11,7 @@ import type { OpQuadro } from './ops';
 import type { Filtros } from '../filtros/facetas';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta';
 /**
  * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
  * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
@@ -64,6 +64,11 @@ export interface OnlineConfig {
   telefone: { frs: FranchiseKey[]; tempoDesenho: number; tempoTexto: number };
   /** Monstro em partes: franquias, rodadas, segundos (0 = sem limite) e se cada um vê os outros desenhando ao vivo */
   partes: { frs: FranchiseKey[]; rodadas: number; tempo: number; aoVivo: boolean };
+  /**
+   * Camiseta: franquias das ideias (personagens sorteados pra inspirar desenhos e frases), rodadas e segundos de cada
+   * fase (desenhar, escrever, montar; 0 = sem limite). Host de versão anterior não manda.
+   */
+  camiseta: { frs: FranchiseKey[]; rodadas: number; tempoDesenho: number; tempoFrase: number; tempoMontar: number; filtros?: Filtros };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -475,7 +480,111 @@ export interface PartesGame {
   pedidos: string[];
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame;
+/** Camiseta: um desenho guardado (a imagem fica no runtime do host, pela chave `id`). */
+export interface CamDesenho {
+  /** "d1", "d2"... (também a chave da imagem) */
+  id: string;
+  autor: string;
+  rodada: number;
+}
+/** Camiseta: uma frase escrita pra estampar. */
+export interface CamFrase {
+  /** "f1", "f2"... */
+  id: string;
+  autor: string;
+  texto: string;
+  rodada: number;
+}
+/** Uma camiseta montada: um desenho e uma frase (de outros, quando deu), a cor e onde vai a frase. */
+export interface Camisa {
+  /** "c1", "c2"... */
+  id: string;
+  rodada: number;
+  montou: string;
+  desenho: string;
+  frase: string;
+  cor: string;
+  pos: 'cima' | 'baixo';
+}
+/** A mistura que um jogador recebeu pra montar a camiseta da vez (ids de desenhos e frases) e quantas vezes pediu outra. */
+export interface CamMao {
+  desenhos: string[];
+  frases: string[];
+  trocas: number;
+}
+/** Uma ideia pra inspirar (o desenho e a frase são livres): o personagem sorteado, quando tem, e o texto. */
+export interface CamIdeia {
+  alvo: Entry | null;
+  texto: string;
+}
+/** Um duelo de camisetas: `a` defende (venceu o anterior), `b` desafia. Votos: 0 = a, 1 = b. */
+export interface CamDuelo {
+  seq: number;
+  a: string;
+  b: string;
+  w: string | null;
+  votos: Record<string, 0 | 1>;
+  como: 'votos' | 'empate' | 'sorteio' | 'roleta' | null;
+  giro: SpinPlan | null;
+}
+/**
+ * Camiseta (só online): cada rodada tem desenhar (quantos quiser), escrever frases (quantas quiser), montar (cada um
+ * recebe uma mistura dos desenhos e frases dos outros e estampa camisetas) e o desafio: a camiseta que vence fica e
+ * enfrenta a próxima. Campeãs da rodada: a última de pé e a de mais vitórias seguidas. Depois da última rodada, as
+ * campeãs fazem a final, no mesmo formato. As imagens dos desenhos não ficam aqui (o runtime do host guarda à parte).
+ */
+export interface CamisetaGame {
+  mode: 'camiseta';
+  frs: FranchiseKey[];
+  rodadas: number;
+  tempoDesenho: number;
+  tempoFrase: number;
+  tempoMontar: number;
+  rodada: number;
+  passo: 'desenhar' | 'escrever' | 'montar' | 'duelo' | 'resultado' | 'final' | 'fim';
+  /** quando acaba a fase (ms, relógio do host; 0 = sem limite) */
+  prazo: number;
+  encerrando: boolean;
+  /** quem joga a rodada: a sala quando ela abriu (quem entra no meio assiste e joga a partir da próxima rodada) */
+  participantes: string[];
+  /** quem disse "terminei" na fase de desenhar ou de escrever */
+  prontos: string[];
+  /** ideias de cada participante nesta rodada (só ele vê as dele) */
+  ideias: Record<string, { desenho: CamIdeia[]; frase: CamIdeia[] }>;
+  /** tudo o que já foi desenhado e escrito no jogo (o que não foi estampado volta nas misturas da rodada seguinte) */
+  desenhos: CamDesenho[];
+  frases: CamFrase[];
+  /** ids de desenhos e frases já estampados (não voltam) */
+  usados: string[];
+  nDesenho: number;
+  nFrase: number;
+  nCamisa: number;
+  /** a mistura de cada um na montagem (vazia = terminou ou acabou o que montar) */
+  maos: Record<string, CamMao>;
+  /** camisetas montadas por cada um nesta rodada */
+  feitas: Record<string, number>;
+  /** quantas camisetas cada um monta nesta rodada (2 com pouca gente) */
+  porJogador: number;
+  camisas: Camisa[];
+  /** final: o desafio é entre as campeãs das rodadas */
+  final: boolean;
+  /** ordem do desafio (ids das camisetas) e a posição do próximo desafiante */
+  fila: string[];
+  proxima: number;
+  duelos: CamDuelo[];
+  /** vitórias seguidas de cada camiseta no desafio da vez */
+  seguidas: Record<string, number>;
+  /** a maior sequência do desafio (a primeira a chegar nela fica) */
+  recorde: { id: string; n: number } | null;
+  /** campeãs de cada rodada: a última de pé e a de mais vitórias seguidas (null quando é a mesma) */
+  campeas: { rodada: number; desafio: string | null; sequencia: string | null; seguidas: number }[];
+  /** a campeã da final (null = ainda não ou nenhuma) */
+  campea: string | null;
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame;
 
 export interface RoomState {
   code: string;
@@ -546,7 +655,17 @@ export type Action =
    * (`pedir`; false desiste do pedido) na votação (Tema, Memória, Monstro). `vez` = nº da partida (Tema, Narração,
    * Memória), do turno (Ao vivo), da etapa (Telefone) ou da rodada (Monstro); `troca` = quantas trocas a tela viu.
    */
-  | { type: 'trocar'; id: string; vez: number; troca: number; pedir: boolean };
+  | { type: 'trocar'; id: string; vez: number; troca: number; pedir: boolean }
+  /** Camiseta: guardei um desenho (a imagem fica com o runtime do host) */
+  | { type: 'camDesenho'; id: string; rodada: number }
+  /** Camiseta: escrevi uma frase */
+  | { type: 'camFrase'; id: string; rodada: number; texto: string }
+  /** Camiseta: terminei (ou voltei a mexer) na fase de desenhar ou de escrever */
+  | { type: 'camPronto'; id: string; rodada: number; passo: 'desenhar' | 'escrever'; pronto: boolean }
+  /** Camiseta: outra mistura; `troca` = quantas eu já tinha pedido (clique repetido não troca duas vezes) */
+  | { type: 'camMistura'; id: string; rodada: number; troca: number }
+  /** Camiseta: estampei uma camiseta com um desenho e uma frase da minha mistura */
+  | { type: 'camMontar'; id: string; rodada: number; desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -908,6 +1027,93 @@ export interface PartesView {
   troca?: TrocaView | null;
 }
 
+/** Uma camiseta como aparece na tela: a imagem do desenho chega à parte (pela chave `desenho`). */
+export interface CamisaView {
+  id: string;
+  /** chave da imagem do desenho (loja de imagens, partida PARTIDA_CAM) */
+  desenho: string;
+  frase: string;
+  cor: string;
+  pos: 'cima' | 'baixo';
+  /** fui eu que montei */
+  minha: boolean;
+  /** quem desenhou, quem escreveu e quem montou: só depois que a rodada acaba (null nos duelos da rodada) */
+  creditos: { desenho: string; frase: string; montou: string } | null;
+  /** vitórias no desafio da rodada (só na galeria do resultado) */
+  vitorias?: number;
+}
+/** A Camiseta vista por um jogador: as ideias e a mistura são só dele; as camisetas são anônimas até a rodada acabar. */
+export interface CamisetaView {
+  mode: 'camiseta';
+  rodadas: number;
+  rodada: number;
+  passo: CamisetaGame['passo'];
+  /** segundos da fase (0 = sem limite) */
+  tempo: number;
+  /** ms que faltavam pro prazo quando o host mandou (0 também na folga depois do prazo) */
+  restante: number;
+  /** a fase tem prazo (o tempo dela ou o "Encerrar" do host): com `restante` 0, o relógio fica em 0 s */
+  relogio: boolean;
+  encerrando: boolean;
+  /** jogo esta rodada (quem entrou no meio assiste até a próxima) */
+  participo: boolean;
+  /** quem joga a rodada e, da fase de desenhar, escrever ou montar, quem já terminou (ids) */
+  jogam: string[];
+  prontos: string[];
+  /** quantos jogam e estão no ar, e desses quantos terminaram a fase */
+  total: number;
+  feitos: number;
+  /** as minhas ideias da rodada (só na fase de desenhar e de escrever) */
+  ideias: { desenho: CamIdeia[]; frase: CamIdeia[] } | null;
+  /** quantos desenhos eu guardei nesta rodada e o máximo */
+  meusDesenhos: number;
+  maxDesenhos: number;
+  /** as frases que eu escrevi nesta rodada e o máximo */
+  minhasFrases: string[];
+  maxFrases: number;
+  /** montagem: a minha mistura (null = não monto agora) */
+  mao: {
+    desenhos: string[];
+    frases: { id: string; texto: string }[];
+    trocas: number;
+    maxTrocas: number;
+    /** tem outra mistura pra dar (algo fora da atual) */
+    outra: boolean;
+  } | null;
+  porJogador: number;
+  /** as camisetas que eu montei nesta rodada */
+  minhas: CamisaView[];
+  /** duelo da vez (null fora do desafio) */
+  duelo: {
+    seq: number;
+    /** "Duelo 2 de 5", "Final · duelo 1 de 3" */
+    titulo: string;
+    camisas: [CamisaView, CamisaView];
+    /** vitórias seguidas da camiseta que defende (a da esquerda) */
+    seguidas: number;
+    /** desafiantes que ainda faltam depois deste duelo */
+    faltam: number;
+    possoVotar: boolean;
+    mine: 0 | 1 | null;
+    podem: number;
+    votaram: number;
+    resultado: {
+      w: 0 | 1;
+      votos: [number, number];
+      como: 'votos' | 'empate' | 'sorteio' | 'roleta';
+      giro: (SpinPlan & { age: number }) | null;
+      quem: [string[], string[]] | null;
+    } | null;
+  } | null;
+  /** campeãs de cada rodada já decidida (com os créditos) */
+  campeas: { rodada: number; desafio: CamisaView | null; sequencia: CamisaView | null; seguidas: number }[];
+  /** no resultado, as camisetas da rodada; no fim, todas (com os créditos) */
+  galeria: CamisaView[];
+  /** a campeã da final (só no fim) */
+  campea: CamisaView | null;
+  placar: { id: string; nome: string; pontos: number }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -918,7 +1124,8 @@ export type GameView =
   | DesenhoView
   | AoVivoView
   | TelefoneView
-  | PartesView;
+  | PartesView
+  | CamisetaView;
 
 export interface RoomView {
   code: string;
@@ -958,6 +1165,12 @@ export type ClientMsg =
   | { t: 'pronto'; rodada: number; pronto: boolean }
   /** Desenho e os tipos dele: trocar o personagem, ou pedir outro (ver a ação 'trocar') */
   | { t: 'trocar'; vez: number; troca: number; pedir: boolean }
+  /** Camiseta: um desenho guardado (data URL de imagem) */
+  | { t: 'camDesenho'; rodada: number; data: string }
+  | { t: 'camFrase'; rodada: number; texto: string }
+  | { t: 'camPronto'; rodada: number; passo: 'desenhar' | 'escrever'; pronto: boolean }
+  | { t: 'camMistura'; rodada: number; troca: number }
+  | { t: 'camMontar'; rodada: number; desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' }
   /** pedido de mudança nas franquias customizadas do host (só vale com cfg.customEdit) */
   | { t: 'custom'; op: CustomOp }
   | { t: 'leave' }

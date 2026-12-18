@@ -2,6 +2,7 @@
 // No Draft: só as próprias opções e escolhas; dos outros, só se já terminaram (até a revelação).
 // No Ranking: só o personagem da vez (na votação) e as posições já preenchidas, nunca a fila.
 // No Adivinha: os chutes com as pistas e o que já foi revelado (emojis, imagem); o secreto só depois da rodada.
+// Na Camiseta: as ideias e a mistura são só de cada um; quem fez cada camiseta, só quando a rodada acaba.
 import { roundName } from '../core/cup';
 import { emojisVisiveis } from '../adivinha/emoji';
 import { advPartidas } from './adivinha';
@@ -10,6 +11,7 @@ import { desView } from './desenho';
 import { avView } from './aovivo';
 import { telView } from './telefone';
 import { ptView } from './partes';
+import { camView } from './camiseta';
 import { isBye } from './draft';
 import type { AdivinhaGame, AdivinhaView, DraftGame, DraftView, GameView, RankGame, RankView, RoomState, RoomView, Vote, VoteView } from './types';
 
@@ -55,6 +57,7 @@ function gameView(s: RoomState, pid: string, now: number): GameView | null {
   if (g.mode === 'aovivo') return avView(s, g, pid, now);
   if (g.mode === 'telefone') return telView(s, g, pid, now);
   if (g.mode === 'partes') return ptView(s, g, pid, now);
+  if (g.mode === 'camiseta') return camView(s, g, pid, now);
   return { mode: g.mode, frs: [...g.frs], streak: [...g.streak] };
 }
 

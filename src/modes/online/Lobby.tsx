@@ -10,6 +10,7 @@ import { DesenhoConfig, resumoDesenho } from './Desenho';
 import { AoVivoConfig, resumoAoVivo } from './AoVivo';
 import { TelefoneConfig, resumoTelefone } from './Telefone';
 import { PartesConfig, resumoPartes } from './Partes';
+import { CamisetaConfig, resumoCamiseta } from './Camiseta';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -43,6 +44,9 @@ function ModeIcon({ m }: { m: OnlineMode }) {
     telefone: [card(1, 7, 10, 10), card(14, 7, 10, 10), card(27, 7, 10, 10), <path key="s" d="M11 12h3M24 12h3" fill="none" strokeWidth="1.6" />],
     // folha dividida em três faixas
     partes: [<rect key="a" x="10" y="1" width="18" height="7" rx="1.5" />, <rect key="b" x="10" y="9" width="18" height="7" rx="1.5" />, <rect key="c" x="10" y="17" width="18" height="6" rx="1.5" />],
+    // uma camiseta com um rabisco no peito
+    camiseta: [<path key="c" d="M15 2.5c1.2 2.4 6.8 2.4 8 0l6.5 2.6 4 7-4.3 2.6-1.7-2.4V22H10.5V12.3l-1.7 2.4-4.3-2.6 4-7z" />,
+      <path key="r" d="M15.5 15c1.4-3 2.6-3.6 3.6-1.6s2 1.4 3.4-1.4" fill="none" stroke="var(--panel)" strokeWidth="1.5" strokeLinecap="round" />],
   };
   return <svg className="mode-icon" viewBox="0 0 38 24" aria-hidden="true">{body[m]}</svg>;
 }
@@ -57,11 +61,12 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
   { m: 'desenho', t: 'Desenho', d: 'desenhe e vote, adivinhe ao vivo, telefone sem fio, monstro em partes' },
+  { m: 'camiseta', t: 'Camiseta', d: 'desenhos e frases de todos viram camisetas que duelam' },
 ];
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
 // Ao vivo, Telefone e Monstro viraram tipos do Desenho (sem carta própria)
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho', 'camiseta'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"), com o filtro por franquia no fim. */
@@ -88,6 +93,7 @@ function resumoSemFiltro(c: OnlineConfig): string {
     case 'aovivo': return resumoAoVivo(c);
     case 'telefone': return resumoTelefone(c);
     case 'partes': return resumoPartes(c);
+    case 'camiseta': return resumoCamiseta(c);
   }
 }
 
@@ -161,6 +167,7 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'aovivo' && <AoVivoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'telefone' && <TelefoneConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'partes' && <PartesConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'camiseta' && <CamisetaConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>
@@ -188,7 +195,8 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'adivinha' ? <AdivinhaConfig c={c} isHost={isHost} set={set} parte="regras" /> : c.mode === 'batizado' ? <BatizadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : c.mode === 'desenho' ? <DesenhoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'aovivo' ? <AoVivoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'telefone' ? <TelefoneConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
-          : c.mode === 'partes' ? <PartesConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
+          : c.mode === 'partes' ? <PartesConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'camiseta' ? <CamisetaConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
           <Switch id="onSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
             O resultado mostra só a contagem, sem quem votou em quem. Vale pra todas as votações, inclusive as do Draft.
           </Switch>

@@ -9,7 +9,7 @@ de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta aut
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
 detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -36,7 +36,7 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
   Tipos: Tema, Narração e Memória (abaixo) e Ao vivo, Telefone sem fio e Monstro em partes (seção seguinte), que correm
   como uma partida com as regras deles dentro do Desenho; as opções deles (dicas, tempo de escrever, ver os outros) ficam
   nas regras do Desenho quando o tipo está marcado. O filtro por franquia (gerações do Pokémon, partes do JoJo...;
-  seção [Filtro por franquia](#filtro-por-franquia-desenho-campeonato-draft-e-ranking)) vale pra todos os tipos.
+  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-e-ranking)) vale pra todos os tipos.
   - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
     pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
@@ -128,12 +128,54 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
     lobby não mistura o quadro do jogo anterior. Ao (re)entrar, o aparelho esquece traços e imagens e o host manda de
     novo o que vale.
 
-### Filtro por franquia (Desenho, Campeonato, Draft e Ranking)
+### Camiseta (só online)
 
-- Na configuração do Desenho, do Campeonato, do Draft e do Ranking (na sala online e, no Campeonato e no Ranking,
-  sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do Pokémon, partes do JoJo e o
-  que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da franquia (`public/catalogo/`, o
-  mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
+- Aba Online, modo Camiseta (carta própria no lobby). Inspirado na mecânica de um jogo de festa de estampar camisetas,
+  com nome, textos, cores e a silhueta da camiseta nossos. O host marca as franquias das ideias (com o
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-e-ranking)), as rodadas (1 a 3), o tempo
+  de cada fase (desenhar, escrever, montar; ou sem limite), o voto secreto e a roleta nos duelos. Precisa de 3 jogadores.
+- Cada rodada tem quatro fases:
+  - **Desenhar**: cada um desenha quantos quiser (até 6) no quadro do Desenho, apertando "Guardar e desenhar outro". Do
+    lado aparece uma ideia com um personagem sorteado ("Pikachu de férias na praia", com a imagem), e dá pra passar pra
+    outra; o desenho é livre. Termina quando todos apertam "Terminei", o tempo acaba (o que estiver no quadro é
+    guardado sozinho) ou o host encerra.
+  - **Escrever**: cada um escreve quantas frases quiser (até 8, de até 60 letras), com ideias do mesmo jeito ("O que
+    Agumon diria numa segunda-feira"). A frase é limpa como o texto livre do Telefone (`src/online/texto.ts`); repetida
+    não entra.
+  - **Montar**: cada um recebe uma mistura de 3 desenhos e 3 frases dos outros, pode pedir outra mistura (2 vezes por
+    camiseta) e estampa: escolhe o desenho, a frase, a cor (10) e se a frase vai em cima ou embaixo, vendo a prévia. Com
+    até 4 jogadores cada um monta 2 camisetas; com mais, 1. Na mistura, nesta ordem: o que é dos outros e não está na
+    mistura de ninguém; o que é dos outros; os próprios, só quando não sobra nada dos outros. Desenho e frase estampados
+    saem das misturas de todos (quem perdeu um ganha outro); o que não for estampado volta nas misturas da rodada
+    seguinte. No fim do tempo, o que estiver escolhido é estampado sozinho.
+  - **Desafio**: as camisetas da rodada, em ordem sorteada. A primeira defende e a seguinte desafia; todo mundo no ar
+    vota (inclusive em quem montou a sua, e quem entrou no meio da rodada, como plateia), e a que vence fica pra
+    enfrentar a próxima. Anônimo: quem desenhou, escreveu e montou só aparece no fim da rodada. Empate, ou duelo sem
+    ninguém no ar pra votar, vai pra roleta (a mesma do Batizado); com a roleta nos duelos ligada, o host pode girar.
+- Campeãs da rodada: a última de pé e a de mais vitórias seguidas (se for a mesma, uma só). Depois da última rodada, as
+  campeãs de todas as rodadas fazem a final, no mesmo formato; a última de pé é a campeã, com os créditos ("desenho de
+  Ana · frase de Beto · montada por Caio"). Com uma campeã só, não tem final.
+- Pontos: cada duelo vencido dá 2 a quem montou a camiseta, 1 a quem desenhou e 1 a quem escreveu a frase; cada campeã
+  da rodada dá mais 2/1/1; a campeã da final, mais 4/2/2. Placar e vencedor no fim, mais a galeria das campeãs de cada
+  rodada e de todas as camisetas.
+- Quem entra no meio da rodada assiste (e vota nos duelos) e joga a partir da próxima rodada (`participantes`). Quem
+  cai não segura a fase; quem volta retoma (os desenhos e as frases ficam, e na montagem recebe a mistura dele). Sair no
+  meio conta como cair; quem o host remove perde a mistura.
+- A camiseta (`src/modes/online/Estampa.tsx`) é um SVG nosso na cor escolhida, com a estampa no peito; o branco do papel
+  do desenho vira transparente pra cor da camiseta aparecer. No celular, a frase também aparece embaixo de cada camiseta
+  do duelo, em letra de ler.
+- As imagens não vão no estado da sala: o host guarda à parte (pela chave `d1`, `d2`...) e manda a cada um só as que
+  ele precisa ver agora (a mistura dele, as duas camisetas do duelo e a próxima desafiante, a galeria), em lotes de até
+  30 por mensagem `desenhos`; quem volta recebe de novo. Código: `src/online/camiseta.ts` (regras, puro),
+  `src/modes/online/Camiseta.tsx` (tela) e as mensagens `camDesenho`, `camFrase`, `camPronto`, `camMistura` e
+  `camMontar` (`src/online/protocol.ts`).
+
+### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft e Ranking)
+
+- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft e do Ranking (na sala online e, no
+  Campeonato e no Ranking, sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do
+  Pokémon, partes do JoJo e o que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da
+  franquia (`public/catalogo/`, o mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
 - Uma linha pequena, "Filtrar: Pokémon: geração I ▾", com um botão por franquia escolhida que tem filtro (com mais de
   4, as sem filtro ficam atrás de "escolher entre N franquias"). O botão abre um chip por valor, com quantos personagens
   têm cada um, "Todas" pra voltar ao padrão, pelo menos um ligado e quantos personagens entram. Com mais da metade
@@ -141,11 +183,12 @@ Campeonato, Draft, Ranking, Adivinha, Batizado e Desenho, via PeerJS). O passo a
 - Quando o filtro deixa menos personagens que o modo pede, aparece um aviso na configuração: o campeonato fica com a
   chave que cabe (12 personagens num de 16 = 8), o top do Ranking fica do tamanho do que sobrou, e no Draft cada um vê
   menos opções daquela franquia. O resumo da barra de começar cita o filtro.
-- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `desenho`; sem o
-  campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os catálogos das franquias
-  filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo (`src/online/filtros.ts`),
-  inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o catálogo não carregou ou se ninguém
-  passa no filtro. Quem recebe a configuração limpa o filtro com `limparFiltros` (`src/online/protocol.ts`).
+- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `desenho`,
+  `camiseta`; sem o campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os
+  catálogos das franquias filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo
+  (`src/online/filtros.ts`), inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o
+  catálogo não carregou ou se ninguém passa no filtro. Quem recebe a configuração limpa o filtro com `limparFiltros`
+  (`src/online/protocol.ts`).
 - Sozinho, o filtro do Campeonato e do Ranking fica só na memória, como o resto da configuração deles. O Ranking com
   filtro sorteia com um saco só na memória, pra não mexer no saco salvo da franquia (`pdx-bags`).
 - Código: `src/filtros/` (facetas, listas filtradas e avisos) e `src/components/FiltroFranquias.tsx` (tela).
