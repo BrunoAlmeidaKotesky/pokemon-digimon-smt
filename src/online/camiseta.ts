@@ -40,8 +40,11 @@ export const CAM_MAO = 3;
 export const CAM_TROCAS = 2;
 /** Com até tantos jogadores, cada um monta 2 camisetas (senão, 1). */
 export const CAM_DUAS_ATE = 4;
-/** Ideias por fase (o jogador vai passando por elas). */
-export const CAM_IDEIAS = 3;
+/**
+ * Ideias por fase: uma pra cada desenho (e frase) que dá pra guardar, mais umas de reserva pro "Outra ideia". Guardar
+ * um desenho passa pra próxima ideia, então cada desenho tem o seu personagem.
+ */
+export const CAM_IDEIAS = Math.max(CAM_MAX_DESENHOS, CAM_MAX_FRASES) + 4;
 /** Folga depois do prazo pros envios do último segundo; e o aviso quando o host encerra a fase. */
 export const CAM_GRACA_MS = 3000;
 export const CAM_ENCERRAR_MS = 3000;

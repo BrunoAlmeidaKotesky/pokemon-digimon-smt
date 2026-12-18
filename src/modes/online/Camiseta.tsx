@@ -165,10 +165,12 @@ function Assiste({ g, isHost }: { g: CamisetaView; isHost: boolean }) {
   );
 }
 
-/** Uma ideia pra inspirar (o personagem sorteado e o texto); dá pra passar pra outra. */
-function Ideia({ ideias, tipo }: { ideias: CamIdeia[]; tipo: 'desenho' | 'frase' }) {
-  const [i, setI] = useState(0);
-  const x = ideias[i % Math.max(1, ideias.length)];
+/**
+ * Uma ideia pra inspirar (o personagem sorteado e o texto). Quem mostra controla qual: guardar um desenho (ou uma frase)
+ * passa pra próxima, e "Outra ideia" também.
+ */
+function Ideia({ ideias, tipo, indice, outra }: { ideias: CamIdeia[]; tipo: 'desenho' | 'frase'; indice: number; outra: () => void }) {
+  const x = ideias[indice % Math.max(1, ideias.length)];
   if (!x) return null;
   const id = tipo === 'desenho' ? 'onCamIdeia' : 'onCamIdeiaFrase';
   return (
@@ -182,10 +184,17 @@ function Ideia({ ideias, tipo }: { ideias: CamIdeia[]; tipo: 'desenho' | 'frase'
         <p className="cam-ideia-p"><span className="mute">Ideia:</span> <b id={id + 'Texto'}>{x.texto}</b>
           {x.alvo && <span className="cam-fr" style={{ ['--c' as string]: frColor(x.alvo.fr) }}>{label(x.alvo.fr)}</span>}</p>
         <p className="mute cam-ideia-nota">{tipo === 'desenho' ? 'É só uma ideia: desenhe o que quiser.' : 'É só uma ideia: escreva o que quiser.'}</p>
-        {ideias.length > 1 && <button type="button" className="btn" id={id + 'Outra'} onClick={() => setI(n => n + 1)}>Outra ideia</button>}
+        {ideias.length > 1 && <button type="button" className="btn" id={id + 'Outra'} onClick={outra}>Outra ideia</button>}
       </div>
     </div>
   );
+}
+
+/** Qual ideia está na tela: anda com cada desenho ou frase guardada e com "Outra ideia"; volta a 0 na rodada nova. */
+function useIndiceDaRodada(rodada: number): [number, () => void] {
+  const [estado, setEstado] = useState({ rodada, i: 0 });
+  const i = estado.rodada === rodada ? estado.i : 0;
+  return [i, () => setEstado({ rodada, i: i + 1 })];
 }
 
 function Desenhar({ g, me, isHost }: { g: CamisetaView; me: string; isHost: boolean }) {
@@ -193,6 +202,7 @@ function Desenhar({ g, me, isHost }: { g: CamisetaView; me: string; isHost: bool
   const [vazio, setVazio] = useState(true);
   // os desenhos que eu guardei nesta rodada (só neste aparelho, pras miniaturas)
   const [feitos, setFeitos] = useState<string[]>([]);
+  const [ideia, proxima] = useIndiceDaRodada(g.rodada);
   const auto = useRef(false);
   const resta = useResta(g);
   const acabou = resta !== null && resta <= 0;
@@ -206,6 +216,7 @@ function Desenhar({ g, me, isHost }: { g: CamisetaView; me: string; isHost: bool
     setFeitos(f => [...f, data]);
     q.limpar();
     setVazio(true);
+    proxima();
   };
   // o tempo acabando: guarda o que estiver no quadro
   useEffect(() => {
@@ -224,7 +235,7 @@ function Desenhar({ g, me, isHost }: { g: CamisetaView; me: string; isHost: bool
       <Faixa g={g} isHost={isHost} resta={resta}>
         <p className="cam-pedido">Desenhe <b>quantos quiser</b>: cada desenho guardado pode ir pra camiseta de alguém.</p>
       </Faixa>
-      <Mesa lado={ideias.length ? <Ideia ideias={ideias} tipo="desenho" /> : undefined}>
+      <Mesa lado={ideias.length ? <Ideia ideias={ideias} tipo="desenho" indice={ideia} outra={proxima} /> : undefined}>
         <Quadro id="onCamQuadro" ref={quadro} disabled={acabou || pronto} onMudou={() => setVazio(!!quadro.current?.vazio())} />
         <div className="bar cam-acoes">
           <button type="button" className="btn main big" id="onCamGuardar" disabled={vazio || acabou || cheio || pronto} onClick={guardar}>
@@ -260,7 +271,8 @@ function Escrever({ g, me, isHost }: { g: CamisetaView; me: string; isHost: bool
     player.camFrase(g.rodada, limpo);
     return true;
   };
-  const guardar = () => { if (mandar()) setTxt(''); };
+  const [ideia, proxima] = useIndiceDaRodada(g.rodada);
+  const guardar = () => { if (mandar()) { setTxt(''); proxima(); } };
   // o tempo acabando: guarda o que estiver escrito
   const acabando = resta !== null && resta <= 900;
   useEffect(() => {
@@ -274,7 +286,7 @@ function Escrever({ g, me, isHost }: { g: CamisetaView; me: string; isHost: bool
         <p className="cam-pedido">Escreva <b>quantas frases quiser</b> pra estampar (até {MAX_FRASE} letras cada).</p>
       </Faixa>
       <div className="panel stack cam-escrever">
-        {ideias.length > 0 && <Ideia ideias={ideias} tipo="frase" />}
+        {ideias.length > 0 && <Ideia ideias={ideias} tipo="frase" indice={ideia} outra={proxima} />}
         <form className="cam-campo" onSubmit={e => { e.preventDefault(); guardar(); }}>
           <input type="text" id="onCamFrase" value={txt} maxLength={MAX_FRASE} autoComplete="off" autoFocus disabled={acabou || pronto || cheio}
             placeholder="Uma frase pra camiseta" aria-label="Frase pra camiseta" onChange={e => setTxt(e.target.value)} />

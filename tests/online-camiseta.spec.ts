@@ -54,8 +54,11 @@ test('Camiseta com 3 jogadores: desenhar, escrever, montar, o desafio, a final e
     for (let k = 0; k < 2; k++) {
       await expect(p.locator('#onCamGuardar')).toBeDisabled();
       await rabiscar(p, Q, { cx: 0.35 + 0.25 * k, r: 0.12 + 0.04 * i });
+      // cada desenho guardado traz a ideia seguinte (outro personagem)
+      const antes = (await p.locator('#onCamIdeiaTexto').textContent())!;
       await p.locator('#onCamGuardar').click();
       await expect(p.locator('#onCamMeus')).toHaveText(`${k + 1} de 6 desenhos guardados`);
+      await expect(p.locator('#onCamIdeiaTexto')).not.toHaveText(antes);
     }
     await expect(p.locator('#onCamMiniaturas img')).toHaveCount(2);
   }
