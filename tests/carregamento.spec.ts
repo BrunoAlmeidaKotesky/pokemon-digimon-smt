@@ -36,6 +36,8 @@ test.describe('carregamento e status', () => {
     expect(calls.mario).toBe(1);
     expect(calls.dk).toBe(1);
     expect(calls.megaman).toBe(1);
+    expect(calls.marvel).toBe(1);
+    expect(calls.dc).toBe(1);
   });
 
   test('status mostra "carregando" enquanto a lista não chega', async ({ page }) => {
@@ -104,7 +106,7 @@ test.describe('carregamento e status', () => {
   });
 
   // Listas salvas por script, sem nada de especial além de nomes com apóstrofo, parênteses ou acento
-  for (const [fr, nomes] of [['zelda', ["Majora's Mask", 'Moldorm (Boss)']], ['brainrot', ['Tralalero Tralala', 'Lirilì Larilà']], ['minecraft', ['Creeper', 'Enderman']], ['kamenrider', ['Kamen Rider Kuuga', 'Kamen Rider Birth·Proto Type']], ['mario', ['Mario', 'Red & Blue Goomba Bros.']], ['dk', ['Donkey Kong', "Tsutan'ōmen"]], ['megaman', ['Dr. Wily', 'Gigabolt Man-O-War']]] as [Franquia, string[]][]) {
+  for (const [fr, nomes] of [['zelda', ["Majora's Mask", 'Moldorm (Boss)']], ['brainrot', ['Tralalero Tralala', 'Lirilì Larilà']], ['minecraft', ['Creeper', 'Enderman']], ['kamenrider', ['Kamen Rider Kuuga', 'Kamen Rider Birth·Proto Type']], ['mario', ['Mario', 'Red & Blue Goomba Bros.']], ['dk', ['Donkey Kong', "Tsutan'ōmen"]], ['megaman', ['Dr. Wily', 'Gigabolt Man-O-War']], ['marvel', ['Spider-Man', 'Ant-Man (Scott Lang)']], ['dc', ['Batman', "Ra's al Ghul"]]] as [Franquia, string[]][]) {
     test(`${LABEL[fr]}: um arquivo só do próprio site, e o nome vira carta sem mudar`, async ({ page }) => {
       const calls = await prepare(page, { storage: { 'pdx-bags': { [fr]: nomes } } });
       await abrir(page);

@@ -178,7 +178,7 @@ describe('textoFiltros', () => {
 const real = (fr: string) => parseCatalogo(JSON.parse(fs.readFileSync(new URL(`../../public/catalogo/${fr}.json`, import.meta.url), 'utf8'))) as Catalogo;
 
 /** Franquias com lista salva no repositório: carrega com a própria fonte, lendo o arquivo de public/. */
-const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider', 'mario', 'dk', 'megaman'];
+const LOCAIS = ['smt', 'persona', 'ff', 'zelda', 'brainrot', 'minecraft', 'kamenrider', 'mario', 'dk', 'megaman', 'marvel', 'dc'];
 async function listaDoSite(fr: string): Promise<string[]> {
   vi.stubGlobal('fetch', (u: string) => Promise.resolve(new Response(fs.readFileSync(new URL(`../../public/${u}`, import.meta.url)))));
   const s = SOURCES.find(x => x.key === fr)!;
@@ -221,6 +221,12 @@ const COMECO: Record<string, string[]> = {
   'megaman.serie': ['Clássica', 'X'],
   'megaman.jogo': ['Mega Man (1987)', 'Mega Man 2', 'Mega Man 3', "Mega Man: Dr. Wily's Revenge (GB)", 'Mega Man 4'],
   'megaman.criador': ['Dr. Light', 'Dr. Wily', 'Dr. Cossack'],
+  'marvel.lado': ['Herói', 'Anti-herói', 'Vilão'],
+  'marvel.equipe': ['Vingadores', 'X-Men', 'Quarteto Fantástico'],
+  'marvel.decada': ['Anos 1930', 'Anos 1940', 'Anos 1950', 'Anos 1960'],
+  'dc.lado': ['Herói', 'Anti-herói', 'Vilão'],
+  'dc.equipe': ['Liga da Justiça', 'Sociedade da Justiça', 'Novos Titãs'],
+  'dc.decada': ['Anos 1930', 'Anos 1940', 'Anos 1950', 'Anos 1960'],
 };
 /** Últimos valores esperados. */
 const FIM: Record<string, string[]> = {
@@ -232,6 +238,8 @@ const FIM: Record<string, string[]> = {
   'dk.serie': ['Donkey Kong Country: Tropical Freeze', 'Donkey Kong Bananza', 'Outros'],
   'megaman.jogo': ['Mega Man X7', 'Mega Man X: Command Mission', 'Mega Man X8'],
   'megaman.criador': ['Desconhecido'],
+  'marvel.equipe': ['Hidra', 'I.M.A.', 'Outra ou nenhuma'],
+  'dc.equipe': ['Tropa Sinestro', 'Lanternas Vermelhos', 'Outra ou nenhuma'],
 };
 
 describe('facetas de cada franquia, com os catálogos reais', () => {
@@ -299,6 +307,8 @@ describe('facetas de cada franquia, com os catálogos reais', () => {
     expect(texto('ff', { jogo: ['FF VII'], categoria: ['Chefe'] })).toBe('jogo FF VII; categoria Chefe');
     expect(texto('ygo', { carta: ['Fusion', 'Synchro'] })).toBe('tipos de carta Fusão e Sincro');
     expect(texto('megaman', { serie: ['X'], criador: ['Dr. Light'] })).toBe('série X; fabricante Dr. Light');
+    expect(texto('marvel', { lado: ['Vilão'], decada: ['Anos 1960'] })).toBe('lado Vilão; década 1960');
+    expect(texto('dc', { equipe: ['Liga da Justiça', 'Novos Titãs'] })).toBe('equipes Liga da Justiça e Novos Titãs');
   });
 
   it('filtro de verdade: Mega Man, só os Robot Masters do Dr. Light e só a série X', () => {
@@ -311,6 +321,17 @@ describe('facetas de cada franquia, com os catálogos reais', () => {
     expect(x).toEqual(expect.arrayContaining(['X', 'Zero', 'Sigma', 'Vile', 'Spark Mandrill', 'Optic Sunflower']));
     expect(x).not.toContain('Mega Man');
     expect(x.length).toBeGreaterThan(90);
+  });
+
+  it('filtro de verdade: Marvel, vilões do Sexteto Sinistro; DC, heróis dos Novos Titãs', () => {
+    const nomes = (fr: string, f: Record<string, string[]>) => { const c = real(fr); return filtrarLista(fr, lista(...c.itens.keys()), { [fr]: f }, c).map(x => x.name); };
+    const sexteto = nomes('marvel', { lado: ['Vilão'], equipe: ['Sexteto Sinistro'] });
+    expect(sexteto).toEqual(expect.arrayContaining(['Doctor Octopus', 'Vulture', 'Electro', 'Mysterio', 'Kraven the Hunter']));
+    expect(sexteto).not.toContain('Spider-Man');
+    const titas = nomes('dc', { lado: ['Herói'], equipe: ['Novos Titãs'] });
+    expect(titas).toEqual(expect.arrayContaining(['Nightwing', 'Starfire', 'Raven', 'Beast Boy', 'Cyborg']));
+    expect(titas).not.toContain('Deathstroke');
+    expect(titas).not.toContain('Batman');
   });
 
   it('filtro de verdade: Zelda, só chefes do Ocarina', () => {

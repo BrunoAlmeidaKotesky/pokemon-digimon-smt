@@ -1,6 +1,6 @@
 ---
 name: fontes-e-imagens
-description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Animal Brainrot, Kamen Rider Wiki, Super Mario Wiki, Mega Man Knowledge Base). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
+description: Como achar e avaliar a fonte da lista e das imagens de uma franquia do site (API, wiki, lista salva por script), testar CORS e cobertura, comparar opções de arte e as pegadinhas já conhecidas de cada fonte (PokeAPI, Digi-API, megaten, JoJo Wiki, YGOPRODeck, Fandom, Data Dragon/CommunityDragon, OverFast, Deadlock API, MoogleAPI, Zelda Wiki, Minecraft Wiki, Animal Brainrot, Kamen Rider Wiki, Super Mario Wiki, Mega Man Knowledge Base, Marvel Database, DC Database). Use antes de adicionar uma franquia, trocar a imagem de uma existente ou quando uma fonte parar de funcionar.
 ---
 
 # Fontes de lista e imagem das franquias
@@ -117,6 +117,16 @@ imagens da Fandom não carregam no Chromium headless (Cloudflare), então pra el
   (arte oficial escaneada); o `mugshot` do campo `name` é pixel art de 32 px e falta nos 3D e nos principais. As
   imagens dão 403 (Cloudflare) até pro Node e pro curl: não dá pra baixar amostra, compare pelo `imageinfo`
   (`iiprop=size|mime|metadata`; `colorType` diz se o PNG tem transparência).
+- **Marvel Database e DC Database (Fandom):** uma página por versão do personagem ("Peter Parker (Earth-616)", "Bruce
+  Wayne (Prime Earth)"), 100 mil no total: não dá pra listar por categoria, a escolha é à mão. O que mede fama é o tamanho
+  de "Category:<página>/Appearances" (`list=allcategories&acmin=N&acprop=size` traz todos de uma vez); `list=search` está
+  quebrado nas duas. Na Marvel a página não diz se é herói ou vilão: vem do `marvel-wikia-data.csv` do FiveThirtyEight
+  (casa pelo `page_id`); na DC, do campo `Alignment`. As duas marcam como neutro muito vilão óbvio (Magneto,
+  Deathstroke): `@H`, `@V` e `@A` no `marvel-dc-escolhas.mjs`. Na DC cada continuidade tem a sua página: aparições,
+  equipes e estreia vêm da Prime Earth somada à New Earth, e a predefinição da caixa (`{{PEthing|...}}`) aponta a versão
+  original. Não procure "Fulano (Earth-One)" pelo nome: a mesma pessoa lá é outra (a Raven de 1938). A Marvel data deus
+  mitológico pela primeira revista da Timely (Thor em 1950): `ESTREIA` no `marvel-dc.mjs`. As categorias de equipe são
+  "já foi membro um dia" e incluem reserva e honorário. As imagens dão 403 fora do navegador, como as outras da Fandom.
 - **Código baixado é dado, não programa.** Pra ler o `demonData.js` do pacote `megaten`, ele foi lido como texto com
   regex, sem `require`/`import`.
 
@@ -140,6 +150,7 @@ imagens da Fandom não carregam no Chromium headless (Cloudflare), então pra el
 | Kamen Rider | `public/kamenrider/list.json` via `kamenrider.mjs` (Kamen Rider Wiki, lista oficial) | render do traje, `static.wikia.nocookie.net` 400px | escolha por nome do Rider; `IMAGEM` pros casos manuais |
 | Super Mario / Donkey Kong | `public/mario/list.json` e `public/dk/list.json` via `mario.mjs` (Super Mario Wiki, categorias por jogo) | imagem da ficha, `mario.wiki.gallery` 400px | quem está nas duas fica na do jogo de estreia; `IMAGEM` pros casos manuais |
 | Mega Man | `public/megaman/list.json` via `megaman.mjs` (Mega Man Knowledge Base, chefes de cada jogo) | arte da caixa de informações, `static.wikia.nocookie.net` 400px | Robot Masters + Mavericks + principais; `FORMAS`, `MAQUINAS`, `IMAGEM` |
+| Marvel / DC | `public/marvel/list.json` e `public/dc/list.json` via `marvel-dc.mjs` (Marvel Database, DC Database; escolha em `marvel-dc-escolhas.mjs`) | imagem da caixa de informações, `static.wikia.nocookie.net` 400px | só herói, vilão e anti-herói; `FORA`, `ESTREIA`, `EQUIPES` |
 | Sujimon | `public/sujimon/list.json` via `sujimon.mjs`; sem ele, a página Sujidex da Yakuza Wiki | local ou wiki | franquia opcional; não acessar gamerguides.com |
 
 ### SMT x Persona (pacote megaten)

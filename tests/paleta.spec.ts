@@ -262,7 +262,7 @@ test.describe('Paleta', () => {
     // o LoL também fica de fora: a splash é uma cena com fundo, sem partes do personagem
     await expect(page.locator('#pal_lol')).toBeDisabled();
     await expect(page.locator('#palFr label', { has: page.locator('#pal_lol') })).toHaveAttribute('title', 'a arte dessa franquia é uma cena com fundo, sem partes do personagem pra pintar');
-    for (const k of ['pokemon', 'digimon', 'zelda', 'minecraft', 'mario', 'dk', 'bakugan', 'kamenrider', 'overwatch', 'megaman', 'smt', 'persona']) {
+    for (const k of ['pokemon', 'digimon', 'zelda', 'minecraft', 'mario', 'dk', 'bakugan', 'kamenrider', 'overwatch', 'megaman', 'marvel', 'dc', 'smt', 'persona']) {
       await expect(page.locator('#pal_' + k)).toBeEnabled();
     }
     await expect(page.locator('#pal_pokemon')).toBeChecked();

@@ -23,14 +23,14 @@ function pngPixel(r: number, g: number, b: number): Buffer {
 }
 export const PNG = pngPixel(150, 150, 160);
 
-export type Franquia = 'pokemon' | 'digimon' | 'smt' | 'persona' | 'jojo' | 'ygo' | 'bakugan' | 'lol' | 'overwatch' | 'deadlock' | 'ff' | 'zelda' | 'brainrot' | 'minecraft' | 'kamenrider' | 'mario' | 'dk' | 'megaman' | 'sujimon';
+export type Franquia = 'pokemon' | 'digimon' | 'smt' | 'persona' | 'jojo' | 'ygo' | 'bakugan' | 'lol' | 'overwatch' | 'deadlock' | 'ff' | 'zelda' | 'brainrot' | 'minecraft' | 'kamenrider' | 'mario' | 'dk' | 'megaman' | 'marvel' | 'dc' | 'sujimon';
 export const LABEL: Record<Franquia, string> = {
   pokemon: 'Pokémon', digimon: 'Digimon', smt: 'SMT', persona: 'Persona', jojo: 'JoJo', ygo: 'Yu-Gi-Oh!', bakugan: 'Bakugan',
-  lol: 'LoL', overwatch: 'Overwatch', deadlock: 'Deadlock', ff: 'Final Fantasy', zelda: 'Zelda', brainrot: 'Brainrot', minecraft: 'Minecraft', kamenrider: 'Kamen Rider', mario: 'Super Mario', dk: 'Donkey Kong', megaman: 'Mega Man', sujimon: 'Sujimon',
+  lol: 'LoL', overwatch: 'Overwatch', deadlock: 'Deadlock', ff: 'Final Fantasy', zelda: 'Zelda', brainrot: 'Brainrot', minecraft: 'Minecraft', kamenrider: 'Kamen Rider', mario: 'Super Mario', dk: 'Donkey Kong', megaman: 'Mega Man', marvel: 'Marvel', dc: 'DC', sujimon: 'Sujimon',
 };
 // SMT e Persona são listas fixas do próprio site (src/sources/smt.json e persona.json): não passam pelo mock
 export const CONTAGEM: Record<Franquia, number> = {
-  pokemon: 40, digimon: 40, smt: 297, persona: 95, jojo: 38, ygo: 45, bakugan: 49, lol: 40, overwatch: 54, deadlock: 44, ff: 40, zelda: 40, brainrot: 40, minecraft: 40, kamenrider: 40, mario: 40, dk: 40, megaman: 40, sujimon: 40,
+  pokemon: 40, digimon: 40, smt: 297, persona: 95, jojo: 38, ygo: 45, bakugan: 49, lol: 40, overwatch: 54, deadlock: 44, ff: 40, zelda: 40, brainrot: 40, minecraft: 40, kamenrider: 40, mario: 40, dk: 40, megaman: 40, marvel: 40, dc: 40, sujimon: 40,
 };
 
 export interface MockOpts {
@@ -116,6 +116,14 @@ export async function mockApis(ctx: BrowserContext | Page, opts: MockOpts = {}):
       if (u.pathname.endsWith('/megaman/list.json')) {
         count('megaman'); await espera('megaman');
         return falha.has('megaman') ? route.fulfill({ status: 500, body: 'erro' }) : json(route, fixture('megaman-list.json'));
+      }
+      if (u.pathname.endsWith('/marvel/list.json')) {
+        count('marvel'); await espera('marvel');
+        return falha.has('marvel') ? route.fulfill({ status: 500, body: 'erro' }) : json(route, fixture('marvel-list.json'));
+      }
+      if (u.pathname.endsWith('/dc/list.json')) {
+        count('dc'); await espera('dc');
+        return falha.has('dc') ? route.fulfill({ status: 500, body: 'erro' }) : json(route, fixture('dc-list.json'));
       }
       // Base do planejamento do Set 1 (classes, grupo base, linhas): a fixture catalogo-set1-base.json, ou 404
       if (u.pathname.endsWith('/catalogo/set1-base.json')) {

@@ -154,6 +154,30 @@ const JOGOS_MEGAMAN = [
   'Mega Man X6', 'Mega Man X7', 'Mega Man X: Command Mission', 'Mega Man X8',
 ];
 
+// Marvel e DC (marvel-dc.mjs): herói, vilão ou anti-herói; as equipes grandes na ordem do script (heróis, depois
+// vilões) e a década da primeira aparição.
+export const LADOS = ['Herói', 'Anti-herói', 'Vilão'];
+const EQUIPES_MARVEL = [
+  'Vingadores', 'X-Men', 'Quarteto Fantástico', 'Guardiões da Galáxia', 'Defensores', 'S.H.I.E.L.D.',
+  'Família Real Inumana', 'Novos Mutantes', 'X-Force', 'X-Factor', 'Excalibur', 'Tropa Alfa', 'Campeões',
+  'Jovens Vingadores', 'Fugitivos', 'Novos Guerreiros', 'Heróis de Aluguel', 'Filhos da Meia-Noite',
+  'Guerreiros da Teia', 'Thunderbolts', 'Irmandade de Mutantes', 'Clube do Inferno', 'Mestres do Terror',
+  'Sexteto Sinistro', 'Quarteto Terrível', 'Ordem Negra', 'Hidra', 'I.M.A.', 'Outra ou nenhuma',
+];
+const EQUIPES_DC = [
+  'Liga da Justiça', 'Sociedade da Justiça', 'Novos Titãs', 'Família Batman', 'Família Superman', 'Família Flash',
+  'Justiça Jovem', 'Tropa dos Lanternas Verdes', 'Legião dos Super-Heróis', 'Aves de Rapina', 'Renegados',
+  'Patrulha do Destino', 'StormWatch e Authority', 'Novos Deuses', 'Esquadrão Suicida', 'Sexteto Secreto',
+  'Liga da Injustiça', 'Sociedade Secreta', 'Liga dos Assassinos', 'Galeria de Vilões', 'Tropa Sinestro',
+  'Lanternas Vermelhos', 'Outra ou nenhuma',
+];
+const DECADAS = [1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map(d => `Anos ${d}`);
+const facetasHerois = (equipes: readonly string[]): DefFaceta[] => [
+  { id: 'lado', campo: 'lado', rotulo: 'Lados', ordem: LADOS },
+  { id: 'equipe', campo: 'equipe', rotulo: 'Equipes', ordem: equipes },
+  { id: 'decada', campo: 'decada', rotulo: 'Décadas', ordem: DECADAS, rotuloValor: d => d.replace('Anos ', '') },
+];
+
 /** As facetas de cada franquia (franquia fora daqui, inclusive as customizadas, não tem filtro). */
 export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
   pokemon: [
@@ -258,6 +282,8 @@ export const DEF_FACETAS: Record<string, readonly DefFaceta[]> = {
       ordem: ['Dr. Light', 'Dr. Wily', 'Dr. Cossack', 'King', 'Dr. Cain', 'Gate', 'Desconhecido'],
     },
   ],
+  marvel: facetasHerois(EQUIPES_MARVEL),
+  dc: facetasHerois(EQUIPES_DC),
   // Sujimon fica sem filtro: elemento e raridade só existem pros recrutáveis (1 de cada 3)
 };
 
