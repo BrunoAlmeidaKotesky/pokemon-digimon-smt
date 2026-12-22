@@ -236,7 +236,7 @@ Campeonato, Draft, Ranking, Top da galera, Adivinha, Batizado, Desenho e Camiset
 ### Adivinha
 
 Aba **Adivinha** (link direto `?aba=adivinha`): adivinhar um personagem de LoL, Overwatch, Deadlock, Pokémon, JoJo,
-SMT + Persona (as duas juntas), Super Mario, Donkey Kong ou Mega Man. Cada chute usa o autocompletar (nome e miniatura, sem diferenciar acento e maiúscula,
+SMT + Persona (as duas juntas), Super Mario, Donkey Kong, Mega Man, Marvel ou DC. Cada chute usa o autocompletar (nome e miniatura, sem diferenciar acento e maiúscula,
 sem repetir) e Enter escolhe.
 
 - **Clássico**: tabela com as informações do catálogo (`public/catalogo/<chave>.json`) de cada chute comparadas com as
@@ -247,7 +247,8 @@ sem repetir) e Enter escolhe.
   tipo 2 com "Nenhum", geração, estágio, cor, forma, habitat, altura em m, peso em kg), JoJo (parte, alcance, forma,
   mecânica), SMT + Persona (raça, com "Persona" pras Personas, arcana, mitologia, nível, fraqueza, resiste, atributo
   mais forte) e Super Mario e Donkey Kong (tipo: jogável, aliado, coadjuvante, inimigo ou chefe; espécie; série e jogo
-  de estreia; ano de estreia) e Mega Man (série, jogo de estreia, ano de lançamento, criador, fraqueza).
+  de estreia; ano de estreia), Mega Man (série, jogo de estreia, ano de lançamento, criador, fraqueza) e Marvel e DC
+  (lado, equipe, gênero, espécie só na Marvel, identidade, olhos, cabelo, ano de estreia, número de aparições).
 - **Imagem**: um recorte nítido da arte (1/5 da largura) num ponto sorteado, longe de onde o rosto costuma ficar; cada
   erro abre um pouco, e a imagem inteira aparece no 10º erro. **Blur**: zoom desfocado que afasta e clareia aos poucos,
   também até o 10º erro.
@@ -262,7 +263,7 @@ sem repetir) e Enter escolhe.
 - **Livre**: um submodo solto (um personagem atrás do outro, com "Desistir") ou **Todos**, o ciclo das etapas ligadas
   com um personagem por etapa; no fim do ciclo, "Recomeçar o ciclo" ou "Próxima franquia".
 - **Recorte** (Pokémon: gerações I a IX; JoJo: Parte 3 a 9 e Kishibe Rohan, e o Stand entra se tiver uma das partes
-  ligadas; Super Mario e Donkey Kong: série do jogo de estreia; Mega Man: série clássica ou X): no Livre e na sala online dá pra escolher quem entra, com a contagem na tela, "Todas" pra voltar ao padrão e
+  ligadas; Super Mario e Donkey Kong: série do jogo de estreia; Mega Man: série clássica ou X; Marvel e DC: herói, anti-herói ou vilão): no Livre e na sala online dá pra escolher quem entra, com a contagem na tela, "Todas" pra voltar ao padrão e
   pelo menos uma ligada. Vale pro sorteio, pro chute e pro autocompletar; trocar no meio começa um personagem novo. Fica
   em `pdx-adivinha-v1` (`recortes`; sem o campo = todas). O desafio do dia não usa: é o mesmo personagem pra todo
   mundo. É genérico: cada franquia pode ter um `recorte` (campo do catálogo e valores) em `src/adivinha/grupos.ts`.
@@ -323,7 +324,7 @@ vendo a figura mudar junto. Só sozinho por enquanto.
   imagens de cada franquia): deixam Pokémon, Digimon, LoL, Zelda, Minecraft, Super Mario e Donkey Kong; SMT, Persona,
   Sujimon e as personalizadas são do próprio site. As da Fandom (Bakugan, Kamen Rider, Overwatch e Mega Man) não
   carregam no navegador headless (Cloudflare), mas respondem com `access-control-allow-origin: *` a um pedido com
-  cabeçalhos de navegador. Não deixam (carregam, mas não com `crossOrigin`): JoJo, Yu-Gi-Oh!, Final Fantasy, Brainrot e
+  cabeçalhos de navegador; Marvel e DC medidas em 22/12/2026, também assim. Não deixam (carregam, mas não com `crossOrigin`): JoJo, Yu-Gi-Oh!, Final Fantasy, Brainrot e
   os renders da Deadlock Wiki; essas ficam fora da Paleta (`SEM_CORS`). O LoL também fica de fora (`COM_CENARIO`): a splash é uma cena com fundo e vira manchas grandes, sem partes do personagem. Se a imagem de um personagem não deixar ler
   mesmo assim (o servidor mudou), o jogo sorteia outro (até 12 tentativas por rodada; depois avisa). Franquia nova com
   imagem que deixa ler funciona sem nada; sem CORS, ponha a chave em `SEM_CORS`.
@@ -374,10 +375,13 @@ Cada franquia é um arquivo em `src/sources/`, na ordem de `SOURCES` (`src/sourc
 | `mario` | Super Mario | `public/mario/list.json`, gerado pelo `mario.mjs` a partir da Super Mario Wiki (série principal, pilotos do Mario Kart, chefes e parceiros dos RPGs) | imagem da ficha da wiki (`mario.wiki.gallery`) |
 | `dk` | Donkey Kong | `public/dk/list.json`, gerado pelo mesmo `mario.mjs` (série Donkey Kong: Kongs, Kremlings, bichos, inimigos e chefes) | imagem da ficha da wiki (`mario.wiki.gallery`) |
 | `megaman` | Mega Man | `public/megaman/list.json`, gerado pelo `megaman.mjs` a partir da Mega Man Knowledge Base (Robot Masters da série clássica, Mavericks da X e os principais) | arte da caixa de informações da wiki |
+| `marvel` | Marvel | `public/marvel/list.json`, gerado pelo `marvel-dc.mjs` a partir da Marvel Database (350 heróis, vilões e anti-heróis, escolhidos em `marvel-dc-escolhas.mjs`) | imagem da caixa de informações da wiki |
+| `dc` | DC | `public/dc/list.json`, gerado pelo mesmo `marvel-dc.mjs` a partir da DC Database (337 personagens) | imagem da caixa de informações da wiki |
 | `sujimon` | Sujimon | `public/sujimon/list.json` (gerado pelo `sujimon.mjs`); sem ele, a Yakuza Wiki | `public/sujimon/*.webp` ou a wiki |
 
 - O nome de cada personagem precisa ser único dentro da franquia: o saco de sorteio e o placar guardam pelo nome. Por
-  isso o Final Fantasy põe o jogo no nome ("Bomb (FF VII)").
+  isso o Final Fantasy põe o jogo no nome ("Bomb (FF VII)"), e na Marvel e na DC o codinome sem parênteses é de quem é
+  mais ligado a ele ("Flash" é o Barry Allen; os outros são "Flash (Wally West)" e "Flash (Jay Garrick)").
 - Super Mario e Donkey Kong vêm da mesma wiki e não repetem ninguém: quem aparece nas duas fica na franquia em que
   estreou (o Donkey Kong no Mario Kart é do Donkey Kong; o Mario e a Pauline, que estrearam no Donkey Kong de 1981, são
   do Super Mario).
@@ -420,7 +424,7 @@ node node_modules/@playwright/test/cli.js test
 - `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, partes e recoloração, nota, partida,
   recordes); a tela fica em `src/modes/paleta/`.
 - `src/customs/`: franquias personalizadas.
-- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`).
+- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`, `marvel/`, `dc/`).
 
 ## Testes
 
@@ -469,6 +473,12 @@ Algumas fontes não podem ser lidas pelo navegador (sem CORS) ou dão trabalho d
   informações) pro catálogo. Entra Robot Master e Maverick; máquina do castelo, forma e página dos quadrinhos, não.
   `FORMAS`, `MAQUINAS` e `IMAGEM` cobrem os casos que as categorias da wiki não resolvem; confira a lista de quem ficou
   de fora. Leva uns 15 s.
+- `node marvel-dc.mjs [marvel|dc]`: lê as páginas dos personagens escolhidos em `marvel-dc-escolhas.mjs` na Marvel Database
+  e na DC Database e grava `public/marvel/list.json` e `public/dc/list.json` (uns 30 s cada), com lado, equipes, ano de
+  estreia, nome verdadeiro, gênero, espécie (só Marvel), identidade, olhos, cabelo, criadores e número de aparições. A
+  escolha é à mão (só herói, vilão e anti-herói, os mais conhecidos); quem ficou de fora está em `FORA`, com o motivo, e
+  o script avisa de quem aparece muito e não está em nenhuma das duas listas. A equipe é das grandes (`EQUIPES`): vale quem
+  já foi membro algum dia. Rode `node catalogo.mjs marvel dc` depois.
 - `node skins-lol.mjs`: lista as skins de cada campeão do LoL (Data Dragon) em `public/adivinha/skins/lol.json`, pro modo
   Imagem da aba Adivinha, que mostra o recorte da splash de uma skin sorteada. Confere cada splash com HEAD (as cromas
   não têm). Rode de novo quando saírem skins ou campeões novos.

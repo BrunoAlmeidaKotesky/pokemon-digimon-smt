@@ -25,6 +25,7 @@ Depois de pronto, publique com a skill `publicar`.
   jojo `#0c8a5a`/`#3fd39a`, ygo `#c2410c`/`#ff8a4c`, bakugan `#0e8fa8`/`#3cc8e6`, lol `#4a3fc4`/`#9a92ff`,
   overwatch `#5a6f8a`/`#9fb5d0`, deadlock `#77791a`/`#c9cc5e`, ff `#3f8a1c`/`#86d95a`, zelda `#0f6b4f`/`#5eead4`, brainrot `#3b6b00`/`#d4f02f`,
   minecraft `#7a5230`/`#c9a27a`, kamenrider `#81250e`/`#eab0a9`, mario `#b0123a`/`#ff7c93`, dk `#9e5c0c`/`#eeac5c`, megaman `#0a4f9a`/`#4fbdfd`,
+  marvel `#701a3c`/`#e2507a`, dc `#23307a`/`#617fea`,
   sujimon `#c0267a`/`#ff6fb5`,
   e `--gold` `#c58a00`/`#ffc23d` é da coroa e da roleta (não use). Cinza-escuro some nas cartas e nos chips (fica igual ao texto apagado).
   Meça a distância (CIEDE2000) pras cores que já existem: as mais próximas do site ficam em volta de 9. Confira nos dois

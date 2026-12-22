@@ -2,7 +2,7 @@
 // do Clássico. Os ids das colunas são os campos de public/catalogo/<chave>.json.
 import type { FranchiseKey } from '../types';
 import type { Info } from '../catalog/model';
-import { SERIES_DK, SERIES_MARIO } from '../filtros/facetas';
+import { LADOS, SERIES_DK, SERIES_MARIO } from '../filtros/facetas';
 
 /** Imagem = recorte nítido que abre a cada erro; Blur = zoom desfocado (até 21/11/2026 se chamava Imagem). */
 export type Submodo = 'classico' | 'imagem' | 'blur' | 'emoji';
@@ -79,6 +79,13 @@ const COLUNAS_MARIO_DK: Coluna[] = [
   t('tipo', 'Tipo'), t('especie', 'Espécie'), t('serie', 'Série de estreia'), t('estreia', 'Jogo de estreia'), t('ano', 'Ano de estreia', 'numero'),
 ];
 
+/** Marvel e DC: os mesmos campos (marvel-dc.mjs); só a Marvel tem espécie. O nome verdadeiro e os criadores ficam de fora. */
+const colunasHerois = (especie: boolean): Coluna[] => [
+  t('lado', 'Lado'), t('equipe', 'Equipe'), t('genero', 'Gênero'), ...(especie ? [t('especie', 'Espécie')] : []), t('identidade', 'Identidade'),
+  t('olhos', 'Olhos'), t('cabelo', 'Cabelo'), t('ano', 'Ano de estreia', 'numero'), t('aparicoes', 'Aparições', 'numero'),
+];
+const recorteLado = (): Recorte => ({ campo: 'lado', rotulo: 'Lados', valores: LADOS.map(l => ({ id: l, rotulo: l })) });
+
 export const GRUPOS: Grupo[] = [
   {
     id: 'lol', rotulo: 'LoL', frs: ['lol'],
@@ -123,6 +130,8 @@ export const GRUPOS: Grupo[] = [
     recorte: { campo: 'serie', rotulo: 'Séries', valores: [{ id: 'Clássica', rotulo: 'Clássica' }, { id: 'X', rotulo: 'X' }] },
     colunas: [t('serie', 'Série'), t('jogo', 'Jogo'), t('ano', 'Lançamento', 'numero'), t('criador', 'Criador'), t('fraqueza', 'Fraqueza')],
   },
+  { id: 'marvel', rotulo: 'Marvel', frs: ['marvel'], recorte: recorteLado(), colunas: colunasHerois(true) },
+  { id: 'dc', rotulo: 'DC', frs: ['dc'], recorte: recorteLado(), colunas: colunasHerois(false) },
 ];
 export const GRUPO_PADRAO = 'lol';
 

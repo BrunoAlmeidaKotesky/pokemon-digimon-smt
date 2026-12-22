@@ -135,6 +135,11 @@ describe('pistas por grupo', () => {
     expect(G('megaten').colunas.map(c => c.id)).toEqual(['raca', 'arcana', 'mitologia', 'nivel', 'fraco', 'resiste', 'atributo']);
     expect(G('megaten').frs).toEqual(['smt', 'persona']);
     expect(G('megaman').colunas.map(c => [c.id, c.tipo])).toEqual([['serie', 'texto'], ['jogo', 'texto'], ['ano', 'numero'], ['criador', 'texto'], ['fraqueza', 'texto']]);
+    // a DC é igual à Marvel, sem a espécie
+    const marvel = G('marvel').colunas.map(c => [c.id, c.tipo]);
+    expect(marvel).toEqual([['lado', 'texto'], ['equipe', 'texto'], ['genero', 'texto'], ['especie', 'texto'], ['identidade', 'texto'], ['olhos', 'texto'], ['cabelo', 'texto'], ['ano', 'numero'], ['aparicoes', 'numero']]);
+    expect(G('dc').colunas.map(c => [c.id, c.tipo])).toEqual(marvel.filter(([id]) => id !== 'especie'));
+    expect(G('marvel').recorte?.valores.map(v => v.id)).toEqual(['Herói', 'Anti-herói', 'Vilão']);
   });
 
   it('Mega Man: o mesmo jogo é verde, o ano aponta pro do secreto e os dois criadores do Mega Man 3 são parte em comum', () => {
@@ -151,5 +156,22 @@ describe('pistas por grupo', () => {
       { t: 'Quick Boomerang', c: 'errado' },
     ]);
     expect(pistas(g, spark, metal).slice(0, 3)).toEqual([{ t: 'X', c: 'errado' }, { t: 'Mega Man X', c: 'errado' }, { t: '1993', c: 'errado', s: 'baixo' }]);
+  });
+
+  it('Marvel: equipes em comum são parte, ano e aparições apontam pro secreto, e espécie que falta é "?"', () => {
+    const it = (info: Record<string, string | number | string[]>) => ({ fr: 'marvel', info });
+    const wolverine = it({ lado: 'Herói', equipe: ['Vingadores', 'X-Men'], genero: 'Masculino', especie: 'Mutante', identidade: 'Secreta', olhos: 'Azuis', cabelo: 'Preto', ano: 1974, aparicoes: 9000 });
+    const visao = it({ lado: 'Herói', equipe: 'Vingadores', genero: 'Masculino', identidade: 'Pública', olhos: 'Vermelhos', cabelo: 'Sem cabelo', ano: 1968, aparicoes: 3000 });
+    expect(pistas(G('marvel'), visao, wolverine)).toEqual([
+      { t: 'Herói', c: 'certo' },
+      { t: 'Vingadores', c: 'parcial' },
+      { t: 'Masculino', c: 'certo' },
+      { t: '?', c: 'errado' },
+      { t: 'Pública', c: 'errado' },
+      { t: 'Vermelhos', c: 'errado' },
+      { t: 'Sem cabelo', c: 'errado' },
+      { t: '1968', c: 'errado', s: 'cima' },
+      { t: expect.stringMatching(/^3\.?000$/) as string, c: 'errado', s: 'cima' },
+    ]);
   });
 });
