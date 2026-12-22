@@ -11,6 +11,7 @@ import { AoVivoConfig, resumoAoVivo } from './AoVivo';
 import { TelefoneConfig, resumoTelefone } from './Telefone';
 import { PartesConfig, resumoPartes } from './Partes';
 import { CamisetaConfig, resumoCamiseta } from './Camiseta';
+import { GaleraConfig, resumoGalera } from './Galera';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -47,6 +48,10 @@ function ModeIcon({ m }: { m: OnlineMode }) {
     // uma camiseta com um rabisco no peito
     camiseta: [<path key="c" d="M15 2.5c1.2 2.4 6.8 2.4 8 0l6.5 2.6 4 7-4.3 2.6-1.7-2.4V22H10.5V12.3l-1.7 2.4-4.3-2.6 4-7z" />,
       <path key="r" d="M15.5 15c1.4-3 2.6-3.6 3.6-1.6s2 1.4 3.4-1.4" fill="none" stroke="var(--panel)" strokeWidth="1.5" strokeLinecap="round" />],
+    // três pessoas e uma coroa em cima da do meio
+    galera: [<circle key="a" cx="8" cy="12" r="3" />, <circle key="b" cx="30" cy="12" r="3" />, <circle key="c" cx="19" cy="10.5" r="3.6" />,
+      <path key="p" d="M2.5 22a5.5 5.5 0 0 1 9.3-4M26.2 18a5.5 5.5 0 0 1 9.3 4M12 22a7 7 0 0 1 14 0z" />,
+      <path key="k" d="M15 5.5l-.8-4 2.7 1.7L19 .6l2.1 2.6 2.7-1.7-.8 4z" />],
   };
   return <svg className="mode-icon" viewBox="0 0 38 24" aria-hidden="true">{body[m]}</svg>;
 }
@@ -58,6 +63,7 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'cup', t: 'Campeonato', d: 'mata-mata de 8 a 128' },
   { m: 'draft', t: 'Draft', d: 'cada um monta um time em segredo' },
   { m: 'rank', t: 'Ranking', d: 'monte um top às cegas, um por vez' },
+  { m: 'galera', t: 'Top da galera', d: 'cada um escolhe os seus e a sala faz o ranking' },
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
   { m: 'desenho', t: 'Desenho', d: 'desenhe e vote, adivinhe ao vivo, telefone sem fio, monstro em partes' },
@@ -66,7 +72,7 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
 // Ao vivo, Telefone e Monstro viraram tipos do Desenho (sem carta própria)
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'adivinha', 'batizado', 'desenho', 'camiseta'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'galera', 'adivinha', 'batizado', 'desenho', 'camiseta'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"), com o filtro por franquia no fim. */
@@ -94,6 +100,7 @@ function resumoSemFiltro(c: OnlineConfig): string {
     case 'telefone': return resumoTelefone(c);
     case 'partes': return resumoPartes(c);
     case 'camiseta': return resumoCamiseta(c);
+    case 'galera': return resumoGalera(c);
   }
 }
 
@@ -168,6 +175,7 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'telefone' && <TelefoneConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'partes' && <PartesConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'camiseta' && <CamisetaConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'galera' && <GaleraConfig c={c} isHost={isHost} set={set} frs={frs} jogadores={v.players.length} />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>

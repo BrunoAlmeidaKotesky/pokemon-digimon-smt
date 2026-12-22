@@ -485,6 +485,8 @@ function acceptLink(link: Link) {
     else if (msg.t === 'camPronto') dispatch({ type: 'camPronto', id: pid, rodada: msg.rodada, passo: msg.passo, pronto: msg.pronto });
     else if (msg.t === 'camMistura') dispatch({ type: 'camMistura', id: pid, rodada: msg.rodada, troca: msg.troca });
     else if (msg.t === 'camMontar') dispatch({ type: 'camMontar', id: pid, rodada: msg.rodada, desenho: msg.desenho, frase: msg.frase, cor: msg.cor, pos: msg.pos });
+    else if (msg.t === 'galEscolher') dispatch({ type: 'galEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome, on: msg.on });
+    else if (msg.t === 'galPronto') dispatch({ type: 'galPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -595,7 +597,7 @@ export const host = {
   close: () => dispatch({ type: 'close' }),
   spin: () => dispatch({ type: 'spin' }),
   next: () => dispatch({ type: 'next' }),
-  /** Draft: segue sem quem ainda não terminou de escolher; Adivinha: revela o secreto e fecha a rodada */
+  /** Draft e Top da galera: segue sem quem ainda não terminou de escolher; Adivinha: revela o secreto e fecha a rodada */
   skip: () => dispatch({ type: 'skip' }),
   kick: (pid: string) => {
     const link = links.get(pid);
@@ -843,6 +845,16 @@ export const player = {
   camMontar: (rodada: number, c: { desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' }) => {
     if (online.stage === 'host' && room) dispatch({ type: 'camMontar', id: room.hostId, rodada, ...c });
     else clientSend({ t: 'camMontar', rodada, ...c });
+  },
+  /** Top da galera: marco (ou desmarco) um personagem */
+  galEscolher: (jogo: number, fr: string, nome: string, on: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'galEscolher', id: room.hostId, jogo, fr, nome, on });
+    else clientSend({ t: 'galEscolher', jogo, fr, nome, on });
+  },
+  /** Top da galera: terminei de escolher (ou voltei a mexer) */
+  galPronto: (jogo: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'galPronto', id: room.hostId, jogo, pronto });
+    else clientSend({ t: 'galPronto', jogo, pronto });
   },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {

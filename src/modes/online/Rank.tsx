@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Entry } from '../../types';
 import type { RankView, RoomView, VoteView } from '../../online/types';
 import { player } from '../../online/runtime';
@@ -31,8 +32,11 @@ export function RankPlay({ v }: { v: RoomView }) {
   );
 }
 
-/** Votação da posição: a carta do personagem da vez e as posições, com as livres virando botões de voto. */
-function RankVote({ v, vote, slots }: { v: RoomView; vote: VoteView; slots: (Entry | null)[] }) {
+/**
+ * Votação da posição: a carta do personagem da vez e as posições, com as livres virando botões de voto. `nota`: texto a
+ * mais depois do resultado (o Top da galera diz quem escolheu o personagem).
+ */
+export function RankVote({ v, vote, slots, nota }: { v: RoomView; vote: VoteView; slots: (Entry | null)[]; nota?: ReactNode }) {
   const res = vote.result;
   const anim = useSpinAnim(res?.spin ?? null, v.code);
   const show = !!res && anim.done;
@@ -69,6 +73,7 @@ function RankVote({ v, vote, slots }: { v: RoomView; vote: VoteView; slots: (Ent
           {res!.how === 'empate' && `pela roleta, depois de um empate entre ${empate} lugar.`}
           {res!.how === 'roleta' && 'pela roleta do host.'}
           {v.cfg.secret && <span className="mute"> Voto secreto: só a contagem aparece.</span>}
+          {nota && <> {nota}</>}
         </p>}
       </div>
       <HostCtl v={v} res={res} show={show} />

@@ -15,6 +15,8 @@ export function Players({ v }: { v: RoomView }) {
   // Ao vivo sozinho ou como a partida da vez do Desenho
   const av = v.game?.mode === 'aovivo' ? v.game : v.game?.mode === 'desenho' && v.game.sub?.mode === 'aovivo' ? v.game.sub : null;
   const cam = v.game?.mode === 'camiseta' ? v.game : null;
+  const gal = v.game?.mode === 'galera' && v.game.passo === 'escolher' ? v.game : null;
+  const marcou = (id: string) => gal?.contagem.find(c => c.id === id)?.n ?? 0;
   const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam)?.placar.find(p => p.id === id)?.pontos ?? 0;
   // Camiseta: nas fases de criar, quem já terminou (quem entrou no meio da rodada não tem marca)
   const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'perguntar' || cam.passo === 'responder' || cam.passo === 'montar') ? cam : null;
@@ -42,6 +44,7 @@ export function Players({ v }: { v: RoomView }) {
             </span>
           )}
           {bat?.passo === 'nomear' && <span className={'tag dr ' + (bat.quemMandou.includes(p.id) ? 'pronto' : '')}>{bat.quemMandou.includes(p.id) ? '✓ pronto' : 'escrevendo…'}</span>}
+          {gal && <span className={'tag dr ' + (gal.prontos.includes(p.id) ? 'pronto' : '')}>{gal.prontos.includes(p.id) ? '✓ pronto' : `escolhendo… ${marcou(p.id)}`}</span>}
           {adv?.passo === 'chute' && adv.vez === p.id && <span className="tag vez">na vez</span>}
           {isHost && !p.host && (
             <button className="x" title={`Remover ${p.name}`} aria-label={`Remover ${p.name}`}

@@ -9,7 +9,7 @@ de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta aut
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
 detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+Campeonato, Draft, Ranking, Top da galera, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -191,9 +191,28 @@ Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho e Camiseta, via PeerJS).
   `src/modes/online/Camiseta.tsx` (tela) e as mensagens `camDesenho`, `camPergunta`, `camResposta`, `camPronto`,
   `camMistura` e `camMontar` (`src/online/protocol.ts`).
 
-### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft e Ranking)
+### Top da galera (só online)
 
-- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft e do Ranking (na sala online e, no
+- Aba Online, modo Top da galera: um ranking às cegas em que os personagens são os que as pessoas escolheram, e não
+  sorteados. O host marca as franquias e quantos personagens cada pessoa escolhe **em cada franquia** (1 a 10; padrão 3),
+  e pode ligar o filtro por franquia, que limita o que aparece pra escolher.
+- **Escolher:** cada um abre a janela de escolha, com uma aba por franquia e os personagens em grade (imagem e nome).
+  Tem busca por nome (sem ligar pra acento), os filtros da franquia (geração, tipo, parte, jogo...) com a contagem de
+  cada valor, "Só os escolhidos" e os marcados no rodapé. Dá pra escolher menos que o máximo. As escolhas são secretas:
+  os outros veem só quantos a pessoa já marcou e se está pronta. Quando todos estão prontos começa; o host pode
+  começar sem esperar.
+- **Um ranking por franquia:** a união das escolhas daquela franquia, sem repetir (dois que escolheram o mesmo contam
+  uma vez), em ordem embaralhada. Cada personagem aparece sozinho e a sala vota em que posição ele fica, como no
+  Ranking; quem o escolheu só aparece depois da votação. Franquia em que ninguém escolheu fica de fora, e top de um
+  personagem só não tem votação.
+- **Ranking final:** os 3 primeiros de cada franquia disputam mais um ranking às cegas. Com uma franquia só, o ranking
+  dela já é o resultado.
+- Código: `src/online/galera.ts` (regras, puro), `src/online/galera-grade.ts` (busca e filtros da grade),
+  `src/modes/online/Galera.tsx` (tela) e as mensagens `galEscolher` e `galPronto` (`src/online/protocol.ts`).
+
+### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft, Ranking e Top da galera)
+
+- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft, do Ranking e do Top da galera (na sala online e, no
   Campeonato e no Ranking, sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do
   Pokémon, partes do JoJo e o que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da
   franquia (`public/catalogo/`, o mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
@@ -204,7 +223,7 @@ Campeonato, Draft, Ranking, Adivinha, Batizado, Desenho e Camiseta, via PeerJS).
 - Quando o filtro deixa menos personagens que o modo pede, aparece um aviso na configuração: o campeonato fica com a
   chave que cabe (12 personagens num de 16 = 8), o top do Ranking fica do tamanho do que sobrou, e no Draft cada um vê
   menos opções daquela franquia. O resumo da barra de começar cita o filtro.
-- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `desenho`,
+- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `galera`, `desenho`,
   `camiseta`; sem o campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os
   catálogos das franquias filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo
   (`src/online/filtros.ts`), inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o
