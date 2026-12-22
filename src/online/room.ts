@@ -1,12 +1,12 @@
 // Sala do modo online: o estado vive no navegador do host e só muda por reduce(estado, ação, ctx).
 // Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now, personagens só de ctx.lists (nada de Math.random, Date ou DOM).
-// Filtro por franquia (Campeonato, Draft, Ranking, Desenho e Camiseta): o reduce troca ctx.lists pelas listas filtradas (filtros.ts),
+// Filtro por franquia (Campeonato, Draft, Ranking, Desenho, Camiseta e Top da galera): o reduce troca ctx.lists pelas listas filtradas (filtros.ts),
 // inclusive na troca de personagem dos modos de desenho (trocas.ts).
 // Cada escolha vira uma votação: quando todos da sala votam (ou o host encerra) ela é apurada; empate vira roleta entre os empatados.
 // No Ranking a votação é da posição do personagem da vez (Vote.pos), não de uma carta.
 import { buildEntrants, cupChoose, cupPair, startCup } from '../core/cup';
 import { shuffle } from '../core/random';
-import { rankDone, rankEntry, rankFree, rankPlace, rankTop, startRank } from '../core/rank';
+import { type Rank, rankDone, rankEntry, rankFree, rankPlace, rankTop, startRank } from '../core/rank';
 import { planSpin } from '../core/spin';
 import type { Entry, FranchiseKey, Item } from '../types';
 import { draftDrop, type DraftIO, draftNext, draftPick, draftSkip, startDraft } from './draft';
@@ -17,6 +17,7 @@ import { PT_PADRAO, ptMudou, ptNext, ptPronto, ptPular, ptTempo, ptTrocar, start
 import { DES_PADRAO, type DesIO, desChat, desDelegar, desDesenho, desFechar, desMudou, desNext, desPular, desTempo, desTrocar, desVoto, startDesenho } from './desenho';
 import { BAT_PADRAO, type BatIO, batFechar, batGirar, batMudou, batNext, batNome, batPular, batTempo, batVoto, startBatizado } from './batizado';
 import { CAM_PADRAO, type CamIO, camDesenho, camFechar, camGirar, camMistura, camMontar, camMudou, camNext, camPergunta, camPronto, camPular, camResposta, camTempo, camVoto, startCamiseta } from './camiseta';
+import { GAL_PADRAO, type GalIO, galEscolher, galMudou, galNext, galPronto, galPular, startGalera } from './galera';
 import { avisoDoFiltro, ctxComFiltro } from './filtros';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
@@ -43,6 +44,7 @@ export const DEFAULT_CONFIG: OnlineConfig = {
   telefone: structuredClone(TEL_PADRAO),
   partes: structuredClone(PT_PADRAO),
   camiseta: structuredClone(CAM_PADRAO),
+  galera: structuredClone(GAL_PADRAO),
 };
 
 const LABELS: Record<string, string> = {
@@ -90,6 +92,8 @@ const BAT_IO: BatIO = { sortear: (s, ctx, k, list) => pick(s, ctx, k, list, []),
 const DES_IO: DesIO = { sortear: (s, ctx, k, list, evitar = []) => pick(s, ctx, k, list, evitar), label: frLabel };
 /** O mesmo pra Camiseta (camiseta.ts): as ideias de cada um evitam repetir personagem. */
 const CAM_IO: CamIO = DES_IO;
+/** O que o Top da galera (galera.ts) usa daqui: a votação da posição do Ranking e os rótulos. */
+const GAL_IO: GalIO = { abrir: (s, r) => openRankVote(s, r), label: frLabel };
 
 export function createRoom(code: string, host: { id: string; name: string }, cfg: OnlineConfig = DEFAULT_CONFIG): RoomState {
   return {
@@ -144,6 +148,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
         desMudou(s, ctx, DES_IO);
         mudouDesenhos(s, ctx);
         camMudou(s, ctx);
+        galMudou(s, ctx, GAL_IO);
       }
       return id !== null;
     }
@@ -159,6 +164,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       desMudou(s, ctx, DES_IO);
       mudouDesenhos(s, ctx);
       camMudou(s, ctx);
+      galMudou(s, ctx, GAL_IO);
       return true;
     }
     case 'leave': {
@@ -211,6 +217,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       if (s.game?.mode === 'telefone') return telPular(s, ctx);
       if (s.game?.mode === 'partes') return ptPular(s, ctx);
       if (s.game?.mode === 'camiseta') return camPular(s, ctx);
+      if (s.game?.mode === 'galera') return galPular(s, ctx, GAL_IO);
       return s.game?.mode === 'adivinha' ? advRevelar(s) : draftSkip(s, ctx, DRAFT_IO);
     case 'chute':
       return advChute(s, a, ctx);
@@ -256,6 +263,11 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       return camMistura(s, a, ctx);
     case 'camMontar':
       return camMontar(s, a, ctx);
+    // Top da galera
+    case 'galEscolher':
+      return galEscolher(s, a, ctx);
+    case 'galPronto':
+      return galPronto(s, a, ctx, GAL_IO);
     default:
       return false;
   }
@@ -294,6 +306,7 @@ function remove(s: RoomState, id: string, ctx: Ctx): boolean {
   desMudou(s, ctx, DES_IO);
   mudouDesenhos(s, ctx);
   camMudou(s, ctx);
+  galMudou(s, ctx, GAL_IO);
   return true;
 }
 
@@ -361,6 +374,7 @@ function start(s: RoomState, ctx: Ctx): boolean {
   if (cfg.mode === 'telefone') return startTelefone(s, ctx, DES_IO);
   if (cfg.mode === 'partes') return startPartes(s, ctx, DES_IO);
   if (cfg.mode === 'camiseta') return startCamiseta(s, ctx, CAM_IO);
+  if (cfg.mode === 'galera') return startGalera(s, ctx, GAL_IO);
   if (cfg.mode === 'draft') {
     const frs: unknown[] = Array.isArray(cfg.draft?.frs) ? cfg.draft.frs : [];
     if (!frs.length) return notice(s, 'Escolha pelo menos uma franquia.');
@@ -389,7 +403,7 @@ function start(s: RoomState, ctx: Ctx): boolean {
     s.game = g;
     s.phase = 'play';
     s.notice = '';
-    openRankVote(s, g);
+    openRankVote(s, g.rank);
     return true;
   }
   if (cfg.mode === 'cup') {
@@ -432,6 +446,7 @@ function next(s: RoomState, ctx: Ctx): boolean {
   if (g?.mode === 'telefone') return telNext(s);
   if (g?.mode === 'partes') return ptNext(s, ctx, DES_IO);
   if (g?.mode === 'camiseta') return camNext(s, ctx, CAM_IO);
+  if (g?.mode === 'galera') return galNext(s, ctx, GAL_IO);
   const v = s.vote;
   if (s.phase !== 'play' || !g || !v || !v.result) return false;
   if (g.mode === 'draft') return draftNext(s, ctx, DRAFT_IO);
@@ -439,7 +454,7 @@ function next(s: RoomState, ctx: Ctx): boolean {
   if (g.mode === 'rank') {
     if (!rankPlace(g.rank, win)) return false;
     s.notice = '';
-    openRankVote(s, g);
+    openRankVote(s, g.rank);
     return true;
   }
   if (g.mode === 'cup') {
@@ -487,9 +502,9 @@ function openKingVote(s: RoomState, g: KingGame): void {
 }
 
 /** Ranking: votação da posição do personagem da vez entre as livres do top da vez; acabou = sem votação. */
-function openRankVote(s: RoomState, g: RankGame): void {
-  const t = rankTop(g.rank);
-  const e = rankEntry(g.rank);
+function openRankVote(s: RoomState, r: Rank): void {
+  const t = rankTop(r);
+  const e = rankEntry(r);
   if (!t || !e) {
     s.vote = null;
     return;

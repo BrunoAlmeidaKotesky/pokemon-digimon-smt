@@ -22,6 +22,12 @@ testes e publicação: [README.md](README.md).
 - `publicar`: checagens, `react` → CI → `main` → deploy → teste de fumaça no site no ar.
 - `sem-rastros`: não deixar nada temporário (navegador de teste, servidor, worktree de agente, branch ou stash
   provisório, saída de teste no repositório). Rode antes de dizer que terminou.
+- `licoes-aprendidas`: como anotar em uma linha uma armadilha já paga e onde cada tipo de lição mora. Abra ao fechar
+  tarefa em que algo custou tempo.
+
+Agente do projeto (`.claude/agents/`): `cetico` tenta refutar um diagnóstico antes de se implementar em cima dele.
+É pra correção cara ou causa incerta, não pra toda mudança. O arquivo dele é local: o `.gitignore` só versiona
+`.claude/skills/`, então numa worktree ou num clone novo o agente não existe.
 
 ## Autobatalha (modo estilo TFT)
 

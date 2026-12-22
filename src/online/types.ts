@@ -11,7 +11,7 @@ import type { OpQuadro } from './ops';
 import type { Filtros } from '../filtros/facetas';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera';
 /**
  * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
  * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
@@ -27,7 +27,7 @@ export interface OnlineConfig {
   duel: [FranchiseKey, FranchiseKey];
   trio: [FranchiseKey, FranchiseKey, FranchiseKey];
   quartet: [FranchiseKey, FranchiseKey, FranchiseKey, FranchiseKey];
-  /** `filtros` (em Campeonato, Draft, Ranking e Desenho): filtro por franquia (gerações, partes...); sem o campo = sem filtro */
+  /** `filtros` (em Campeonato, Draft, Ranking, Desenho e Top da galera): filtro por franquia (gerações, partes...); sem o campo = sem filtro */
   cup: { size: number; frs: FranchiseKey[]; even: boolean; mix: boolean; filtros?: Filtros };
   /** os jogadores podem adicionar imagens e mudar rótulos das franquias customizadas do host (padrão: desligado) */
   customEdit: boolean;
@@ -70,6 +70,8 @@ export interface OnlineConfig {
    * das perguntas manda `tempoFrase` no lugar de `tempoPergunta` e `tempoResposta` (camSettings converte).
    */
   camiseta: { frs: FranchiseKey[]; rodadas: number; tempoDesenho: number; tempoPergunta: number; tempoResposta: number; tempoMontar: number; filtros?: Filtros };
+  /** Top da galera: franquias (na ordem das abas e dos rankings) e quantos personagens cada um escolhe por franquia */
+  galera: { frs: FranchiseKey[]; x: number; filtros?: Filtros };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -189,6 +191,32 @@ export interface DraftGame {
 export interface RankGame {
   mode: 'rank';
   rank: Rank;
+}
+
+/**
+ * Top da galera: cada um escolhe até `x` personagens por franquia (em segredo); as escolhas de todos, sem repetir,
+ * viram um ranking às cegas por franquia e os 3 primeiros de cada uma vão pro ranking final.
+ */
+export interface GaleraGame {
+  mode: 'galera';
+  /** nº deste jogo na sala: escolha atrasada de um jogo anterior não vale */
+  jogo: number;
+  frs: FranchiseKey[];
+  x: number;
+  /** escolher = montando as listas; ranking = um top por franquia; previa = os tops prontos, antes da final; fim = tudo pronto */
+  passo: 'escolher' | 'ranking' | 'previa' | 'final' | 'fim';
+  /** id do jogador -> franquia -> escolhidos, na ordem */
+  escolhas: Record<string, Record<FranchiseKey, Entry[]>>;
+  /** quem já terminou de escolher */
+  prontos: string[];
+  /** última escolha de cada um que não valeu porque o personagem não está na lista do host */
+  recusas: Record<string, { fr: FranchiseKey; nome: string }>;
+  /** franquia -> [personagem, apelidos de quem escolheu] */
+  autores: Record<FranchiseKey, [string, string[]][]>;
+  /** um top por franquia (a partir de 'ranking') */
+  rank: Rank | null;
+  /** o top final (com uma franquia só, não tem) */
+  final: Rank | null;
 }
 
 /** Um chute do Adivinha online, já com as pistas (Clássico). */
@@ -605,7 +633,7 @@ export interface CamisetaGame {
   apelidos: Record<string, string>;
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame;
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame;
 
 export interface RoomState {
   code: string;
@@ -691,7 +719,11 @@ export type Action =
   /** Camiseta: outra mistura; `troca` = quantas eu já tinha pedido (clique repetido não troca duas vezes) */
   | { type: 'camMistura'; id: string; rodada: number; troca: number }
   /** Camiseta: estampei uma camiseta com um desenho e uma frase da minha mistura */
-  | { type: 'camMontar'; id: string; rodada: number; desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' };
+  | { type: 'camMontar'; id: string; rodada: number; desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' }
+  /** Top da galera: marquei (ou desmarquei) um personagem */
+  | { type: 'galEscolher'; id: string; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
+  /** Top da galera: terminei de escolher (ou voltei a mexer) */
+  | { type: 'galPronto'; id: string; jogo: number; pronto: boolean };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -1150,6 +1182,29 @@ export interface CamisetaView {
   placar: { id: string; nome: string; pontos: number }[];
 }
 
+/** O Top da galera visto por um jogador: as próprias escolhas (dos outros, só quantas) e os tops sem a fila. */
+export interface GaleraView {
+  mode: 'galera';
+  jogo: number;
+  frs: FranchiseKey[];
+  x: number;
+  passo: GaleraGame['passo'];
+  /** ids de quem já terminou de escolher */
+  prontos: string[];
+  /** quantos personagens cada um já marcou, somando as franquias */
+  contagem: { id: string; n: number }[];
+  /** franquia -> nomes que eu marquei */
+  minhas: Record<FranchiseKey, string[]>;
+  /** a minha última escolha não valeu: o personagem não está na lista do host */
+  recusa: { fr: FranchiseKey; nome: string } | null;
+  /** os tops das franquias; o da vez é o `cur` */
+  tops: (Omit<RankTop, 'queue'> & { left: number })[];
+  cur: number;
+  final: (Omit<RankTop, 'queue'> & { left: number }) | null;
+  /** quem escolheu o personagem da vez (só depois da votação dele) ou, no fim, o campeão */
+  autores: string[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -1161,7 +1216,8 @@ export type GameView =
   | AoVivoView
   | TelefoneView
   | PartesView
-  | CamisetaView;
+  | CamisetaView
+  | GaleraView;
 
 export interface RoomView {
   code: string;
@@ -1211,6 +1267,9 @@ export type ClientMsg =
   | { t: 'camMontar'; rodada: number; desenho: string; frase: string; cor: string; pos: 'cima' | 'baixo' }
   /** pedido de mudança nas franquias customizadas do host (só vale com cfg.customEdit) */
   | { t: 'custom'; op: CustomOp }
+  /** Top da galera */
+  | { t: 'galEscolher'; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
+  | { t: 'galPronto'; jogo: number; pronto: boolean }
   | { t: 'leave' }
   | { t: 'ping' };
 

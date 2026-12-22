@@ -100,6 +100,7 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       telefone: { frs: ['pokemon', 'digimon'], tempoDesenho: 90, tempoTexto: 30 },
       partes: { frs: ['pokemon', 'digimon'], rodadas: 3, tempo: 120, aoVivo: true },
       camiseta: { frs: ['pokemon', 'digimon'], rodadas: 2, tempoDesenho: 120, tempoPergunta: 60, tempoResposta: 90, tempoMontar: 60 },
+      galera: { frs: ['pokemon', 'digimon'], x: 3 },
     });
   });
 
