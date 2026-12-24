@@ -3,6 +3,9 @@ sujimon/_orig/
 # só as skills do projeto vão pro git; o resto da .claude/ é local
 .claude/*
 !.claude/skills/
+# gancho da sessão na nuvem
+!.claude/settings.json
+!.claude/nuvem.sh
 dist/
 # credenciais locais (TURN do modo online): nunca no git
 .env.local
