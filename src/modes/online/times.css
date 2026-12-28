@@ -1,0 +1,39 @@
+/* Time dos sonhos (online): o meu time na fase de montar, o nome, o relógio e os papéis no rodapé da janela de escolha. */
+.tim-seg{font:700 16px var(--display);font-variant-numeric:tabular-nums;color:var(--fg);margin-left:4px}
+.tim-seg.pouco{color:var(--bad)}
+
+.tim-nome{display:grid;gap:4px}
+.tim-nome label{font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.tim-nome-campo{display:flex;gap:8px}
+#online .tim-nome-campo input{flex:1;min-width:0;font-size:17px;padding:8px 12px}
+.tim-nome small{font-size:13px}
+
+/* o meu time ocupa a largura toda: os papéis numa linha só no computador */
+.fx-itens.tim-meu{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.tim-meu .fx-item{position:relative}
+.tim-meu .card{min-height:0}
+.tim-vazio{cursor:pointer;background:var(--bg);font:600 14px var(--display);min-height:150px}
+.tim-vazio:hover:not(:disabled){border-color:var(--fg);color:var(--fg)}
+.tim-vazio:disabled{cursor:default}
+.tim-tirar{align-self:center}
+.tim-meu-lista{margin:8px 0 0;padding-left:18px;display:grid;gap:2px;font-size:14px}
+
+/* ---------- a janela ---------- */
+.tim-papel-vez{color:var(--gold)}
+.tim-pe{align-items:stretch}
+.tim-papeis{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:2px}
+.tim-chip{--c:var(--line);flex:none;display:grid;gap:1px;text-align:left;min-width:96px;max-width:170px;border:2px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:4px 10px;background:var(--bg);color:var(--fg);cursor:pointer}
+.tim-chip .r{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tim-chip .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tim-chip:not(.cheio) .nm{color:var(--mute);font-weight:400}
+.tim-chip.on{border-color:var(--gold);border-left-color:var(--c);box-shadow:0 0 0 1px var(--gold)}
+.tim-chip:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+
+@media (max-width:640px){
+  .tim-nome-campo{flex-wrap:wrap}
+  #online .tim-nome-campo input{flex-basis:100%;font-size:16px}
+  .tim-nome-campo .btn{flex:1}
+  .fx-itens.tim-meu{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tim-vazio{min-height:110px}
+  .tim-chip{min-width:84px;padding:3px 8px}
+}

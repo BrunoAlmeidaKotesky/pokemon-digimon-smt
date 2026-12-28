@@ -24,6 +24,7 @@ import { QuadroGuardado, emLotes, type OpQuadro } from './ops';
 import { esquecerTracos, limparTracos, receberTracos } from './tracos';
 import { filtroDaSala, limparFiltrosDaConfig } from './filtros';
 import { CAM_GRACA_MS, PARTIDA_CAM, camCriando, camImagensPara, camSettings, camUltimoDesenho } from './camiseta';
+import { timSettings } from './times';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
 
 // ---------- parâmetros da página ----------
@@ -119,7 +120,7 @@ const ctx = () => ({
  * Última configuração do host, mas o voto secreto e a roleta sempre começam desligados. Ao vivo, Telefone e Monstro
  * viraram tipos do Desenho: quem tinha salvo um deles volta pro Desenho com aquele tipo marcado. O filtro por franquia
  * de cada modo volta limpo (configuração antiga não tem). A Camiseta volta nos limites (a de antes das perguntas, com o
- * tempo de "escrever" como o de perguntar).
+ * tempo de "escrever" como o de perguntar). O Time dos sonhos volta nos limites (configuração de antes dele: o padrão).
  */
 function loadCfg(): OnlineConfig {
   let saved: Partial<OnlineConfig> = {};
@@ -130,6 +131,7 @@ function loadCfg(): OnlineConfig {
     cfg.mode = 'desenho';
   }
   cfg.camiseta = camSettings(cfg.camiseta);
+  cfg.times = timSettings(cfg.times);
   return limparFiltrosDaConfig(semRemovidas(cfg));
 }
 /** Franquias que saíram do site (Monster Hunter, 15/12/2026): somem da configuração salva. Nos modos de slots (Duelo,
@@ -487,6 +489,9 @@ function acceptLink(link: Link) {
     else if (msg.t === 'camMontar') dispatch({ type: 'camMontar', id: pid, rodada: msg.rodada, desenho: msg.desenho, frase: msg.frase, cor: msg.cor, pos: msg.pos });
     else if (msg.t === 'galEscolher') dispatch({ type: 'galEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome, on: msg.on });
     else if (msg.t === 'galPronto') dispatch({ type: 'galPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'timEscolher') dispatch({ type: 'timEscolher', id: pid, jogo: msg.jogo, papel: msg.papel, fr: msg.fr, nome: msg.nome });
+    else if (msg.t === 'timNome') dispatch({ type: 'timNome', id: pid, jogo: msg.jogo, nome: msg.nome });
+    else if (msg.t === 'timPronto') dispatch({ type: 'timPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -541,6 +546,7 @@ export async function hostRoom(name: string) {
     if (g?.mode === 'adivinha' && g.passo === 'chute' && g.vez && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'batizado' && g.passo === 'nomear' && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'camiseta' && camCriando(g.passo) && g.prazo > 0 && Date.now() >= g.prazo + CAM_GRACA_MS) dispatch({ type: 'tempo' });
+    if (g?.mode === 'times' && g.passo === 'montar' && g.prazo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     // Ao vivo, Telefone e Monstro: sozinhos ou dentro do Desenho
     const sub = jogoAtual();
     if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
@@ -597,7 +603,7 @@ export const host = {
   close: () => dispatch({ type: 'close' }),
   spin: () => dispatch({ type: 'spin' }),
   next: () => dispatch({ type: 'next' }),
-  /** Draft e Top da galera: segue sem quem ainda não terminou de escolher; Adivinha: revela o secreto e fecha a rodada */
+  /** Draft, Top da galera e Time dos sonhos: segue sem quem ainda não terminou de escolher; Adivinha: revela o secreto e fecha a rodada */
   skip: () => dispatch({ type: 'skip' }),
   kick: (pid: string) => {
     const link = links.get(pid);
@@ -856,6 +862,21 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'galPronto', id: room.hostId, jogo, pronto });
     else clientSend({ t: 'galPronto', jogo, pronto });
   },
+  /** Time dos sonhos: ponho um personagem num papel do meu time (`nome` '' esvazia o papel) */
+  timEscolher: (jogo: number, papel: number, fr: string, nome: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'timEscolher', id: room.hostId, jogo, papel, fr, nome });
+    else clientSend({ t: 'timEscolher', jogo, papel, fr, nome });
+  },
+  /** Time dos sonhos: o nome do meu time ('' = o padrão) */
+  timNome: (jogo: number, nome: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'timNome', id: room.hostId, jogo, nome });
+    else clientSend({ t: 'timNome', jogo, nome });
+  },
+  /** Time dos sonhos: confirmei o time (ou voltei a mexer) */
+  timPronto: (jogo: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'timPronto', id: room.hostId, jogo, pronto });
+    else clientSend({ t: 'timPronto', jogo, pronto });
+  },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
@@ -897,6 +918,13 @@ setOnlineKey(e => {
   // Camiseta: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do quadro e
   // dos campos
   if (g?.mode === 'camiseta') {
+    const d = g.duelo;
+    if (d && !d.resultado && d.possoVotar && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
+    if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();
+    return;
+  }
+  // Time dos sonhos: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Montando, o teclado é da busca
+  if (g?.mode === 'times') {
     const d = g.duelo;
     if (d && !d.resultado && d.possoVotar && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
     if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();

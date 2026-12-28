@@ -97,6 +97,14 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
           ? { t: 'galEscolher', jogo: x.jogo, fr: x.fr, nome: x.nome, on: x.on } : null;
       case 'galPronto':
         return isNat(x.jogo) && isBool(x.pronto) ? { t: 'galPronto', jogo: x.jogo, pronto: x.pronto } : null;
+      // Time dos sonhos (o host confere de novo: jogo, fase, papel, franquia e se o personagem existe na lista dele)
+      case 'timEscolher':
+        return isNat(x.jogo) && isNat(x.papel) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE)
+          ? { t: 'timEscolher', jogo: x.jogo, papel: x.papel, fr: x.fr, nome: x.nome } : null;
+      case 'timNome':
+        return isNat(x.jogo) && isStr(x.nome, MAX_CHUTE) ? { t: 'timNome', jogo: x.jogo, nome: x.nome } : null;
+      case 'timPronto':
+        return isNat(x.jogo) && isBool(x.pronto) ? { t: 'timPronto', jogo: x.jogo, pronto: x.pronto } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -169,7 +177,9 @@ function isCfg(c: unknown): boolean {
       natOuNada(c.camiseta.tempoPergunta) && natOuNada(c.camiseta.tempoResposta) && natOuNada(c.camiseta.tempoFrase) &&
       isNat(c.camiseta.tempoMontar) && filtrosOk(c.camiseta))) &&
     // host de versão anterior ao Top da galera não manda `galera`
-    (c.galera === undefined || (isRec(c.galera) && isArr(c.galera.frs, isText) && isNat(c.galera.x) && filtrosOk(c.galera)));
+    (c.galera === undefined || (isRec(c.galera) && isArr(c.galera.frs, isText) && isNat(c.galera.x) && filtrosOk(c.galera))) &&
+    // host de versão anterior ao Time dos sonhos não manda `times`
+    (c.times === undefined || (isRec(c.times) && isArr(c.times.frs, isText) && isArr(c.times.papeis, isText) && isNat(c.times.tempo) && filtrosOk(c.times)));
 }
 
 /** Pedido de mudança nas franquias customizadas (o host ainda confere tudo de novo ao aplicar). */
@@ -201,6 +211,26 @@ const isCamisa = (c: unknown): boolean => isRec(c) && isText(c.id) && isText(c.d
   (c.creditos === null || (isRec(c.creditos) && isText(c.creditos.desenho) && isText(c.creditos.frase) && isText(c.creditos.pergunta) &&
     isText(c.creditos.montou)));
 const isIdeia = (x: unknown): boolean => isRec(x) && (x.alvo === null || isEntry(x.alvo)) && isText(x.texto);
+
+const parDe = (x: unknown, ok: (y: unknown) => boolean) => Array.isArray(x) && x.length === 2 && x.every(ok);
+const ladoOk = (x: unknown) => x === 0 || x === 1;
+/** Uma ficha do mata-mata (chave.ts) na tela: nome, um personagem (ou vazio) por item, sorteados e, no fim, o dono. */
+const isFicha = (f: unknown): boolean => isRec(f) && isText(f.nome) && isArr(f.itens, isEntryOrNull) && isArr(f.sorteados, isNat) &&
+  isBool(f.meu) && (f.dono === null || isText(f.dono)) && isNat(f.vitorias);
+/** O duelo da vez do mata-mata (chave.ts), com as fichas conferidas por `ficha`. */
+export const isDueloVisto = (d: unknown, ficha: (f: unknown) => boolean = isFicha): boolean => {
+  if (d === null) return true;
+  if (!isRec(d)) return false;
+  const r = d.resultado;
+  return isNat(d.seq) && isText(d.titulo) && parDe(d.fichas, ficha) && isBool(d.possoVotar) && (d.mine === null || ladoOk(d.mine)) &&
+    isNat(d.podem) && isNat(d.votaram) &&
+    (r === null || (isRec(r) && ladoOk(r.w) && parDe(r.votos, isNat) && ['votos', 'empate', 'sorteio', 'roleta', 'wo'].includes(r.como as string) &&
+      (r.giro === null || (isRec(r.giro) && isNat(r.giro.id) && parDe(r.giro.among, ladoOk) && isNat(r.giro.start) && isNat(r.giro.total) && isNum(r.giro.age))) &&
+      (r.quem === null || parDe(r.quem, q => isArr(q, isText)))));
+};
+/** A chave do mata-mata na tela (só os nomes). */
+const isChaveVista = (c: unknown): boolean => isArr(c, e => isRec(e) && isText(e.titulo) && (e.folga === null || isText(e.folga)) &&
+  isArr(e.duelos, x => isRec(x) && isText(x.a) && isText(x.b) && (x.w === null || ladoOk(x.w)) && isBool(x.wo)));
 
 /** O jogo, conferido pelo modo (o que a tela de cada modo usa direto). */
 function isGame(g: unknown): boolean {
@@ -235,6 +265,19 @@ function isGame(g: unknown): boolean {
         isArr(g.tops, top) && isNat(g.cur) && (g.final === null || top(g.final)) && isArr(g.autores, isText) &&
         // a tela usa o top da vez e o da final direto
         (g.passo !== 'ranking' || g.cur < (g.tops as unknown[]).length) && (g.passo !== 'final' || g.final !== null);
+    }
+    case 'times': {
+      const m = g.meu;
+      return isNat(g.jogo) && isArr(g.frs, isText) && isArr(g.papeis, isText) && isNat(g.tempo) &&
+        ['montar', 'duelo', 'fim'].includes(g.passo as string) && isNum(g.restante) && isArr(g.jogam, isText) && isArr(g.prontos, isText) &&
+        isArr(g.contagem, c => isRec(c) && isText(c.id) && isNat(c.n)) &&
+        (m === null || (isRec(m) && isArr(m.slots, isEntryOrNull) && isText(m.nome) && isText(m.padrao))) &&
+        (g.recusa === null || (isRec(g.recusa) && isText(g.recusa.fr) && isText(g.recusa.nome))) &&
+        isDueloVisto(g.duelo) && isNat(g.atual) && isChaveVista(g.chave) && isArr(g.semTime, isText) &&
+        (g.campeao === null || isFicha(g.campeao)) && (g.galeria === null || isArr(g.galeria, isFicha)) &&
+        isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
+        // a tela usa o duelo direto nos duelos
+        (g.passo !== 'duelo' || g.duelo !== null);
     }
     case 'adivinha':
       return isText(g.grupo) && ['classico', 'imagem', 'blur', 'emoji'].includes(g.submodo as string) && isNat(g.rodadas) &&

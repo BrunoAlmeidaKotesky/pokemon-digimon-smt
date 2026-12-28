@@ -17,7 +17,11 @@ export function Players({ v }: { v: RoomView }) {
   const cam = v.game?.mode === 'camiseta' ? v.game : null;
   const gal = v.game?.mode === 'galera' && v.game.passo === 'escolher' ? v.game : null;
   const marcou = (id: string) => gal?.contagem.find(c => c.id === id)?.n ?? 0;
-  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam)?.placar.find(p => p.id === id)?.pontos ?? 0;
+  // Time dos sonhos: montando, só o progresso; os pontos só no fim (antes diriam de quem é cada time)
+  const tim = v.game?.mode === 'times' ? v.game : null;
+  const timMontar = tim?.passo === 'montar' ? tim : null;
+  const timFim = tim?.passo === 'fim' ? tim : null;
+  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam ?? timFim)?.placar.find(p => p.id === id)?.pontos ?? 0;
   // Camiseta: nas fases de criar, quem já terminou (quem entrou no meio da rodada não tem marca)
   const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'perguntar' || cam.passo === 'responder' || cam.passo === 'montar') ? cam : null;
   const camFazendo = { desenhar: 'desenhando…', perguntar: 'perguntando…', responder: 'respondendo…', montar: 'montando…' } as const;
@@ -32,7 +36,7 @@ export function Players({ v }: { v: RoomView }) {
           {!p.online && <span className="tag off">fora do ar</span>}
           {voting && <span className="tag vt">{p.voted ? '✓ votou' : 'votando…'}</span>}
           {draft && estado(p.id) && <span className={'tag dr ' + estado(p.id)}>{estado(p.id) === 'pronto' ? '✓ pronto' : estado(p.id) === 'pulado' ? 'fora da rodada' : 'escolhendo…'}</span>}
-          {(adv || bat || des || av || cam) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {(adv || bat || des || av || cam || timFim) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
           {/* Batizado: só quem já mandou o nome (nos duelos, nada: diria quem são os autores) */}
           {av && av.passo === 'desenhar' && av.desenhista === p.id && <span className="tag vez">desenhando</span>}
           {av && av.passo === 'desenhar' && av.acertos.some(a => a.id === p.id) && <span className="tag dr pronto">✓ acertou</span>}
@@ -44,6 +48,11 @@ export function Players({ v }: { v: RoomView }) {
             </span>
           )}
           {bat?.passo === 'nomear' && <span className={'tag dr ' + (bat.quemMandou.includes(p.id) ? 'pronto' : '')}>{bat.quemMandou.includes(p.id) ? '✓ pronto' : 'escrevendo…'}</span>}
+          {timMontar && (timMontar.jogam.includes(p.id)
+            ? <span className={'tag dr ' + (timMontar.prontos.includes(p.id) ? 'pronto' : '')}>
+                {timMontar.prontos.includes(p.id) ? '✓ pronto' : `montando… ${timMontar.contagem.find(c => c.id === p.id)?.n ?? 0}/${timMontar.papeis.length}`}
+              </span>
+            : <span className="tag">assistindo</span>)}
           {gal && <span className={'tag dr ' + (gal.prontos.includes(p.id) ? 'pronto' : '')}>{gal.prontos.includes(p.id) ? '✓ pronto' : `escolhendo… ${marcou(p.id)}`}</span>}
           {adv?.passo === 'chute' && adv.vez === p.id && <span className="tag vez">na vez</span>}
           {isHost && !p.host && (

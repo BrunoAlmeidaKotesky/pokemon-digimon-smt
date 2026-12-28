@@ -4,6 +4,10 @@ import { defineConfig } from '@playwright/test';
 const antigo = process.env.ALVO === 'antigo';
 const PORT = antigo ? 4174 : 4173;
 
+// Na nuvem do Claude Code o download do Chromium do Playwright é bloqueado; usa o Chrome que já vem na máquina.
+const chromeDaNuvem =
+  process.env.CLAUDE_CODE_REMOTE === 'true' ? (process.env.CHROME_PATH ?? '/usr/bin/google-chrome') : undefined;
+
 export default defineConfig({
   testDir: './tests',
   testMatch: /.*\.spec\.ts$/,
@@ -18,6 +22,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}/`,
     browserName: 'chromium',
     trace: 'retain-on-failure',
+    launchOptions: { executablePath: chromeDaNuvem },
   },
   projects: [
     { name: 'computador', use: { viewport: { width: 1280, height: 800 } } },

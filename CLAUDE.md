@@ -57,3 +57,12 @@ Agente do projeto (`.claude/agents/`): `cetico` tenta refutar um diagnóstico an
 - Navegador de teste: sempre headless e com o Chromium do Playwright (`chromium-headless-shell`), nunca com janela e
   nunca `channel: 'msedge'` (o Edge headless aparece no Alt+Tab do usuário). Imagens da Fandom não carregam headless
   (Cloudflare): diga que não deu pra conferir.
+
+## Na nuvem (claude.ai/code, Linux; `CLAUDE_CODE_REMOTE=true`)
+
+- "Ambiente desta máquina" não vale lá. O gancho `.claude/nuvem.sh` já instalou as dependências; `npm` funciona normal.
+- O Playwright usa o Chrome da máquina (`playwright.config.ts`); não rodar `playwright install` (download bloqueado).
+- Imagens e APIs externas podem estar fora da rede liberada: print sai com imagem faltando. Dizer isso, não "consertar".
+- Print pedido pelo celular: `npm run build`, subir `npm run preview` e fotografar com um script Playwright temporário
+  fora do repositório, em 390×844 e em 1280×800; olhar e mandar na conversa com a ferramenta `SendUserFile`.
+- Trabalho sai em branch `claude/...`; juntar na `react` e publicar na `main` continua sendo só quando o usuário pedir.

@@ -3,6 +3,7 @@
 // No Ranking: só o personagem da vez (na votação) e as posições já preenchidas, nunca a fila.
 // No Adivinha: os chutes com as pistas e o que já foi revelado (emojis, imagem); o secreto só depois da rodada.
 // No Top da galera: só as próprias escolhas (dos outros, quantas) e os tops sem a fila.
+// No Time dos sonhos: o próprio time (dos outros, quantos papéis); nos duelos, os dois times sem os donos (só no fim).
 // Na Camiseta: as ideias e a mistura são só de cada um; quem fez cada camiseta, só quando a rodada acaba.
 import { roundName } from '../core/cup';
 import { emojisVisiveis } from '../adivinha/emoji';
@@ -14,6 +15,7 @@ import { telView } from './telefone';
 import { ptView } from './partes';
 import { camView } from './camiseta';
 import { galView } from './galera';
+import { timView } from './times';
 import { isBye } from './draft';
 import type { AdivinhaGame, AdivinhaView, DraftGame, DraftView, GameView, RankGame, RankView, RoomState, RoomView, Vote, VoteView } from './types';
 
@@ -61,6 +63,7 @@ function gameView(s: RoomState, pid: string, now: number): GameView | null {
   if (g.mode === 'partes') return ptView(s, g, pid, now);
   if (g.mode === 'camiseta') return camView(s, g, pid, now);
   if (g.mode === 'galera') return galView(s, g, pid);
+  if (g.mode === 'times') return timView(s, g, pid, now);
   return { mode: g.mode, frs: [...g.frs], streak: [...g.streak] };
 }
 

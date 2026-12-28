@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/nuvem.sh\"",
+            "timeout": 300,
+            "statusMessage": "Instalando dependências na nuvem"
+          }
+        ]
+      }
+    ]
+  }
+}
