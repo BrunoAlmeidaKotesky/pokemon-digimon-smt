@@ -13,6 +13,7 @@ import { PartesConfig, resumoPartes } from './Partes';
 import { CamisetaConfig, resumoCamiseta } from './Camiseta';
 import { GaleraConfig, resumoGalera } from './Galera';
 import { TimesConfig, resumoTimes } from './Times';
+import { FrankConfig, resumoFrank } from './Frank';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -58,6 +59,11 @@ function ModeIcon({ m }: { m: OnlineMode }) {
       <path key="s" d="M19 6l1.2 3.4 3.6.1-2.9 2.1 1 3.4-2.9-2-2.9 2 1-3.4-2.9-2.1 3.6-.1z" fill="var(--panel)" stroke="none" />,
       <circle key="a" cx="2.8" cy="11" r="2.2" />, <path key="b" d="M0 21a2.8 3 0 0 1 5.6 0z" />,
       <circle key="c" cx="35.2" cy="11" r="2.2" />, <path key="d" d="M32.4 21a2.8 3 0 0 1 5.6 0z" />],
+    // cabeça costurada, com os parafusos do lado
+    frank: [<rect key="h" x="11" y="2" width="16" height="20" rx="3" />,
+      <rect key="e" x="6" y="12" width="5" height="4" rx="1" />, <rect key="d" x="27" y="12" width="5" height="4" rx="1" />,
+      <path key="c" d="M13 7.5h12M15.5 5.5v4M19 5.5v4M22.5 5.5v4" fill="none" stroke="var(--panel)" strokeWidth="1.3" />,
+      <path key="o" d="M15 13h2.5M20.5 13H23M16 18h6" fill="none" stroke="var(--panel)" strokeWidth="1.6" strokeLinecap="round" />],
   };
   return <svg className="mode-icon" viewBox="0 0 38 24" aria-hidden="true">{body[m]}</svg>;
 }
@@ -71,6 +77,7 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'rank', t: 'Ranking', d: 'monte um top às cegas, um por vez' },
   { m: 'galera', t: 'Top da galera', d: 'cada um escolhe os seus e a sala faz o ranking' },
   { m: 'times', t: 'Time dos sonhos', d: 'cada um monta um time com papéis; a sala vota no mais irado' },
+  { m: 'frank', t: 'Frankenstein', d: 'monte uma criatura com pedaços de personagens e desenhe; a sala vota' },
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
   { m: 'desenho', t: 'Desenho', d: 'desenhe e vote, adivinhe ao vivo, telefone sem fio, monstro em partes' },
@@ -79,7 +86,7 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
 // Ao vivo, Telefone e Monstro viraram tipos do Desenho (sem carta própria)
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'galera', 'times', 'adivinha', 'batizado', 'desenho', 'camiseta'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'galera', 'times', 'frank', 'adivinha', 'batizado', 'desenho', 'camiseta'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"), com o filtro por franquia no fim. */
@@ -109,6 +116,7 @@ function resumoSemFiltro(c: OnlineConfig): string {
     case 'camiseta': return resumoCamiseta(c);
     case 'galera': return resumoGalera(c);
     case 'times': return resumoTimes(c);
+    case 'frank': return resumoFrank(c);
   }
 }
 
@@ -185,6 +193,7 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'camiseta' && <CamisetaConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'galera' && <GaleraConfig c={c} isHost={isHost} set={set} frs={frs} jogadores={v.players.length} />}
         {c.mode === 'times' && <TimesConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'frank' && <FrankConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>
@@ -214,7 +223,8 @@ export function Lobby({ v }: { v: RoomView }) {
           : c.mode === 'telefone' ? <TelefoneConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'partes' ? <PartesConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'camiseta' ? <CamisetaConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
-          : c.mode === 'times' ? <TimesConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
+          : c.mode === 'times' ? <TimesConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'frank' ? <FrankConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
           <Switch id="onSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
             O resultado mostra só a contagem, sem quem votou em quem. Vale pra todas as votações, inclusive as do Draft.
           </Switch>

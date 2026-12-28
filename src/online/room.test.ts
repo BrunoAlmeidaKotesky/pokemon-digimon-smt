@@ -102,6 +102,7 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       camiseta: { frs: ['pokemon', 'digimon'], rodadas: 2, tempoDesenho: 120, tempoPergunta: 60, tempoResposta: 90, tempoMontar: 60 },
       galera: { frs: ['pokemon', 'digimon'], x: 3 },
       times: { frs: ['pokemon', 'digimon'], papeis: ['Líder', 'Braço direito', 'Faz tudo', 'Suporte', 'Atirador', 'Gostosinha da equipe'], tempo: 300 },
+      frank: { frs: ['pokemon', 'digimon', 'jojo'], atributos: ['Força', 'Velocidade', 'Poder', 'Sorte', 'Traje', 'Arma'], x: 3, tempo: 120, tempoDesenho: 120 },
     });
   });
 

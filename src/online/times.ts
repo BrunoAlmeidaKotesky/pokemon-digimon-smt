@@ -10,7 +10,7 @@
 import { shuffle } from '../core/random';
 import { limparFiltros } from '../filtros/facetas';
 import type { Entry, FranchiseKey, Item } from '../types';
-import { abrirChave, chaveConferir, chaveFechar, chaveGirar, chaveMudou, chaveSeguir, chaveVisao, chaveVoto, idsDaChave, novaChave, vitoriasDe, type ChaveIO } from './chave';
+import { abrirChave, chaveConferir, chaveFechar, chaveGirar, chaveMudou, chaveSeguir, chaveVisao, chaveVoto, galeriaDaChave, nomesDasFichas, novaChave, vitoriasDe, type ChaveIO } from './chave';
 import { limparItens, type LimitesItens } from './itens';
 import { limparLivre } from './texto';
 import type { Action, Ctx, FichaVista, OnlineConfig, RoomState, TimesGame, TimesView, TimTime } from './types';
@@ -264,25 +264,12 @@ export function timMudou(s: RoomState, ctx: Ctx, io: TimIO): void {
 
 // ---------- visão ----------
 
-/** O nome de cada time como aparece (o dado ou o padrão); nome repetido ganha " (2)", " (3)"... */
-function nomesDosTimes(g: TimesGame): Map<string, string> {
-  const out = new Map<string, string>();
-  const vistos: string[] = [];
-  for (const [id, t] of Object.entries(g.times)) {
-    const base = t.nome || t.padrao;
-    let nome = base;
-    for (let n = 2; vistos.includes(nome.toLocaleLowerCase('pt-BR')); n++) nome = `${base} (${n})`;
-    vistos.push(nome.toLocaleLowerCase('pt-BR'));
-    out.set(id, nome);
-  }
-  return out;
-}
-
 /** O que cada jogador vê: o próprio time; dos outros, quantos papéis já preencheram; os donos e os pontos, só no fim. */
 export function timView(s: RoomState, g: TimesGame, pid: string, now: number): TimesView {
   const fim = g.passo === 'fim';
   const apelido = (id: string) => s.players.find(p => p.id === id)?.name ?? g.apelidos[id] ?? '?';
-  const nomes = nomesDosTimes(g);
+  // o nome dado ou o padrão; repetido ganha " (2)"
+  const nomes = nomesDasFichas(Object.entries(g.times).map(([id, t]) => [id, t.nome || t.padrao] as const));
   const nome = (id: string) => nomes.get(id) ?? '?';
   const ficha = (id: string): FichaVista => {
     const t = g.times[id];
@@ -299,10 +286,6 @@ export function timView(s: RoomState, g: TimesGame, pid: string, now: number): T
   const montando = g.passo === 'montar';
   const naSalaIds = new Set(s.players.map(p => p.id));
   const campeao = g.chave.campeao;
-  const galeria = idsDaChave(g.chave).map(ficha)
-    .map((f, i) => ({ f, i, campeao: idsDaChave(g.chave)[i] === campeao }))
-    .sort((x, y) => Number(y.campeao) - Number(x.campeao) || y.f.vitorias - x.f.vitorias || x.i - y.i)
-    .map(x => x.f);
   return {
     mode: 'times',
     jogo: g.jogo,
@@ -319,7 +302,7 @@ export function timView(s: RoomState, g: TimesGame, pid: string, now: number): T
     ...chaveVisao(s, g.chave, pid, now, { eleitores: g.passo === 'duelo' ? eleitores(s) : [], ficha, nome }),
     semTime: montando ? [] : g.semTime.map(apelido),
     campeao: fim && campeao ? ficha(campeao) : null,
-    galeria: fim ? galeria : null,
+    galeria: fim ? galeriaDaChave(g.chave, ficha) : null,
     // quem está na sala, mais quem saiu com ponto; mais pontos primeiro (empate: ordem da sala)
     placar: fim
       ? Object.keys(g.placar)

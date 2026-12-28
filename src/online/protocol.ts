@@ -105,6 +105,15 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
         return isNat(x.jogo) && isStr(x.nome, MAX_CHUTE) ? { t: 'timNome', jogo: x.jogo, nome: x.nome } : null;
       case 'timPronto':
         return isNat(x.jogo) && isBool(x.pronto) ? { t: 'timPronto', jogo: x.jogo, pronto: x.pronto } : null;
+      // Frankenstein (o host confere de novo: jogo, fase, atributo, se a opção é dele e se o personagem já está na criatura)
+      case 'frkEscolher':
+        return isNat(x.jogo) && isNat(x.atributo) && isNat(x.opcao) ? { t: 'frkEscolher', jogo: x.jogo, atributo: x.atributo, opcao: x.opcao } : null;
+      case 'frkNome':
+        return isNat(x.jogo) && isStr(x.nome, MAX_CHUTE) ? { t: 'frkNome', jogo: x.jogo, nome: x.nome } : null;
+      case 'frkPronto':
+        return isNat(x.jogo) && isBool(x.pronto) ? { t: 'frkPronto', jogo: x.jogo, pronto: x.pronto } : null;
+      case 'frkDesenho':
+        return isNat(x.jogo) && isDataImg(x.data) ? { t: 'frkDesenho', jogo: x.jogo, data: x.data } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -179,7 +188,10 @@ function isCfg(c: unknown): boolean {
     // host de versão anterior ao Top da galera não manda `galera`
     (c.galera === undefined || (isRec(c.galera) && isArr(c.galera.frs, isText) && isNat(c.galera.x) && filtrosOk(c.galera))) &&
     // host de versão anterior ao Time dos sonhos não manda `times`
-    (c.times === undefined || (isRec(c.times) && isArr(c.times.frs, isText) && isArr(c.times.papeis, isText) && isNat(c.times.tempo) && filtrosOk(c.times)));
+    (c.times === undefined || (isRec(c.times) && isArr(c.times.frs, isText) && isArr(c.times.papeis, isText) && isNat(c.times.tempo) && filtrosOk(c.times))) &&
+    // host de versão anterior ao Frankenstein não manda `frank`
+    (c.frank === undefined || (isRec(c.frank) && isArr(c.frank.frs, isText) && isArr(c.frank.atributos, isText) && isNat(c.frank.x) &&
+      isNat(c.frank.tempo) && isNat(c.frank.tempoDesenho) && filtrosOk(c.frank)));
 }
 
 /** Pedido de mudança nas franquias customizadas (o host ainda confere tudo de novo ao aplicar). */
@@ -228,6 +240,8 @@ export const isDueloVisto = (d: unknown, ficha: (f: unknown) => boolean = isFich
       (r.giro === null || (isRec(r.giro) && isNat(r.giro.id) && parDe(r.giro.among, ladoOk) && isNat(r.giro.start) && isNat(r.giro.total) && isNum(r.giro.age))) &&
       (r.quem === null || parDe(r.quem, q => isArr(q, isText)))));
 };
+/** Uma criatura do Frankenstein na tela: a ficha e a chave do desenho (null = sem desenho). */
+const isFrkFicha = (f: unknown): boolean => isFicha(f) && isRec(f) && (f.desenho === null || isStr(f.desenho, 8));
 /** A chave do mata-mata na tela (só os nomes). */
 const isChaveVista = (c: unknown): boolean => isArr(c, e => isRec(e) && isText(e.titulo) && (e.folga === null || isText(e.folga)) &&
   isArr(e.duelos, x => isRec(x) && isText(x.a) && isText(x.b) && (x.w === null || ladoOk(x.w)) && isBool(x.wo)));
@@ -277,6 +291,21 @@ function isGame(g: unknown): boolean {
         (g.campeao === null || isFicha(g.campeao)) && (g.galeria === null || isArr(g.galeria, isFicha)) &&
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
         // a tela usa o duelo direto nos duelos
+        (g.passo !== 'duelo' || g.duelo !== null);
+    }
+    case 'frank': {
+      const m = g.meu;
+      const ofertasOk = (o: unknown) => isArr(o, l => isArr(l, isEntry));
+      return isNat(g.jogo) && isArr(g.frs, isText) && isArr(g.atributos, isText) && isNat(g.x) &&
+        ['montar', 'desenhar', 'duelo', 'fim'].includes(g.passo as string) && isNum(g.restante) && isBool(g.relogio) && isBool(g.encerrando) &&
+        isArr(g.jogam, isText) && isArr(g.prontos, isText) && isArr(g.contagem, c => isRec(c) && isText(c.id) && isNat(c.n)) &&
+        (m === null || (isRec(m) && ofertasOk(m.ofertas) && isArr(m.escolhas, e => e === null || isNat(e)) && isText(m.nome) && isText(m.padrao) &&
+          isArr(m.sorteados, isNat) && (m.desenho === null || isStr(m.desenho, 8)) && isBool(m.desenha) &&
+          // a tela usa as ofertas de cada atributo direto
+          (m.ofertas as unknown[]).length === (g.atributos as unknown[]).length && (m.escolhas as unknown[]).length === (g.atributos as unknown[]).length)) &&
+        isDueloVisto(g.duelo, isFrkFicha) && isNat(g.atual) && isChaveVista(g.chave) && isArr(g.semCriatura, isText) &&
+        (g.campeao === null || isFrkFicha(g.campeao)) && (g.galeria === null || isArr(g.galeria, isFrkFicha)) &&
+        isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
         (g.passo !== 'duelo' || g.duelo !== null);
     }
     case 'adivinha':

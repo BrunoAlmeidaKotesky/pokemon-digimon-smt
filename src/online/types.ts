@@ -11,7 +11,7 @@ import type { OpQuadro } from './ops';
 import type { Filtros } from '../filtros/facetas';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times' | 'frank';
 /**
  * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
  * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
@@ -77,6 +77,12 @@ export interface OnlineConfig {
    * segundos pra montar (0 = sem limite). Host de versão anterior não manda.
    */
   times: { frs: FranchiseKey[]; papeis: string[]; tempo: number; filtros?: Filtros };
+  /**
+   * Frankenstein: franquias de onde saem as ofertas, os atributos da criatura (de 3 a 8, nomes curtos, sem repetir),
+   * quantas opções cada um vê por atributo e os segundos pra montar e pra desenhar (0 = sem limite). Host de versão
+   * anterior não manda.
+   */
+  frank: { frs: FranchiseKey[]; atributos: string[]; x: number; tempo: number; tempoDesenho: number; filtros?: Filtros };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -717,7 +723,60 @@ export interface TimesGame {
   apelidos: Record<string, string>;
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame;
+/** Frankenstein: a criatura de um jogador. */
+export interface FrkCriatura {
+  /** as opções de cada atributo (índice = atributo), sorteadas só pra este jogador; um personagem não aparece em dois */
+  ofertas: Entry[][];
+  /** a opção escolhida em cada atributo (índice dentro das ofertas dele); null = ainda não escolheu */
+  escolhas: (number | null)[];
+  /** nome que o dono deu ('' = o padrão) */
+  nome: string;
+  /** nome padrão, sorteado no começo (não diz de quem é a criatura) */
+  padrao: string;
+  /** atributos que o site completou com um sorteio entre as ofertas quando a fase de montar fechou */
+  sorteados: number[];
+  /** chave anônima do desenho ("c1", "c2"... em ordem sorteada: não diz de quem é) */
+  chave: string;
+  /** quantas versões do desenho o dono mandou (0 = nenhuma; a imagem fica com o runtime do host) */
+  desenhos: number;
+}
+/**
+ * Frankenstein (só online): cada um monta, em segredo, uma criatura com um personagem por atributo (força, velocidade,
+ * poder...), escolhido entre opções sorteadas só pra ele; dá um nome, desenha a criatura e as criaturas se enfrentam
+ * num mata-mata anônimo (chave.ts), votado por todos.
+ */
+export interface FrankGame {
+  mode: 'frank';
+  /** nº deste jogo na sala: ação atrasada de um jogo anterior não vale */
+  jogo: number;
+  frs: FranchiseKey[];
+  atributos: string[];
+  /** opções por atributo */
+  x: number;
+  /** segundos pra montar e pra desenhar (0 = sem limite) */
+  tempo: number;
+  tempoDesenho: number;
+  /** montar = cada um escolhe e dá nome; desenhar = cada um desenha a sua; duelo = mata-mata; fim = campeã e galeria */
+  passo: 'montar' | 'desenhar' | 'duelo' | 'fim';
+  /** quando acaba o tempo da fase (ms, relógio do host; 0 = sem limite). Desenhando, tem uma folga depois. */
+  prazo: number;
+  /** o host encerrou o desenho: todo mundo tem uns segundos pra mandar o que fez */
+  encerrando: boolean;
+  /** quem monta criatura nesta partida: a sala quando ela começou (quem entra depois assiste e vota) */
+  participantes: string[];
+  /** id do dono -> criatura */
+  criaturas: Record<string, FrkCriatura>;
+  /** quem já confirmou a criatura (na fase de montar) */
+  prontos: string[];
+  /** quem ficou de fora da chave por não escolher nenhum atributo (ids) */
+  semCriatura: string[];
+  /** o mata-mata das criaturas (a partir do 'duelo') */
+  chave: MataMata;
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame | FrankGame;
 
 export interface RoomState {
   code: string;
@@ -813,7 +872,15 @@ export type Action =
   /** Time dos sonhos: o nome do meu time ('' = o padrão) */
   | { type: 'timNome'; id: string; jogo: number; nome: string }
   /** Time dos sonhos: confirmei o time (ou voltei a mexer) */
-  | { type: 'timPronto'; id: string; jogo: number; pronto: boolean };
+  | { type: 'timPronto'; id: string; jogo: number; pronto: boolean }
+  /** Frankenstein: escolhi uma das minhas opções de um atributo */
+  | { type: 'frkEscolher'; id: string; jogo: number; atributo: number; opcao: number }
+  /** Frankenstein: o nome da minha criatura ('' = o padrão) */
+  | { type: 'frkNome'; id: string; jogo: number; nome: string }
+  /** Frankenstein: confirmei a criatura (ou voltei a mexer) */
+  | { type: 'frkPronto'; id: string; jogo: number; pronto: boolean }
+  /** Frankenstein: mandei (de novo) o desenho da minha criatura (a imagem fica com o runtime do host) */
+  | { type: 'frkDesenho'; id: string; jogo: number };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -1376,6 +1443,49 @@ export interface TimesView {
   placar: { id: string; nome: string; pontos: number }[];
 }
 
+/** Uma criatura do Frankenstein na tela: a ficha (um personagem por atributo) e a chave do desenho (null = sem desenho). */
+export interface FrkFicha extends FichaVista {
+  desenho: string | null;
+}
+/** O Frankenstein visto por um jogador: a própria criatura; das outras, só o progresso, até os duelos. */
+export interface FrankView {
+  mode: 'frank';
+  jogo: number;
+  frs: FranchiseKey[];
+  atributos: string[];
+  x: number;
+  passo: FrankGame['passo'];
+  /** ms que faltavam no relógio da fase quando o host mandou esta visão */
+  restante: number;
+  /** a fase tem relógio (tempo, ou o host encerrando o desenho) */
+  relogio: boolean;
+  encerrando: boolean;
+  /** ids de quem monta (montar) ou desenha (desenhar) nesta fase */
+  jogam: string[];
+  /** ids de quem já confirmou (montar) ou já mandou o desenho (desenhar) */
+  prontos: string[];
+  /** quantos atributos cada um que monta já escolheu, sem dizer quais (só na fase de montar) */
+  contagem: { id: string; n: number }[];
+  /**
+   * a minha criatura (null = não monto nesta partida: entrei no meio): as minhas ofertas e escolhas, o nome, os
+   * sorteados e a chave do desenho que vale (null = ainda não mandei)
+   */
+  meu: { ofertas: Entry[][]; escolhas: (number | null)[]; nome: string; padrao: string; sorteados: number[]; desenho: string | null; desenha: boolean } | null;
+  /** duelo da vez (null fora do mata-mata) */
+  duelo: DueloVisto<FrkFicha> | null;
+  /** índice do duelo da vez na última fase da chave */
+  atual: number;
+  chave: ChaveVista[];
+  /** quem ficou fora da chave por não escolher nada (apelidos; depois que a fase de montar fecha) */
+  semCriatura: string[];
+  /** a campeã, com o dono (só no fim) */
+  campeao: FrkFicha | null;
+  /** todas as criaturas da chave, com os donos (só no fim) */
+  galeria: FrkFicha[] | null;
+  /** só no fim: os pontos durante os duelos diriam de quem é cada criatura */
+  placar: { id: string; nome: string; pontos: number }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -1389,7 +1499,8 @@ export type GameView =
   | PartesView
   | CamisetaView
   | GaleraView
-  | TimesView;
+  | TimesView
+  | FrankView;
 
 export interface RoomView {
   code: string;
@@ -1446,6 +1557,11 @@ export type ClientMsg =
   | { t: 'timEscolher'; jogo: number; papel: number; fr: FranchiseKey; nome: string }
   | { t: 'timNome'; jogo: number; nome: string }
   | { t: 'timPronto'; jogo: number; pronto: boolean }
+  /** Frankenstein (o desenho: data URL de imagem) */
+  | { t: 'frkEscolher'; jogo: number; atributo: number; opcao: number }
+  | { t: 'frkNome'; jogo: number; nome: string }
+  | { t: 'frkPronto'; jogo: number; pronto: boolean }
+  | { t: 'frkDesenho'; jogo: number; data: string }
   | { t: 'leave' }
   | { t: 'ping' };
 

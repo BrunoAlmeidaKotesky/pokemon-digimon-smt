@@ -27,6 +27,8 @@ export interface TextosFicha {
   campeao: string;
   /** título da galeria: "Todos os times" */
   galeria: string;
+  /** concordância do vencedor da roleta do host: "escolhido" (time) ou "escolhida" (criatura) */
+  escolhido: string;
 }
 
 /** A última fase da chave tem um duelo só (e ninguém de folga): o próximo passo do host é ver o campeão. */
@@ -110,7 +112,7 @@ export function DueloFichas<F extends FichaVista>({ v, d, rotulos, anim, textos,
           {r!.como === 'votos' && `venceu com ${votosTxt(r!.votos[r!.w])}.`}
           {r!.como === 'empate' && 'venceu na roleta, depois de um empate.'}
           {r!.como === 'sorteio' && 'venceu na roleta (ninguém podia votar neste duelo).'}
-          {r!.como === 'roleta' && 'foi escolhido pela roleta do host.'}
+          {r!.como === 'roleta' && `foi ${textos.escolhido} pela roleta do host.`}
           {r!.como === 'wo' && textos.wo}
           {v.cfg.secret && r!.como !== 'wo' && <span className="mute"> Voto secreto: só a contagem aparece.</span>}
         </p>}

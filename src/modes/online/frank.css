@@ -1,0 +1,86 @@
+/* Frankenstein (online): as opções de cada atributo, o nome, a barra de confirmar, o quadro com as partes da criatura
+   do lado e o desenho nos duelos e no fim. */
+.wrap:has(#online:not([hidden]) #onFrk){max-width:1280px}
+#onFrk{--qd-max:max(520px,calc(100vh - 230px))}
+.frk-seg{font:700 16px var(--display);font-variant-numeric:tabular-nums;color:var(--fg);margin-left:4px}
+.frk-seg.pouco{color:var(--bad)}
+
+/* ---------- montar ---------- */
+.frk-nome{display:grid;gap:4px}
+.frk-nome label{font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.frk-nome-campo{display:flex;gap:8px}
+#online .frk-nome-campo input{flex:1;min-width:0;font-size:17px;padding:8px 12px}
+.frk-nome small{font-size:13px}
+
+.frk-atributos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:10px}
+.frk-atributo{display:flex;flex-direction:column;gap:8px;min-width:0}
+.frk-atr-cab{margin:0;font-size:15px;overflow-wrap:anywhere}
+.frk-rotulo{font:700 14px/1.2 var(--display);text-transform:uppercase;letter-spacing:.6px;color:var(--gold)}
+.frk-escolhido{font-family:var(--display);color:var(--fg)}
+.frk-opcoes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;max-width:calc(var(--n,3) * 190px)}
+.frk-opcoes>li{display:flex;min-width:0}
+.frk-opcoes .card{max-width:none;padding:4px 4px 8px}
+.frk-opcoes .card .name{font-size:15px}
+.frk-opcoes .card .top{min-height:18px}
+.frk-opcoes .card.mine{border-color:var(--ok);box-shadow:0 0 0 3px var(--ok)}
+.frk-check{color:var(--ok);font-weight:700}
+.frk-barra{position:sticky;bottom:8px;z-index:5;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:12px;margin:0;box-shadow:0 6px 24px -12px rgba(0,0,0,.45)}
+#onFrkConta{white-space:nowrap}
+
+/* ---------- desenhar ---------- */
+.frk-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.frk-faixa .grow{flex:1}
+.frk-pedido{margin:0;font-size:16px}
+.frk-pedido b{font-family:var(--display);font-size:18px}
+.frk-aviso{color:var(--bad);font-weight:600}
+.frk-enviar{align-items:center}
+.frk-partes{display:grid;gap:8px;min-width:0;justify-self:stretch}
+.frk-partes-tit{margin:0;font-size:15px;overflow-wrap:anywhere}
+.frk-partes-tit b{font-family:var(--display);font-size:18px}
+.frk-partes-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.frk-parte{--c:var(--line);display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;background:var(--bg)}
+.frk-parte .frk-rotulo{font-size:11px}
+.frk-parte-img{border-width:1px;border-radius:8px}
+.frk-parte-img.sem{display:flex;align-items:center;justify-content:center;color:#8a8f98;font:700 22px var(--display)}
+.frk-parte .ref-lupa{width:24px;height:24px;right:4px;top:4px}
+.frk-parte .ref-lupa svg{width:14px;height:14px}
+.frk-parte-nome{font:700 13px/1.15 var(--display);overflow-wrap:anywhere}
+.frk-parte-fr{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--c)}
+.frk-vazio{display:grid;place-items:center;aspect-ratio:1;color:var(--mute);border:2px dashed var(--line);border-radius:8px}
+/* tela estreita: as partes vão pra cima do quadro, em lista compacta (miniatura do lado do nome) */
+@container mesa (max-width:620px){
+  .frk-partes-lista{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .frk-parte{display:grid;grid-template-columns:52px minmax(0,1fr);column-gap:8px;row-gap:1px;align-content:center}
+  .frk-parte>.ref-botao,.frk-parte>.frk-vazio{grid-column:1;grid-row:1 / span 3;align-self:center}
+  .frk-parte>.frk-rotulo,.frk-parte-nome,.frk-parte-fr{grid-column:2}
+  .frk-parte .ref-lupa{display:none}
+}
+
+/* ---------- duelos e fim ---------- */
+.frk-desenho{display:block;width:100%;max-width:440px;margin:0 auto;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px;border:2px solid var(--line)}
+.frk-desenho-ref{max-width:440px;margin:0 auto}
+.frk-desenho.vazio{display:grid;place-items:center;color:#8a8f98;font-size:14px;border-style:dashed}
+.fx-ficha.compacta .frk-desenho,.fx-ficha.compacta .frk-desenho-ref{max-width:260px}
+.fx-campeao .frk-desenho,.fx-campeao .frk-desenho-ref{max-width:400px;margin:0}
+/* a campeã: o desenho à esquerda e as partes à direita */
+@media (min-width:860px){
+  #onFrk .fx-campeao{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);align-items:start;column-gap:18px}
+  #onFrk .fx-campeao>h3,#onFrk .fx-campeao>.fx-campeao-nome{grid-column:1 / -1}
+  #onFrk .fx-campeao .fx-itens{grid-template-columns:repeat(3,minmax(0,170px))}
+  #onFrk .fx-campeao .fx-itens.muitos{grid-template-columns:repeat(4,minmax(0,150px))}
+}
+.frk-minha-lista{margin:8px 0 0;padding-left:18px;display:grid;gap:2px;font-size:14px}
+
+@media (max-width:640px){
+  .frk-atributos{grid-template-columns:minmax(0,1fr)}
+  .frk-opcoes{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:none}
+  .frk-opcoes .card .name{font-size:12px;line-height:1.15}
+  .frk-opcoes .card .fr{font-size:10px;letter-spacing:.4px}
+  .frk-opcoes .card .top{font-size:11px;padding:0 2px 2px}
+  .frk-nome-campo{flex-wrap:wrap}
+  #online .frk-nome-campo input{flex-basis:100%;font-size:16px}
+  .frk-nome-campo .btn{flex:1}
+  .frk-barra{bottom:4px;padding:8px 10px}
+  .frk-barra .btn{flex:1 1 auto;min-width:0}
+  .frk-desenho,.frk-desenho-ref{max-width:300px}
+}
