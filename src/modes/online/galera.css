@@ -1,4 +1,4 @@
-/* Top da galera (online): a janela de escolha (abas, busca, filtros e grade), a espera e os tops com os finalistas. */
+/* Top da galera (online): a janela de escolha (abas, busca, filtros e grade; a grade e a janela servem também ao Time dos sonhos), a espera e os tops com os finalistas. */
 .gal-nota{margin:0;font-size:13px}
 .gal-meus{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .gal-meus li{border-left:3px solid var(--c);padding-left:8px;overflow-wrap:anywhere}
@@ -39,6 +39,9 @@ html:has(.gal-janela[open]){overflow:hidden}
 .gal-p:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 @media (hover:hover){.gal-p:hover,.gal-aba:hover{border-color:var(--c)}}
 .gal-grade.cheia .gal-p:not(.on){opacity:.5}
+/* personagem já usado em outro lugar (no Time dos sonhos, em outro papel): a carta diz onde */
+.gal-p.ocupado{border-style:dashed}
+.gal-ocupado{position:absolute;top:6px;left:6px;max-width:calc(100% - 12px);font:600 10px var(--display);text-transform:uppercase;letter-spacing:.4px;padding:1px 6px;border-radius:4px;background:var(--fg);color:var(--panel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gal-pe{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel);flex:none}
 .gal-marcados{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px;max-height:76px;overflow-y:auto}
 .gal-tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--c);border-radius:999px;padding:3px 10px;font-size:13px;background:color-mix(in srgb,var(--c) 12%,var(--panel));color:var(--fg);cursor:pointer}

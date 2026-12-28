@@ -9,7 +9,7 @@ de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta aut
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
 detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Top da galera, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -36,7 +36,7 @@ Campeonato, Draft, Ranking, Top da galera, Adivinha, Batizado, Desenho e Camiset
   Tipos: Tema, Narração e Memória (abaixo) e Ao vivo, Telefone sem fio e Monstro em partes (seção seguinte), que correm
   como uma partida com as regras deles dentro do Desenho; as opções deles (dicas, tempo de escrever, ver os outros) ficam
   nas regras do Desenho quando o tipo está marcado. O filtro por franquia (gerações do Pokémon, partes do JoJo...;
-  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-e-ranking)) vale pra todos os tipos.
+  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-e-time-dos-sonhos)) vale pra todos os tipos.
   - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
     pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
@@ -132,7 +132,7 @@ Campeonato, Draft, Ranking, Top da galera, Adivinha, Batizado, Desenho e Camiset
 
 - Aba Online, modo Camiseta (carta própria no lobby). Inspirado na mecânica de um jogo de festa de estampar camisetas,
   com nome, textos, cores e a silhueta da camiseta nossos. O host marca as franquias das ideias (com o
-  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-e-ranking)), as rodadas (1 a 3), o tempo
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-e-time-dos-sonhos)), as rodadas (1 a 3), o tempo
   de cada fase (desenhar, perguntar, responder, montar; ou sem limite), o voto secreto e a roleta nos duelos. Precisa
   de 3 jogadores. Configuração salva de antes das perguntas (com um tempo só pra "escrever", `tempoFrase`) continua
   valendo: esse tempo vira o de perguntar, e o de responder fica no padrão (`camSettings`).
@@ -208,11 +208,54 @@ Campeonato, Draft, Ranking, Top da galera, Adivinha, Batizado, Desenho e Camiset
 - **Ranking final:** os 3 primeiros de cada franquia disputam mais um ranking às cegas. Com uma franquia só, o ranking
   dela já é o resultado.
 - Código: `src/online/galera.ts` (regras, puro), `src/online/galera-grade.ts` (busca e filtros da grade),
-  `src/modes/online/Galera.tsx` (tela) e as mensagens `galEscolher` e `galPronto` (`src/online/protocol.ts`).
+  `src/modes/online/Galera.tsx` (tela), `src/modes/online/Grade.tsx` (a grade, a mesma do Time dos sonhos) e as
+  mensagens `galEscolher` e `galPronto` (`src/online/protocol.ts`).
 
-### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft, Ranking e Top da galera)
+### Time dos sonhos (só online)
 
-- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft, do Ranking e do Top da galera (na sala online e, no
+- Aba Online, modo Time dos sonhos (carta própria no lobby): cada um monta um time dos sonhos e a sala decide, num
+  mata-mata, qual é o mais irado. Precisa de 2 jogadores. O host marca as franquias (com o
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-e-time-dos-sonhos)),
+  o tempo pra montar (2, 3, 5 ou 10 minutos, ou sem limite), o voto secreto, a roleta nos duelos e os **papéis** do
+  time: os 6 de padrão (líder, braço direito, faz tudo, suporte, atirador e gostosinha da equipe) podem ser renomeados
+  (vale ao sair do campo ou com Enter; Esc desfaz), tirados ou acrescentados, de 3 a 8, com até 24 letras e sem repetir
+  (sem diferença de maiúscula nem de acento). Configuração salva de antes do modo fica com o padrão.
+- **Montar:** a janela de escolha (a do Top da galera: uma aba por franquia, busca, os filtros do catálogo) abre no
+  primeiro papel vazio, com o papel da vez no título e os papéis do time no rodapé (clicar troca o papel da vez).
+  Escolher preenche o papel e pula pro próximo vazio. O mesmo personagem não ocupa dois papéis do time: na grade ele
+  aparece com o nome do papel em que está e, escolhido em outro, troca de lugar com o daquele papel. Entre times pode
+  repetir. Fora da janela, o time aparece com uma carta embaixo de cada papel (clicar na carta troca o personagem;
+  "tirar" esvazia o papel), o nome do time e "Confirmar time", que só libera com todos os papéis preenchidos e pode ser
+  desfeito ("Mudar meu time"). Os outros veem só o progresso ("montando… 3/6", "✓ pronto").
+- **Nome do time:** opcional, até 30 letras, limpo como o texto livre do Telefone (`src/online/texto.ts`). Sem nome, o
+  time fica com um nome padrão sorteado da lista (`TIM_NOMES`: "Tropa do Caos", "Liga dos Brabos"...), diferente pra
+  cada um. Não é "Time da Ana" porque o nome com o dono entregaria de quem é o time nos duelos, que são anônimos.
+- **Fechar a fase:** quando todos no ar confirmam, quando o tempo acaba ou quando o host encerra. Quem não completou
+  tem os papéis vazios completados num sorteio das franquias da sala (com o filtro, sem repetir personagem no time), e
+  as cartas sorteadas aparecem com "🎲 sorteado" nos duelos e na galeria: o duelo continua sendo de times inteiros, e
+  todo mundo vê o que foi escolha e o que foi sorte. Quem não escolheu ninguém fica fora da chave (aparece embaixo).
+- **Mata-mata:** os times em ordem sorteada, de dois em dois; com número ímpar, um passa direto, e na fase seguinte ele
+  entra primeiro (ninguém passa direto duas vezes seguidas). Cada duelo mostra os dois times lado a lado (no celular, um
+  em cima do outro), com o nome, os papéis e as cartas. Todo mundo no ar vota (1 e 2 no teclado), inclusive no próprio
+  time e quem entrou no meio; o dono vê "seu time" no dele. Empate, ou ninguém no ar pra votar, vai pra roleta; com a
+  roleta nos duelos ligada, o host pode girar. O dono de cada time só aparece no fim: os times seguem na chave, e
+  mostrar o dono depois de um duelo entregaria o vencedor nos seguintes. Pelo mesmo motivo os pontos também só aparecem
+  no fim.
+- **Fim:** o time campeão com o nome, o dono e o time inteiro; a chave completa; a galeria de todos os times (com o
+  dono e as vitórias); e o placar. Pontos: 1 por duelo vencido e mais 2 pro campeão (passar direto e W.O. não contam).
+- **Casos de sala:** quem entra no meio não monta time naquela partida, mas vota nos duelos. Quem cai não segura a
+  fase e volta pro time que montou (a janela abre de novo no primeiro papel vazio). "Sair" no meio conta como cair.
+  Quem o host remove leva o time (montando) ou perde por W.O. (nos duelos ainda abertos da fase; o outro passa).
+- Código: `src/online/times.ts` (regras do modo, puro), `src/online/chave.ts` (o mata-mata de fichas: chave, folga,
+  voto, roleta, W.O. e pontos), `src/online/itens.ts` (itens editáveis com limites), `src/modes/online/Times.tsx`
+  (tela), `src/modes/online/MataMata.tsx` (o duelo de duas fichas lado a lado, a chave, o campeão, a galeria e o
+  placar), `src/modes/online/EditorItens.tsx` (editor dos papéis no lobby) e as mensagens `timEscolher`, `timNome` e
+  `timPronto` (`src/online/protocol.ts`). `chave.ts`, `itens.ts`, `MataMata.tsx` e `EditorItens.tsx` não sabem de
+  times: recebem os rótulos dos itens, as fichas e os textos, pra servir a outro modo em que cada um monta uma ficha.
+
+### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft, Ranking, Top da galera e Time dos sonhos)
+
+- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft, do Ranking, do Top da galera e do Time dos sonhos (na sala online e, no
   Campeonato e no Ranking, sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do
   Pokémon, partes do JoJo e o que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da
   franquia (`public/catalogo/`, o mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
@@ -223,7 +266,7 @@ Campeonato, Draft, Ranking, Top da galera, Adivinha, Batizado, Desenho e Camiset
 - Quando o filtro deixa menos personagens que o modo pede, aparece um aviso na configuração: o campeonato fica com a
   chave que cabe (12 personagens num de 16 = 8), o top do Ranking fica do tamanho do que sobrou, e no Draft cada um vê
   menos opções daquela franquia. O resumo da barra de começar cita o filtro.
-- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `galera`, `desenho`,
+- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `galera`, `times`, `desenho`,
   `camiseta`; sem o campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os
   catálogos das franquias filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo
   (`src/online/filtros.ts`), inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o

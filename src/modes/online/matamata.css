@@ -1,0 +1,81 @@
+/* Mata-mata de fichas (Time dos sonhos): a ficha com os itens, o duelo lado a lado, a chave, a galeria e o editor de itens do lobby. */
+
+/* ---------- editor de itens (lobby) ---------- */
+.fx-lista{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px;counter-reset:fx}
+.fx-lista>li{counter-increment:fx;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--bg);font-size:14px}
+.fx-lista>li::before{content:counter(fx);color:var(--mute);font:600 12px var(--display)}
+.fx-lista.editavel{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.fx-lista.editavel>li{border-radius:8px;padding:4px 6px 4px 10px}
+#online .fx-lista.editavel input{flex:1;min-width:0;font-size:15px;padding:6px 8px}
+.fx-editor-bar{margin:0;gap:8px;align-items:center}
+.fx-aviso{margin:0}
+
+/* ---------- a ficha ---------- */
+.fx-itens{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fx-itens.muitos{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fx-item{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fx-rotulo{font:600 12px/1.2 var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute);overflow-wrap:anywhere}
+.fx-itens.longos .fx-rotulo{min-height:2.4em;display:flex;align-items:flex-end}
+.fx-item .card{max-width:none;flex:1;padding:4px 4px 8px}
+.fx-item .card .name{font-size:14px}
+.fx-item .card .top{min-height:16px;font-size:11px}
+.fx-sorteado{color:var(--mute);font-weight:600}
+.fx-vazio{flex:1;display:grid;place-items:center;min-height:120px;border:2px dashed var(--line);border-radius:10px;color:var(--mute);font-size:13px}
+.fx-itens.compacta{gap:6px}
+.fx-itens.compacta .card .name{font-size:12px}
+.fx-itens.compacta .card .fr{font-size:10px}
+.fx-itens.compacta .fx-rotulo{font-size:11px}
+
+/* ---------- o duelo ---------- */
+.fx-arena{display:flex;align-items:stretch;gap:10px}
+.fx-vs{align-self:center}
+.fx-ficha{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);transition:border-color .12s,box-shadow .12s}
+.fx-ficha.mine{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.fx-ficha.lit{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.fx-ficha.picked{animation:pick .3s ease-in-out 3}
+.fx-ficha.win{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.fx-ficha.lose{opacity:.6}
+.fx-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.fx-nome{margin:0;font:700 22px/1.2 var(--display);overflow-wrap:anywhere}
+h4.fx-nome{font-size:17px}
+.fx-meu{color:var(--ok)}
+.fx-voto{color:var(--ok)}
+.fx-info{font-size:14px}
+.fx-info .who{color:var(--mute);font-size:13px}
+.fx-votar{margin-top:auto;width:100%}
+.fx-votar kbd{font:600 12px var(--display);border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-left:6px;opacity:.7}
+.fx-votar:disabled{cursor:default;opacity:.6}
+.fx-votar.main:disabled{opacity:1}
+@media (max-width:640px){
+  .fx-arena{flex-direction:column}
+  .fx-vs{font-size:14px}
+  .fx-ficha{padding:10px}
+  .fx-nome{font-size:19px}
+  .fx-itens,.fx-itens.muitos{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .fx-item .card .name{font-size:12px}
+  .fx-item .card .fr{font-size:10px}
+  .fx-rotulo{font-size:11px}
+}
+
+/* ---------- chave, campeão, galeria e placar ---------- */
+.fx-chave{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:8px}
+.fx-fase h4{margin:0 0 4px;font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.fx-fase ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px}
+.fx-fase .w{font-weight:700}
+.fx-fase .l{color:var(--mute);text-decoration:line-through}
+.fx-campeao{border-color:var(--gold)}
+.fx-campeao .crown{color:var(--gold)}
+.fx-campeao-nome{margin:0;font-size:16px}
+.fx-campeao-nome b{font:700 26px/1.2 var(--display)}
+/* o campeão ocupa a largura toda: os itens numa linha só (cartas do tamanho das do duelo) */
+.fx-campeao .fx-itens{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.fx-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:10px}
+.fx-ficha.compacta{padding:10px;gap:8px}
+.fx-dono{font-size:13px}
+.fx-placar{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.fx-placar li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--bg)}
+.fx-placar .pos{color:var(--mute);min-width:24px}
+.fx-placar .nm{flex:1}
+.fx-placar li.lider{border-color:var(--gold)}
+@media (max-width:640px){.fx-galeria{grid-template-columns:minmax(0,1fr)}.fx-campeao .fx-itens{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.fx-ficha{transition:none}.fx-ficha.picked{animation:none}}

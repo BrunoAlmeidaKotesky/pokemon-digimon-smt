@@ -11,7 +11,7 @@ import type { OpQuadro } from './ops';
 import type { Filtros } from '../filtros/facetas';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times';
 /**
  * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
  * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
@@ -72,6 +72,11 @@ export interface OnlineConfig {
   camiseta: { frs: FranchiseKey[]; rodadas: number; tempoDesenho: number; tempoPergunta: number; tempoResposta: number; tempoMontar: number; filtros?: Filtros };
   /** Top da galera: franquias (na ordem das abas e dos rankings) e quantos personagens cada um escolhe por franquia */
   galera: { frs: FranchiseKey[]; x: number; filtros?: Filtros };
+  /**
+   * Time dos sonhos: franquias de onde dá pra escolher, os papéis do time (de 3 a 8, nomes curtos, sem repetir) e os
+   * segundos pra montar (0 = sem limite). Host de versão anterior não manda.
+   */
+  times: { frs: FranchiseKey[]; papeis: string[]; tempo: number; filtros?: Filtros };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -633,7 +638,86 @@ export interface CamisetaGame {
   apelidos: Record<string, string>;
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame;
+/**
+ * Mata-mata de fichas (os times do Time dos sonhos; serve pra qualquer modo em que cada um monta uma ficha), regras em
+ * chave.ts: um duelo entre duas fichas (pelos ids dos donos) e os votos de todos no ar (inclusive dos donos).
+ */
+export interface ChaveDuelo {
+  /** id da votação (pra ignorar voto atrasado) */
+  seq: number;
+  a: string;
+  b: string;
+  /** dono da ficha vencedora (null = votação aberta) */
+  w: string | null;
+  /** id de quem votou -> 0 (ficha de a) ou 1 (ficha de b) */
+  votos: Record<string, 0 | 1>;
+  /** mais votada; roleta no empate; roleta porque ninguém podia votar; roleta do host; W.O. (o dono da outra saiu da sala) */
+  como: 'votos' | 'empate' | 'sorteio' | 'roleta' | 'wo' | null;
+  giro: SpinPlan | null;
+}
+/** Uma fase do mata-mata. */
+export interface ChaveEtapa {
+  /** donos das fichas desta fase, na ordem da chave */
+  ids: string[];
+  duelos: ChaveDuelo[];
+  /** com número ímpar, uma passa direto pra próxima fase (nunca a mesma duas vezes seguidas) */
+  folga: string | null;
+}
+/** O mata-mata inteiro (chave.ts). */
+export interface MataMata {
+  etapas: ChaveEtapa[];
+  /** índice do duelo da vez na última etapa */
+  atual: number;
+  /** dono da ficha campeã (null = ainda não decidiu, ou ninguém) */
+  campeao: string | null;
+  /** acabou (com ou sem campeão) */
+  fim: boolean;
+}
+
+/** Time dos sonhos: o time de um jogador. */
+export interface TimTime {
+  /** personagem de cada papel (índice = papel); null = vazio */
+  slots: (Entry | null)[];
+  /** nome que o dono deu ('' = o padrão) */
+  nome: string;
+  /** nome padrão, sorteado no começo (não diz de quem é o time) */
+  padrao: string;
+  /** papéis que o site completou com um sorteio quando a fase de montar fechou */
+  sorteados: number[];
+}
+/**
+ * Time dos sonhos (só online): cada um monta, em segredo, um time com um personagem por papel (líder, braço direito...),
+ * escolhido livremente nas franquias da sala; depois os times se enfrentam num mata-mata anônimo, votado por todos.
+ */
+export interface TimesGame {
+  mode: 'times';
+  /** nº deste jogo na sala: escolha atrasada de um jogo anterior não vale */
+  jogo: number;
+  frs: FranchiseKey[];
+  papeis: string[];
+  /** segundos pra montar (0 = sem limite) */
+  tempo: number;
+  /** montar = cada um monta o seu; duelo = mata-mata; fim = campeão, chave e galeria */
+  passo: 'montar' | 'duelo' | 'fim';
+  /** quando acaba o tempo de montar (ms, relógio do host; 0 = sem limite) */
+  prazo: number;
+  /** quem monta time nesta partida: a sala quando ela começou (quem entra depois assiste e vota) */
+  participantes: string[];
+  /** id do dono -> time */
+  times: Record<string, TimTime>;
+  /** quem já confirmou o time */
+  prontos: string[];
+  /** última escolha de cada um que não valeu porque o personagem não está na lista do host */
+  recusas: Record<string, { fr: FranchiseKey; nome: string }>;
+  /** quem ficou de fora da chave por não escolher nenhum personagem (ids) */
+  semTime: string[];
+  /** o mata-mata dos times (a partir do 'duelo') */
+  chave: MataMata;
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame;
 
 export interface RoomState {
   code: string;
@@ -723,7 +807,13 @@ export type Action =
   /** Top da galera: marquei (ou desmarquei) um personagem */
   | { type: 'galEscolher'; id: string; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
   /** Top da galera: terminei de escolher (ou voltei a mexer) */
-  | { type: 'galPronto'; id: string; jogo: number; pronto: boolean };
+  | { type: 'galPronto'; id: string; jogo: number; pronto: boolean }
+  /** Time dos sonhos: pus um personagem num papel do meu time (`nome` '' = esvaziar o papel) */
+  | { type: 'timEscolher'; id: string; jogo: number; papel: number; fr: FranchiseKey; nome: string }
+  /** Time dos sonhos: o nome do meu time ('' = o padrão) */
+  | { type: 'timNome'; id: string; jogo: number; nome: string }
+  /** Time dos sonhos: confirmei o time (ou voltei a mexer) */
+  | { type: 'timPronto'; id: string; jogo: number; pronto: boolean };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -1205,6 +1295,87 @@ export interface GaleraView {
   autores: string[];
 }
 
+/**
+ * Uma ficha do mata-mata na tela (um time, ou o que outro modo montar): o nome e um personagem por item (papel,
+ * atributo). O dono só aparece no fim.
+ */
+export interface FichaVista {
+  /** o nome que o dono deu, ou o padrão sorteado (nenhum dos dois diz de quem é) */
+  nome: string;
+  /** personagem de cada item (papel, atributo), na ordem dos rótulos; null = vazio */
+  itens: (Entry | null)[];
+  /** itens que o site completou com um sorteio */
+  sorteados: number[];
+  /** a ficha é minha */
+  meu: boolean;
+  /** apelido do dono: só no fim */
+  dono: string | null;
+  /** duelos vencidos (só no fim) */
+  vitorias: number;
+}
+/** O duelo da vez do mata-mata visto por um jogador (chave.ts). */
+export interface DueloVisto<F extends FichaVista = FichaVista> {
+  seq: number;
+  /** "Semifinal · duelo 1 de 2" */
+  titulo: string;
+  fichas: [F, F];
+  possoVotar: boolean;
+  mine: 0 | 1 | null;
+  /** quantos podem votar e quantos já votaram */
+  podem: number;
+  votaram: number;
+  resultado: {
+    w: 0 | 1;
+    votos: [number, number];
+    como: NonNullable<ChaveDuelo['como']>;
+    /** a roleta (índices 0 e 1), com `age` = ms desde a decisão no relógio do host */
+    giro: (SpinPlan & { age: number }) | null;
+    /** quem votou em cada ficha (null com voto secreto) */
+    quem: [string[], string[]] | null;
+  } | null;
+}
+/** Uma fase da chave na tela: só os nomes das fichas (`wo` = a outra saiu da sala). */
+export interface ChaveVista {
+  titulo: string;
+  duelos: { a: string; b: string; w: 0 | 1 | null; wo: boolean }[];
+  folga: string | null;
+}
+
+/** O Time dos sonhos visto por um jogador: o próprio time; dos outros, só o progresso, até os duelos. */
+export interface TimesView {
+  mode: 'times';
+  jogo: number;
+  frs: FranchiseKey[];
+  papeis: string[];
+  tempo: number;
+  passo: TimesGame['passo'];
+  /** ms que faltavam pra acabar o tempo de montar quando o host mandou esta visão */
+  restante: number;
+  /** ids de quem monta time nesta partida */
+  jogam: string[];
+  /** ids de quem já confirmou o time (só na fase de montar) */
+  prontos: string[];
+  /** quantos papéis cada um que monta já preencheu, sem dizer quem (só na fase de montar) */
+  contagem: { id: string; n: number }[];
+  /** o meu time (null = não monto nesta partida: entrei no meio) */
+  meu: { slots: (Entry | null)[]; nome: string; padrao: string } | null;
+  /** a minha última escolha não valeu: o personagem não está na lista do host */
+  recusa: { fr: FranchiseKey; nome: string } | null;
+  /** duelo da vez (null fora do mata-mata) */
+  duelo: DueloVisto | null;
+  /** índice do duelo da vez na última fase da chave */
+  atual: number;
+  chave: ChaveVista[];
+  /** quem ficou fora da chave por não escolher ninguém (apelidos; depois que a fase de montar fecha) */
+  semTime: string[];
+  /** o campeão, com o dono (só no fim) */
+  campeao: FichaVista | null;
+  /** todos os times da chave, com os donos (só no fim) */
+  galeria: FichaVista[] | null;
+  /** só no fim: os pontos durante os duelos diriam de quem é cada time */
+  placar: { id: string; nome: string; pontos: number }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -1217,7 +1388,8 @@ export type GameView =
   | TelefoneView
   | PartesView
   | CamisetaView
-  | GaleraView;
+  | GaleraView
+  | TimesView;
 
 export interface RoomView {
   code: string;
@@ -1270,6 +1442,10 @@ export type ClientMsg =
   /** Top da galera */
   | { t: 'galEscolher'; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
   | { t: 'galPronto'; jogo: number; pronto: boolean }
+  /** Time dos sonhos */
+  | { t: 'timEscolher'; jogo: number; papel: number; fr: FranchiseKey; nome: string }
+  | { t: 'timNome'; jogo: number; nome: string }
+  | { t: 'timPronto'; jogo: number; pronto: boolean }
   | { t: 'leave' }
   | { t: 'ping' };
 
