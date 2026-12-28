@@ -96,6 +96,17 @@ test('2 jogadores: papéis do lobby, montar com a busca, trocar de papel, nome, 
   await ana.locator('#onTimVer').click();
   await expect(ana.locator('#onTimJanela')).toHaveCount(0);
   await expect(ana.locator('#onTimMeu .card')).toHaveCount(6);
+  // o dado gera um nome que já vale; cada clique traz outro
+  const padrao = await ana.locator('#onTimNomeValendo').textContent();
+  await ana.locator('#onTimGerar').click();
+  const gerado = await ana.locator('#onTimNome').inputValue();
+  expect(gerado.length).toBeGreaterThan(0);
+  expect(gerado.length).toBeLessThanOrEqual(30);
+  expect(gerado).not.toBe(padrao);
+  await expect(ana.locator('#onTimNomeValendo')).toHaveText(gerado);
+  await ana.locator('#onTimGerar').click();
+  await expect(ana.locator('#onTimNome')).not.toHaveValue(gerado);
+  await expect(ana.locator('#onTimNomeValendo')).toHaveText(await ana.locator('#onTimNome').inputValue());
   await ana.locator('#onTimNome').fill('Os Brabos');
   await ana.locator('#onTimNome').press('Enter');
   await expect(ana.locator('#onTimNomeValendo')).toHaveText('Os Brabos');
