@@ -1,7 +1,7 @@
 // Time dos sonhos (online): cada um monta um time com um personagem por papel, escolhido numa grade com busca e filtros
 // (a do Top da galera); depois os times se enfrentam no mata-mata (MataMata.tsx), votado por todos, e no fim aparecem o
 // campeão, os donos de cada time, a chave e a galeria.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Entry } from '../../types';
 import type { OnlineConfig, RoomView, TimesView } from '../../online/types';
 import { host, online, player, useOnline } from '../../online/runtime';
@@ -134,6 +134,17 @@ function Montar({ v, g }: { v: RoomView; g: TimesView }) {
   // a janela abre sozinha no primeiro papel vazio; quem volta (recarregou a página) já confirmado cai direto na espera
   const [aberta, setAberta] = useState<number | null>(() => (g.meu && !pronto ? Math.max(0, g.meu.slots.findIndex(e => !e)) : null));
   const fechar = useCallback(() => setAberta(null), []);
+  // "Dar nome ao time" na janela: fecha a janela e leva o cursor pro nome (o Confirmar fica logo abaixo)
+  const nomeRef = useRef<HTMLInputElement>(null);
+  const [nomear, setNomear] = useState(0);
+  const irProNome = useCallback(() => { setAberta(null); setNomear(x => x + 1); }, []);
+  useEffect(() => {
+    const el = nomeRef.current;
+    if (!nomear || !el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.focus();
+    el.select();
+  }, [nomear]);
   const faltam = v.players.filter(p => g.jogam.includes(p.id) && !g.prontos.includes(p.id));
   const status = (
     <p className="mute" style={{ margin: 0 }} role="status" id="onTimFaltam">
@@ -163,9 +174,9 @@ function Montar({ v, g }: { v: RoomView; g: TimesView }) {
   return (
     <div className="stack" id="onTimMontar">
       <div className="panel stack">
-        <h2 style={{ margin: 0 }}>{pronto ? 'Time confirmado!' : 'Monte seu time dos sonhos'}</h2>
+        <h2 style={{ margin: 0 }} id="onTimTitulo">{pronto ? 'Time confirmado!' : completo ? 'Time completo! Dê um nome e confirme' : 'Monte seu time dos sonhos'}</h2>
         {status}
-        <NomeTime g={g} pronto={pronto} />
+        <NomeTime g={g} pronto={pronto} inputRef={nomeRef} />
         <ol className={'fx-itens tim-meu' + (g.papeis.some(p => p.length > 13) ? ' longos' : '')} id="onTimMeu">
           {g.papeis.map((p, i) => {
             const e = meu.slots[i] ?? null;
@@ -194,7 +205,7 @@ function Montar({ v, g }: { v: RoomView; g: TimesView }) {
           {encerrar}
         </div>
       </div>
-      {aberta !== null && <JanelaTime g={g} pronto={pronto} papelInicial={aberta} onFechar={fechar} />}
+      {aberta !== null && <JanelaTime g={g} pronto={pronto} papelInicial={aberta} onFechar={fechar} onNomear={irProNome} />}
     </div>
   );
 }
@@ -203,7 +214,7 @@ function Montar({ v, g }: { v: RoomView; g: TimesView }) {
  * O nome do time: vale ao sair do campo, com Enter ou no botão; vazio volta pro padrão (sorteado, sem o dono). O dado
  * gera um nome novo a cada clique (às vezes com um personagem do time) e já vale.
  */
-function NomeTime({ g, pronto }: { g: TimesView; pronto: boolean }) {
+function NomeTime({ g, pronto, inputRef }: { g: TimesView; pronto: boolean; inputRef: RefObject<HTMLInputElement | null> }) {
   const meu = g.meu!;
   const [txt, setTxt] = useState(meu.nome);
   const limpo = limparNomeTime(txt);
@@ -219,7 +230,7 @@ function NomeTime({ g, pronto }: { g: TimesView; pronto: boolean }) {
     <form className="tim-nome" onSubmit={e => { e.preventDefault(); salvar(); }}>
       <label htmlFor="onTimNome">Nome do time</label>
       <div className="tim-nome-campo">
-        <input type="text" id="onTimNome" value={txt} maxLength={MAX_NOME_TIME} autoComplete="off" placeholder={meu.padrao} disabled={pronto}
+        <input ref={inputRef} type="text" id="onTimNome" value={txt} maxLength={MAX_NOME_TIME} autoComplete="off" placeholder={meu.padrao} disabled={pronto}
           onChange={e => setTxt(e.target.value)} onBlur={salvar} />
         <button type="button" className="btn" id="onTimGerar" disabled={pronto} title="Gera um nome novo (às vezes com um personagem do time)" onClick={gerar}>🎲 Gerar nome</button>
         <button type="submit" className="btn" id="onTimNomeOk" disabled={pronto || !mudou}>{limpo ? 'Usar este nome' : 'Usar o padrão'}</button>
@@ -234,7 +245,11 @@ function NomeTime({ g, pronto }: { g: TimesView; pronto: boolean }) {
  * (clicar troca o papel da vez). Escolher preenche o papel e pula pro próximo vazio; o personagem que já está em outro
  * papel aparece marcado com o papel e, escolhido aqui, troca de lugar com o daqui.
  */
-function JanelaTime({ g, pronto, papelInicial, onFechar }: { g: TimesView; pronto: boolean; papelInicial: number; onFechar: () => void }) {
+function JanelaTime({ g, pronto, papelInicial, onFechar, onNomear }: {
+  g: TimesView; pronto: boolean; papelInicial: number; onFechar: () => void;
+  /** time completo: fecha a janela e vai pro nome (confirmar é lá, pra ninguém pular o nome) */
+  onNomear: () => void;
+}) {
   useApp();
   const ref = useRef<HTMLDialogElement>(null);
   const meu = g.meu!;
@@ -315,8 +330,8 @@ function JanelaTime({ g, pronto, papelInicial, onFechar }: { g: TimesView; pront
         </div>
         <div className="gal-acoes">
           <button type="button" className="btn" id="onTimVer" onClick={onFechar}>Ver meu time</button>
-          <button type="button" className={'btn' + (completo ? ' main' : '')} id="onTimJanelaConfirmar" disabled={!completo} onClick={() => player.timPronto(g.jogo, true)}>
-            Confirmar ({n} de {g.papeis.length})
+          <button type="button" className={'btn' + (completo ? ' main' : '')} id="onTimJanelaNome" disabled={!completo} onClick={onNomear}>
+            {completo ? 'Dar nome ao time →' : `Dar nome ao time (${n} de ${g.papeis.length})`}
           </button>
         </div>
       </footer>

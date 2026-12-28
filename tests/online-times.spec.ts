@@ -42,6 +42,13 @@ async function preencher(p: Page, de: number, quantos = 6) {
     await expect(cheios(p)).toHaveCount(antes + i + 1);
   }
 }
+/** Time completo: "Dar nome ao time" fecha a janela e põe o cursor no nome; dali, "Confirmar time". */
+async function confirmar(p: Page) {
+  await p.locator('#onTimJanelaNome').click();
+  await expect(p.locator('#onTimJanela')).toHaveCount(0);
+  await expect(p.locator('#onTimNome')).toBeFocused();
+  await p.locator('#onTimConfirmar').click();
+}
 const ficha = (p: Page, lado: 0 | 1) => p.locator(`#onFxDuelo .fx-ficha[data-lado="${lado}"]`);
 const votar = (p: Page, lado: 0 | 1) => p.locator(`#onFxDuelo .fx-votar[data-lado="${lado}"]`).click();
 
@@ -92,10 +99,11 @@ test('2 jogadores: papéis do lobby, montar com a busca, trocar de papel, nome, 
   await expect(papelVez(ana)).toHaveText('Faz tudo');
   // o resto, inclusive o líder, que ficou vazio
   await preencher(ana, 0, 5);
-  await expect(ana.locator('#onTimJanelaConfirmar')).toBeEnabled();
+  await expect(ana.locator('#onTimJanelaNome')).toHaveText('Dar nome ao time →');
   await ana.locator('#onTimVer').click();
   await expect(ana.locator('#onTimJanela')).toHaveCount(0);
   await expect(ana.locator('#onTimMeu .card')).toHaveCount(6);
+  await expect(ana.locator('#onTimTitulo')).toHaveText('Time completo! Dê um nome e confirme');
   // o dado gera um nome que já vale; cada clique traz outro
   const padrao = await ana.locator('#onTimNomeValendo').textContent();
   await ana.locator('#onTimGerar').click();
@@ -117,7 +125,7 @@ test('2 jogadores: papéis do lobby, montar com a busca, trocar de papel, nome, 
   // o Beto escolhe da Digimon e confirma na janela
   await beto.locator('#onTimJanela [data-aba="digimon"]').click();
   await preencher(beto, 2);
-  await beto.locator('#onTimJanelaConfirmar').click();
+  await confirmar(beto);
 
   // 2 times: a final direto; sem dono na tela
   for (const p of [ana, beto]) {
@@ -156,9 +164,9 @@ test('3 jogadores e quem entra no meio: tempo acaba e o sorteio completa, um pas
   const [ana, beto, caio] = await sala(context, ['Ana', 'Beto', 'Caio']) as [Page, Page, Page];
   await ana.locator('#onStart').click();
   await preencher(ana, 0);
-  await ana.locator('#onTimJanelaConfirmar').click();
+  await confirmar(ana);
   await preencher(beto, 6);
-  await beto.locator('#onTimJanelaConfirmar').click();
+  await confirmar(beto);
   // o Caio escolhe só 2 e não confirma
   await preencher(caio, 12, 2);
   await expect(chip(ana, 'Caio')).toContainText('montando… 2/6');
@@ -201,9 +209,9 @@ test.describe('roleta', () => {
     const [ana, beto] = await sala(context, ['Ana', 'Beto']) as [Page, Page];
     await ana.locator('#onStart').click();
     await preencher(ana, 0);
-    await ana.locator('#onTimJanelaConfirmar').click();
+    await confirmar(ana);
     await preencher(beto, 10);
-    await beto.locator('#onTimJanelaConfirmar').click();
+    await confirmar(beto);
     await expect(beto.locator('#onTim')).toHaveAttribute('data-passo', 'duelo');
     await votar(ana, 0);
     await votar(beto, 1);
@@ -232,11 +240,11 @@ test('quem sai no meio volta com o time; removido nos duelos perde por W.O.', as
   // de volta, a janela abre sozinha no primeiro papel vazio
   await expect(papelVez(beto)).toHaveText('Suporte');
   await preencher(beto, 6, 3);
-  await beto.locator('#onTimJanelaConfirmar').click();
+  await confirmar(beto);
   await preencher(ana, 0);
-  await ana.locator('#onTimJanelaConfirmar').click();
+  await confirmar(ana);
   await preencher(caio, 20);
-  await caio.locator('#onTimJanelaConfirmar').click();
+  await confirmar(caio);
   await expect(ana.locator('#onTim')).toHaveAttribute('data-passo', 'duelo');
 
   // o host remove um dos donos do duelo da vez: o outro passa por W.O.
@@ -259,9 +267,9 @@ test('celular: o duelo empilha os times, sem rolagem de lado', async ({ context 
   const [ana, beto] = await sala(context, ['Ana', 'Beto']) as [Page, Page];
   await ana.locator('#onStart').click();
   await preencher(ana, 0);
-  await ana.locator('#onTimJanelaConfirmar').click();
+  await confirmar(ana);
   await preencher(beto, 6);
-  await beto.locator('#onTimJanelaConfirmar').click();
+  await confirmar(beto);
   await beto.setViewportSize({ width: 390, height: 844 });
   await expect(beto.locator('#onFxDuelo .fx-ficha')).toHaveCount(2);
   const m = await beto.evaluate(() => {
