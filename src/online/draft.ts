@@ -4,6 +4,7 @@
 // Tudo puro como em room.ts: sorteio só com ctx.rand; estas funções recebem o estado JÁ CLONADO e mudam ele.
 import { cupChoose, cupPair, same, startCup } from '../core/cup';
 import { shuffle } from '../core/random';
+import { tirarDoSaco } from './saco';
 import type { Cup, Entry, FranchiseKey, Item } from '../types';
 import type { Action, Ctx, DraftGame, DraftTeam, OnlineConfig, Qualified, RoomState } from './types';
 
@@ -120,22 +121,9 @@ function deal(g: DraftGame, id: string, fi: number, ctx: Ctx): Entry[] {
   const eligible = new Set(ok);
   const want = Math.min(g.x, eligible.size);
   const bags = own(g.bags, id) ?? (g.bags[id] = {});
-  let bag = (own(bags, k) ?? []).filter(n => byName.has(n));
-  const out: string[] = [];
-  // sorteado de novo depois de refazer o saco: volta pro fundo do saco novo (sai por último)
-  const later: string[] = [];
-  for (let refills = 0; out.length < want; ) {
-    if (!bag.length) {
-      // com want <= elegíveis, um saco cheio sempre basta; o limite é só segurança
-      if (refills++ >= 2) break;
-      bag = shuffle([...byName.keys()], ctx.rand);
-    }
-    const n = bag.pop() as string;
-    if (out.includes(n)) later.push(n);
-    else if (eligible.has(n)) out.push(n);
-  }
-  bags[k] = [...later, ...bag];
-  return out.map(n => ({ ...(byName.get(n) as Item), fr: k }));
+  const { tirados, saco } = tirarDoSaco(own(bags, k) ?? [], [...byName.keys()], want, n => eligible.has(n), ctx.rand);
+  bags[k] = saco;
+  return tirados.map(n => ({ ...(byName.get(n) as Item), fr: k }));
 }
 
 /** Times que contam nesta rodada (não pulados e de quem ainda está na sala), na ordem. */

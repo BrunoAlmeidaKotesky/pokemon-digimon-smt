@@ -4,6 +4,7 @@
 // No Adivinha: os chutes com as pistas e o que já foi revelado (emojis, imagem); o secreto só depois da rodada.
 // No Top da galera: só as próprias escolhas (dos outros, quantas) e os tops sem a fila.
 // No Time dos sonhos: o próprio time (dos outros, quantos papéis); nos duelos, os dois times sem os donos (só no fim).
+// No Frankenstein: a própria criatura e as ofertas dela (das outras, quantos atributos); nos duelos, sem os donos.
 // Na Camiseta: as ideias e a mistura são só de cada um; quem fez cada camiseta, só quando a rodada acaba.
 import { roundName } from '../core/cup';
 import { emojisVisiveis } from '../adivinha/emoji';
@@ -16,6 +17,7 @@ import { ptView } from './partes';
 import { camView } from './camiseta';
 import { galView } from './galera';
 import { timView } from './times';
+import { frkView } from './frank';
 import { isBye } from './draft';
 import type { AdivinhaGame, AdivinhaView, DraftGame, DraftView, GameView, RankGame, RankView, RoomState, RoomView, Vote, VoteView } from './types';
 
@@ -64,6 +66,7 @@ function gameView(s: RoomState, pid: string, now: number): GameView | null {
   if (g.mode === 'camiseta') return camView(s, g, pid, now);
   if (g.mode === 'galera') return galView(s, g, pid);
   if (g.mode === 'times') return timView(s, g, pid, now);
+  if (g.mode === 'frank') return frkView(s, g, pid, now);
   return { mode: g.mode, frs: [...g.frs], streak: [...g.streak] };
 }
 

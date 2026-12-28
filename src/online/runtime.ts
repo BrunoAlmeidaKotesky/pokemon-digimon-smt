@@ -25,6 +25,7 @@ import { esquecerTracos, limparTracos, receberTracos } from './tracos';
 import { filtroDaSala, limparFiltrosDaConfig } from './filtros';
 import { CAM_GRACA_MS, PARTIDA_CAM, camCriando, camImagensPara, camSettings, camUltimoDesenho } from './camiseta';
 import { timSettings } from './times';
+import { FRK_GRACA_MS, frkChaveDe, frkImagensPara, frkSettings } from './frank';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
 
 // ---------- parâmetros da página ----------
@@ -120,7 +121,8 @@ const ctx = () => ({
  * Última configuração do host, mas o voto secreto e a roleta sempre começam desligados. Ao vivo, Telefone e Monstro
  * viraram tipos do Desenho: quem tinha salvo um deles volta pro Desenho com aquele tipo marcado. O filtro por franquia
  * de cada modo volta limpo (configuração antiga não tem). A Camiseta volta nos limites (a de antes das perguntas, com o
- * tempo de "escrever" como o de perguntar). O Time dos sonhos volta nos limites (configuração de antes dele: o padrão).
+ * tempo de "escrever" como o de perguntar). O Time dos sonhos e o Frankenstein voltam nos limites (configuração de
+ * antes deles: o padrão).
  */
 function loadCfg(): OnlineConfig {
   let saved: Partial<OnlineConfig> = {};
@@ -132,6 +134,7 @@ function loadCfg(): OnlineConfig {
   }
   cfg.camiseta = camSettings(cfg.camiseta);
   cfg.times = timSettings(cfg.times);
+  cfg.frank = frkSettings(cfg.frank);
   return limparFiltrosDaConfig(semRemovidas(cfg));
 }
 /** Franquias que saíram do site (Monster Hunter, 15/12/2026): somem da configuração salva. Nos modos de slots (Duelo,
@@ -385,6 +388,42 @@ function limparCamiseta() {
   camMandadas.clear();
 }
 
+// ---------- Frankenstein: o desenho de cada criatura, pela chave anônima dela ("c1"...), a quem precisa ver ----------
+/** imagem de cada criatura, pela chave */
+const imagensFrk = new Map<string, string>();
+/** a imagem de cada chave já mandada a cada jogador (outra versão do desenho vai de novo; quem volta recebe de novo) */
+const frkMandadas = new Map<string, Map<string, string>>();
+/** O desenho de um jogador: a sala conta; a imagem fica aqui se a sala aceitou (a fase de desenhar ainda está aberta). */
+function receberFrkDesenho(pid: string, jogo: number, data: string) {
+  if (!room) return;
+  const antes = room;
+  room = reduce(room, { type: 'frkDesenho', id: pid, jogo }, ctx());
+  if (room === antes) return;
+  const chave = frkChaveDe(room, pid);
+  if (chave) imagensFrk.set(chave, data);
+  broadcast();
+}
+function mandarImagensFrk() {
+  if (!room || room.game?.mode !== 'frank') return;
+  const sala = room, jogo = room.game.jogo;
+  const mandar = (pid: string, entregar: (lista: { chave: string; data: string }[]) => void) => {
+    const ja = frkMandadas.get(pid) ?? new Map<string, string>();
+    const novas = frkImagensPara(sala, pid).filter(k => imagensFrk.has(k) && ja.get(k) !== imagensFrk.get(k));
+    if (!novas.length) return;
+    for (const k of novas) ja.set(k, imagensFrk.get(k) as string);
+    frkMandadas.set(pid, ja);
+    const lista = novas.map(k => ({ chave: k, data: imagensFrk.get(k) as string }));
+    // a mensagem 'desenhos' leva no máximo 32 imagens: com muita gente, vai em lotes
+    for (let i = 0; i < lista.length; i += 30) entregar(lista.slice(i, i + 30));
+  };
+  for (const [pid, link] of links) mandar(pid, lista => send(link, { t: 'desenhos', partida: jogo, lista }));
+  mandar(room.hostId, lista => guardarArtes(jogo, lista));
+}
+function limparFrank() {
+  imagensFrk.clear();
+  frkMandadas.clear();
+}
+
 function broadcast() {
   if (!room) return;
   marcarRevelacao();
@@ -392,6 +431,7 @@ function broadcast() {
   revelarTracos();
   mandarImagensTel();
   mandarImagensCam();
+  mandarImagensFrk();
   const now = Date.now();
   for (const [pid, link] of links) send(link, { t: 'state', view: viewFor(room, pid, now) });
   online.view = viewFor(room, room.hostId, now);
@@ -463,8 +503,9 @@ function acceptLink(link: Link) {
       // Ao vivo e Monstro: o quadro da vez e os monstros montados; Telefone: as imagens de novo
       mandarQuadrosPraQuemEntra(link, pid);
       telMandadas.delete(pid);
-      // Camiseta: o aparelho esquece as imagens no 'welcome'; as que ele precisa vão de novo
+      // Camiseta e Frankenstein: o aparelho esquece as imagens no 'welcome'; as que ele precisa vão de novo
       camMandadas.delete(pid);
+      frkMandadas.delete(pid);
       dispatch({ type: 'join', id: pid, name });
       return;
     }
@@ -492,6 +533,10 @@ function acceptLink(link: Link) {
     else if (msg.t === 'timEscolher') dispatch({ type: 'timEscolher', id: pid, jogo: msg.jogo, papel: msg.papel, fr: msg.fr, nome: msg.nome });
     else if (msg.t === 'timNome') dispatch({ type: 'timNome', id: pid, jogo: msg.jogo, nome: msg.nome });
     else if (msg.t === 'timPronto') dispatch({ type: 'timPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'frkEscolher') dispatch({ type: 'frkEscolher', id: pid, jogo: msg.jogo, atributo: msg.atributo, opcao: msg.opcao });
+    else if (msg.t === 'frkNome') dispatch({ type: 'frkNome', id: pid, jogo: msg.jogo, nome: msg.nome });
+    else if (msg.t === 'frkPronto') dispatch({ type: 'frkPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'frkDesenho') receberFrkDesenho(pid, msg.jogo, msg.data);
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -547,6 +592,7 @@ export async function hostRoom(name: string) {
     if (g?.mode === 'batizado' && g.passo === 'nomear' && g.tempo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'camiseta' && camCriando(g.passo) && g.prazo > 0 && Date.now() >= g.prazo + CAM_GRACA_MS) dispatch({ type: 'tempo' });
     if (g?.mode === 'times' && g.passo === 'montar' && g.prazo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
+    if (g?.mode === 'frank' && g.prazo > 0 && ((g.passo === 'montar' && Date.now() >= g.prazo) || (g.passo === 'desenhar' && Date.now() >= g.prazo + FRK_GRACA_MS))) dispatch({ type: 'tempo' });
     // Ao vivo, Telefone e Monstro: sozinhos ou dentro do Desenho
     const sub = jogoAtual();
     if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
@@ -592,18 +638,22 @@ export const host = {
     // Desenho: as imagens do jogo anterior não valem mais
     if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); limparDesenhosAoVivo(); }
     if (room?.cfg.mode === 'camiseta') { limparCamiseta(); limparArtes(); }
+    if (room?.cfg.mode === 'frank') { limparFrank(); limparArtes(); }
     if (room && ['aovivo', 'telefone', 'partes'].includes(room.cfg.mode)) limparDesenhosAoVivo();
     dispatch({ type: 'start' });
   },
   lobby: () => {
     dispatch({ type: 'lobby' });
     // o host também: o que ficou do jogo que acabou não vale no próximo
-    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo(); limparCamiseta();
+    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo(); limparCamiseta(); limparFrank();
   },
   close: () => dispatch({ type: 'close' }),
   spin: () => dispatch({ type: 'spin' }),
   next: () => dispatch({ type: 'next' }),
-  /** Draft, Top da galera e Time dos sonhos: segue sem quem ainda não terminou de escolher; Adivinha: revela o secreto e fecha a rodada */
+  /**
+   * Draft, Top da galera, Time dos sonhos e Frankenstein: segue sem quem ainda não terminou de escolher (no desenho do
+   * Frankenstein, com uns segundos pra mandar); Adivinha: revela o secreto e fecha a rodada
+   */
   skip: () => dispatch({ type: 'skip' }),
   kick: (pid: string) => {
     const link = links.get(pid);
@@ -618,7 +668,7 @@ function endHost() {
   setTimeout(() => { ep?.close(); }, 150);
   links.clear(); lastSeen.clear(); tokens.clear();
   artesHost.clear(); pacotes.clear(); limparArtes();
-  limparDesenhosAoVivo(); limparCamiseta();
+  limparDesenhosAoVivo(); limparCamiseta(); limparFrank();
   if (hostTimer) clearInterval(hostTimer);
   if (advTimer) clearInterval(advTimer);
   hostTimer = null; advTimer = null; endpoint = null; room = null;
@@ -877,6 +927,26 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'timPronto', id: room.hostId, jogo, pronto });
     else clientSend({ t: 'timPronto', jogo, pronto });
   },
+  /** Frankenstein: escolhi uma das minhas opções de um atributo */
+  frkEscolher: (jogo: number, atributo: number, opcao: number) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'frkEscolher', id: room.hostId, jogo, atributo, opcao });
+    else clientSend({ t: 'frkEscolher', jogo, atributo, opcao });
+  },
+  /** Frankenstein: o nome da minha criatura ('' = o padrão) */
+  frkNome: (jogo: number, nome: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'frkNome', id: room.hostId, jogo, nome });
+    else clientSend({ t: 'frkNome', jogo, nome });
+  },
+  /** Frankenstein: confirmei a criatura (ou voltei a mexer) */
+  frkPronto: (jogo: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'frkPronto', id: room.hostId, jogo, pronto });
+    else clientSend({ t: 'frkPronto', jogo, pronto });
+  },
+  /** Frankenstein: o desenho da minha criatura (data URL); o host devolve a imagem que valeu */
+  frkDesenho: (jogo: number, data: string) => {
+    if (online.stage === 'host' && room) receberFrkDesenho(room.hostId, jogo, data);
+    else clientSend({ t: 'frkDesenho', jogo, data });
+  },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
@@ -923,8 +993,9 @@ setOnlineKey(e => {
     if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();
     return;
   }
-  // Time dos sonhos: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Montando, o teclado é da busca
-  if (g?.mode === 'times') {
+  // Time dos sonhos e Frankenstein: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Montando, o
+  // teclado é da busca e do nome; desenhando, do quadro
+  if (g?.mode === 'times' || g?.mode === 'frank') {
     const d = g.duelo;
     if (d && !d.resultado && d.possoVotar && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
     if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();

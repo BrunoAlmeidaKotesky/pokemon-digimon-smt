@@ -1,5 +1,5 @@
-// Mata-mata de fichas (os times do Time dos sonhos; serve pra qualquer modo em que cada um monta uma ficha e a sala
-// vota na melhor). As fichas entram pelos ids dos donos, em ordem sorteada; com número ímpar, uma passa direto (e na fase
+// Mata-mata de fichas (os times do Time dos sonhos e as criaturas do Frankenstein; serve pra qualquer modo em que cada
+// um monta uma ficha e a sala vota na melhor). As fichas entram pelos ids dos donos, em ordem sorteada; com número ímpar, uma passa direto (e na fase
 // seguinte entra primeiro, então ninguém passa direto duas vezes seguidas). Cada duelo é votado por quem o modo disser
 // (todos no ar, inclusive os donos); empate, ou duelo sem ninguém pra votar, vai pra roleta; com a roleta nas rodadas
 // ligada, o host também pode girar. Ficha cujo dono saiu da sala (removido pelo host) perde por W.O. e sai da chave.
@@ -167,6 +167,30 @@ export const vitoriasDe = (m: MataMata, id: string): number =>
 
 /** Os donos das fichas que entraram na chave, na ordem sorteada. */
 export const idsDaChave = (m: MataMata): string[] => [...(m.etapas[0]?.ids ?? (m.campeao ? [m.campeao] : []))];
+
+/**
+ * O nome de cada ficha como aparece (`pares`: dono e o nome dado, ou o padrão), na ordem; nome repetido (sem diferença
+ * de maiúscula) ganha " (2)", " (3)"...
+ */
+export function nomesDasFichas(pares: Iterable<readonly [string, string]>): Map<string, string> {
+  const out = new Map<string, string>();
+  const vistos: string[] = [];
+  for (const [id, base] of pares) {
+    let nome = base;
+    for (let n = 2; vistos.includes(nome.toLocaleLowerCase('pt-BR')); n++) nome = `${base} (${n})`;
+    vistos.push(nome.toLocaleLowerCase('pt-BR'));
+    out.set(id, nome);
+  }
+  return out;
+}
+
+/** As fichas da chave pra galeria do fim: a campeã primeiro, depois as de mais vitórias (empate: ordem da chave). */
+export function galeriaDaChave<F extends FichaVista>(m: MataMata, ficha: (id: string) => F): F[] {
+  return idsDaChave(m)
+    .map((id, i) => ({ f: ficha(id), i, campea: id === m.campeao }))
+    .sort((x, y) => Number(y.campea) - Number(x.campea) || y.f.vitorias - x.f.vitorias || x.i - y.i)
+    .map(x => x.f);
+}
 
 /**
  * O duelo da vez e a chave como cada jogador vê: `ficha` monta o que aparece de cada lado (sem o dono, até o fim) e

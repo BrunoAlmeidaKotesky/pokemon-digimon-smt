@@ -9,3 +9,9 @@ Só entra o que não tem lugar próprio na tabela "Onde mora cada tipo".
 - Teste do Playwright não acha `#onLeave` (ou outro botão da sala) clicável no Top da galera e no Time dos sonhos → a
   janela de escolha é um `<dialog>` modal, que abre sozinho ao começar e ao voltar pra sala, e tapa o resto da página
   → fechar a janela (`#onGalFechar`, `#onTimFechar`) antes de clicar fora dela (2026-12-28)
+- Teste do Playwright espera a marca "✓ enviou" de quem manda o desenho por último (Frankenstein) e não acha, parecendo
+  que o envio automático falhou → o último envio fecha a fase na mesma ação, e a marca só existe durante a fase →
+  conferir a fase seguinte (`data-passo`) e o desenho que chegou, não o chip (2026-12-28)
+- Spec de prints fora do repositório que importa `tests/helpers.ts` falha com "Cannot use 'import.meta' outside a
+  module" → a pasta do spec temporário não tem `package.json` com `"type": "module"` → pôr `{ "type": "module" }` na
+  pasta do config/spec temporário (2026-12-28)
