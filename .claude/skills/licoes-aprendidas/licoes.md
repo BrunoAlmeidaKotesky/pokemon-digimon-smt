@@ -14,4 +14,8 @@ Só entra o que não tem lugar próprio na tabela "Onde mora cada tipo".
   conferir a fase seguinte (`data-passo`) e o desenho que chegou, não o chip (2026-12-28)
 - Spec de prints fora do repositório que importa `tests/helpers.ts` falha com "Cannot use 'import.meta' outside a
   module" → a pasta do spec temporário não tem `package.json` com `"type": "module"` → pôr `{ "type": "module" }` na
-  pasta do config/spec temporário (2026-12-28)
+  pasta do config/spec temporário, e importar o `@playwright/test` pelo caminho absoluto do `index.mjs` do repositório
+  (em ESM o import puro não acha o pacote de fora do repositório, nem com NODE_PATH) (2026-12-28)
+- Playwright reclama que a porta do `webServer` já está em uso logo depois de um "No tests found" → quando o spec nem
+  carrega, o `vite preview` que o Playwright subiu fica vivo → depois de erro de carregamento, conferir a porta e
+  fechar só esse processo (`Get-NetTCPConnection -LocalPort <porta>`) (2026-12-28)

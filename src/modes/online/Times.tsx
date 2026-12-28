@@ -7,6 +7,7 @@ import type { OnlineConfig, RoomView, TimesView } from '../../online/types';
 import { host, online, player, useOnline } from '../../online/runtime';
 import { MAX_NOME_TIME, TIM_PAPEIS, TIM_TEMPOS, limparNomeTime, timSettings } from '../../online/times';
 import { CHAVE_PONTOS } from '../../online/chave';
+import { gerarNomeTime } from '../../online/gerar-nome';
 import { gradeVazia, type FiltroGrade } from '../../online/galera-grade';
 import { frColor, label, useApp } from '../../state/app';
 import { comFiltros } from '../../filtros/listas';
@@ -198,19 +199,29 @@ function Montar({ v, g }: { v: RoomView; g: TimesView }) {
   );
 }
 
-/** O nome do time: vale ao sair do campo, com Enter ou no botão; vazio volta pro padrão (sorteado, sem o dono). */
+/**
+ * O nome do time: vale ao sair do campo, com Enter ou no botão; vazio volta pro padrão (sorteado, sem o dono). O dado
+ * gera um nome novo a cada clique (às vezes com um personagem do time) e já vale.
+ */
 function NomeTime({ g, pronto }: { g: TimesView; pronto: boolean }) {
   const meu = g.meu!;
   const [txt, setTxt] = useState(meu.nome);
   const limpo = limparNomeTime(txt);
   const mudou = limpo !== meu.nome;
   const salvar = () => { if (mudou) player.timNome(g.jogo, txt); };
+  const gerar = () => {
+    const personagens = meu.slots.filter((x): x is Entry => !!x).map(x => x.name);
+    const n = gerarNomeTime(personagens, Math.random, { max: MAX_NOME_TIME, evitar: limpo || meu.nome || meu.padrao });
+    setTxt(n);
+    player.timNome(g.jogo, n);
+  };
   return (
     <form className="tim-nome" onSubmit={e => { e.preventDefault(); salvar(); }}>
       <label htmlFor="onTimNome">Nome do time</label>
       <div className="tim-nome-campo">
         <input type="text" id="onTimNome" value={txt} maxLength={MAX_NOME_TIME} autoComplete="off" placeholder={meu.padrao} disabled={pronto}
           onChange={e => setTxt(e.target.value)} onBlur={salvar} />
+        <button type="button" className="btn" id="onTimGerar" disabled={pronto} title="Gera um nome novo (às vezes com um personagem do time)" onClick={gerar}>🎲 Gerar nome</button>
         <button type="submit" className="btn" id="onTimNomeOk" disabled={pronto || !mudou}>{limpo ? 'Usar este nome' : 'Usar o padrão'}</button>
       </div>
       <small className="mute">Valendo: <b id="onTimNomeValendo">{meu.nome || meu.padrao}</b>. Nos duelos ninguém sabe de quem é cada time: os donos aparecem no fim.</small>

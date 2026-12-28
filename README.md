@@ -229,7 +229,10 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
   desfeito ("Mudar meu time"). Os outros veem só o progresso ("montando… 3/6", "✓ pronto").
 - **Nome do time:** opcional, até 30 letras, limpo como o texto livre do Telefone (`src/online/texto.ts`). Sem nome, o
   time fica com um nome padrão sorteado da lista (`TIM_NOMES`: "Tropa do Caos", "Liga dos Brabos"...), diferente pra
-  cada um. Não é "Time da Ana" porque o nome com o dono entregaria de quem é o time nos duelos, que são anônimos.
+  cada um. Não é "Time da Ana" porque o nome com o dono entregaria de quem é o time nos duelos, que são anônimos. O
+  botão "🎲 Gerar nome" (`src/online/gerar-nome.ts`) gera um nome novo a cada clique, que já vale: grupo + complemento
+  ("Tropa do Caos") ou grupo + adjetivo na concordância ("Liga Suprema", "Esquadrão Supremo"), e às vezes com um
+  personagem do time ("Bonde do Charmander", "Blastoise e os Brabos").
 - **Fechar a fase:** quando todos no ar confirmam, quando o tempo acaba ou quando o host encerra. Quem não completou
   tem os papéis vazios completados num sorteio das franquias da sala (com o filtro, sem repetir personagem no time), e
   as cartas sorteadas aparecem com "🎲 sorteado" nos duelos e na galeria: o duelo continua sendo de times inteiros, e
