@@ -29,6 +29,7 @@ const TEXTOS: TextosFicha = {
   wo: 'passou: quem montou o outro time saiu da sala.',
   campeao: 'Time campeão',
   galeria: 'Todos os times',
+  escolhido: 'escolhido',
 };
 
 // ---------- configuração no lobby ----------

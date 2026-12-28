@@ -33,6 +33,7 @@ const TEXTOS: TextosFicha = {
   wo: 'passou: quem montou a outra criatura saiu da sala.',
   campeao: 'Criatura campeã',
   galeria: 'Todas as criaturas',
+  escolhido: 'escolhida',
 };
 /** o quadro guarda os objetos do jogador com este prefixo (o desenho que volta entra como um deles) */
 const AUTOR = 'frk';
