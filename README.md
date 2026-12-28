@@ -226,7 +226,8 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
   aparece com o nome do papel em que está e, escolhido em outro, troca de lugar com o daquele papel. Entre times pode
   repetir. Fora da janela, o time aparece com uma carta embaixo de cada papel (clicar na carta troca o personagem;
   "tirar" esvazia o papel), o nome do time e "Confirmar time", que só libera com todos os papéis preenchidos e pode ser
-  desfeito ("Mudar meu time"). Os outros veem só o progresso ("montando… 3/6", "✓ pronto").
+  desfeito ("Mudar meu time"). Com o time completo, o botão da janela é "Dar nome ao time →": fecha a janela e põe o
+  cursor no nome, pra ninguém confirmar sem ver o nome. Os outros veem só o progresso ("montando… 3/6", "✓ pronto").
 - **Nome do time:** opcional, até 30 letras, limpo como o texto livre do Telefone (`src/online/texto.ts`). Sem nome, o
   time fica com um nome padrão sorteado da lista (`TIM_NOMES`: "Tropa do Caos", "Liga dos Brabos"...), diferente pra
   cada um. Não é "Time da Ana" porque o nome com o dono entregaria de quem é o time nos duelos, que são anônimos. O
