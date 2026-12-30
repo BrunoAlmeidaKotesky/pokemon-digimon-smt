@@ -1,0 +1,52 @@
+/* A cena 3D dos modos de bolinhas e o que fica por cima dela. */
+.bol-palco{position:relative;width:100%;height:clamp(320px,calc(100dvh - 250px),720px);border-radius:12px;overflow:hidden;background:#1b2036;color:#fff;isolation:isolate;user-select:none;-webkit-user-select:none}
+.bol-palco[data-palco=previa]{height:clamp(220px,38dvh,380px)}
+.bol-palco[data-palco=pilotada]{touch-action:none}
+.bol-palco.cheia{position:fixed;inset:0;z-index:50;height:100dvh;border-radius:0}
+.bol-sem-rolar{overflow:hidden}
+.bol-tela{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bol-camada{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.bol-camada>*{position:absolute;left:0;top:0;will-change:transform}
+.bol-img{object-fit:contain;border-radius:50%}
+.bol-nome{font:600 12px/1.2 var(--display);white-space:nowrap;padding:2px 7px;border-radius:999px;background:rgb(15 17 26/.78);border:1px solid var(--c);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.bol-carrega,.bol-erro{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:24px;font:600 16px var(--display)}
+.bol-contagem{position:absolute;inset:0;margin:0;display:grid;place-items:center;pointer-events:none;font:700 clamp(56px,15vmin,120px)/1 var(--display);text-shadow:0 4px 18px rgb(0 0 0/.55);animation:bol-pulso .9s ease-out both}
+@keyframes bol-pulso{from{transform:scale(1.5);opacity:0}25%{opacity:1}to{transform:scale(1);opacity:.92}}
+.bol-b,.bol-menu button,.bol-arquivo{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:8px;border:1px solid rgb(255 255 255/.28);background:rgb(15 17 26/.72);color:#fff;font:600 13px var(--display);cursor:pointer}
+.bol-b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bol-b.on,.bol-menu .on{background:#fff;color:#15171c}
+.bol-palco button:focus-visible,.bol-arquivo:focus-within{outline:2px solid #fff;outline-offset:2px}
+@media (hover:hover){.bol-b:hover,.bol-menu button:hover,.bol-arquivo:hover{border-color:#fff}}
+.bol-canto{position:absolute;right:10px;top:10px;display:flex;gap:6px;align-items:start}
+.bol-ceu{position:relative}
+.bol-menu{position:absolute;right:0;top:42px;z-index:3;display:grid;gap:4px;width:190px;max-height:min(420px,60dvh);overflow-y:auto;padding:8px;border-radius:10px;background:rgb(15 17 26/.94);touch-action:pan-y}
+.bol-menu p{margin:0;font-size:12px;opacity:.8}.bol-menu .erro{color:#ff9a9a;opacity:1}
+.bol-menu button,.bol-arquivo{justify-content:start;flex:none}
+.bol-arquivo input{position:absolute;width:1px;height:1px;opacity:0}
+.bol-cams{position:absolute;left:10px;top:10px;display:flex;gap:6px}
+.bol-ordem{position:absolute;left:10px;top:54px;margin:0;padding:0;list-style:none;display:grid;gap:2px;width:min(190px,46%)}
+.bol-ordem button{display:flex;align-items:center;gap:6px;width:100%;min-height:26px;padding:1px 8px;border:1px solid transparent;border-radius:6px;background:rgb(15 17 26/.66);color:#fff;font:600 12px var(--display);cursor:pointer;text-align:left}
+.bol-ordem b{min-width:22px;font-variant-numeric:tabular-nums}
+.bol-ordem i{width:10px;height:10px;border-radius:50%;flex:none}
+.bol-ordem span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bol-ordem em{color:#8dffb0;font-style:normal}
+.bol-ordem .meu button{border-color:#ffd34d}
+.bol-ordem button[aria-pressed=true]{background:#fff;color:#15171c}
+.bol-mapa{position:absolute;right:10px;bottom:10px;width:130px;height:130px;border-radius:10px;background:rgb(15 17 26/.4);pointer-events:none}
+.bol-placar{position:absolute;left:12px;top:10px;display:grid;gap:2px;font:600 15px var(--display);text-shadow:0 1px 5px rgb(0 0 0/.75);pointer-events:none}
+.bol-placar .lugar b{font-size:34px;line-height:1}
+.bol-placar .tempo{font-size:22px;font-variant-numeric:tabular-nums}
+.bol-aviso{position:absolute;left:0;right:0;top:26%;margin:0;text-align:center;font:700 40px var(--display);text-shadow:0 3px 12px rgb(0 0 0/.6);pointer-events:none}
+.bol-assiste,.bol-ajuda{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);margin:0;padding:5px 14px;border-radius:999px;background:rgb(15 17 26/.72);font:600 13px var(--display);white-space:nowrap;pointer-events:none}
+.bol-ajuda .dedo{display:none}
+@media (hover:none){.bol-ajuda .dedo{display:inline}.bol-ajuda .tecla{display:none}}
+.bol-manche{position:absolute;left:0;top:0;pointer-events:none}
+.bol-manche::before{content:"";position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:2px solid rgb(255 255 255/.55);background:rgb(255 255 255/.12)}
+.bol-manche i{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;background:rgb(255 255 255/.75)}
+@media (max-width:640px){
+  .bol-palco{height:clamp(340px,calc(100dvh - 260px),620px)}
+  .bol-mapa{width:92px;height:92px}
+  .bol-ordem{width:44%}.bol-ordem li:nth-child(n+6):not(.meu){display:none}
+  .bol-assiste,.bol-ajuda{bottom:112px}
+}
+@media (prefers-reduced-motion:reduce){.bol-contagem{animation:none}}

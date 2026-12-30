@@ -29,7 +29,20 @@ export function Players({ v }: { v: RoomView }) {
   const tun = v.game?.mode === 'tunado' ? v.game : null;
   const tunFase = tun && tun.passo !== 'tema' && tun.passo !== 'resultado' && tun.passo !== 'fim' ? tun : null;
   const tunFazendo = { texto: ['✓ escreveu', 'escrevendo…'], escolher: ['✓ escolheu', 'escolhendo…'], desenhar: ['✓ enviou', 'desenhando…'], votar: ['✓ votou', 'votando…'] } as const;
-  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam ?? timFim ?? frkFim ?? tun)?.placar.find(p => p.id === id)?.pontos ?? 0;
+  // Bolinhas: quem terminou de escolher, quem já palpitou e, na corrida pilotada, quem chegou
+  const cor = v.game?.mode === 'corrida' ? v.game : null;
+  const pil = v.game?.mode === 'pilotos' ? v.game : null;
+  const bolEstado = (id: string): [boolean, string] | null => {
+    if (cor?.passo === 'escolher') return cor.prontos.includes(id) ? [true, '✓ pronto'] : [false, `escolhendo… ${cor.contagem.find(c => c.id === id)?.n ?? 0}`];
+    if (cor?.passo === 'palpite') return cor.palpitaram.includes(id) ? [true, '✓ palpitou'] : [false, 'palpitando…'];
+    if (pil?.passo === 'escolher') return pil.prontos.includes(id) ? [true, '✓ pronto'] : [false, 'escolhendo…'];
+    if (pil?.passo === 'correr') {
+      const p = pil.pilotos.find(x => x.id === id);
+      return !p ? [false, 'assistindo'] : p.ms !== null ? [true, '✓ chegou'] : [false, 'correndo…'];
+    }
+    return null;
+  };
+  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam ?? timFim ?? frkFim ?? tun ?? cor ?? pil)?.placar.find(p => p.id === id)?.pontos ?? 0;
   // Camiseta: nas fases de criar, quem já terminou (quem entrou no meio da rodada não tem marca)
   const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'perguntar' || cam.passo === 'responder' || cam.passo === 'montar') ? cam : null;
   const camFazendo = { desenhar: 'desenhando…', perguntar: 'perguntando…', responder: 'respondendo…', montar: 'montando…' } as const;
@@ -44,7 +57,7 @@ export function Players({ v }: { v: RoomView }) {
           {!p.online && <span className="tag off">fora do ar</span>}
           {voting && <span className="tag vt">{p.voted ? '✓ votou' : 'votando…'}</span>}
           {draft && estado(p.id) && <span className={'tag dr ' + estado(p.id)}>{estado(p.id) === 'pronto' ? '✓ pronto' : estado(p.id) === 'pulado' ? 'fora da rodada' : 'escolhendo…'}</span>}
-          {(adv || bat || des || av || cam || timFim || frkFim || tun) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {(adv || bat || des || av || cam || timFim || frkFim || tun || cor || pil) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
           {/* Batizado: só quem já mandou o nome (nos duelos, nada: diria quem são os autores) */}
           {av && av.passo === 'desenhar' && av.desenhista === p.id && <span className="tag vez">desenhando</span>}
           {av && av.passo === 'desenhar' && av.acertos.some(a => a.id === p.id) && <span className="tag dr pronto">✓ acertou</span>}
@@ -72,6 +85,7 @@ export function Players({ v }: { v: RoomView }) {
           {tunFase && (tunFase.jogam.includes(p.id)
             ? <span className={'tag dr ' + (tunFase.prontos.includes(p.id) ? 'pronto' : '')}>{tunFazendo[tunFase.passo as keyof typeof tunFazendo][tunFase.prontos.includes(p.id) ? 0 : 1]}</span>
             : p.online && <span className="tag">assistindo</span>)}
+          {bolEstado(p.id) && <span className={'tag dr ' + (bolEstado(p.id)![0] ? 'pronto' : '')}>{bolEstado(p.id)![1]}</span>}
           {gal && <span className={'tag dr ' + (gal.prontos.includes(p.id) ? 'pronto' : '')}>{gal.prontos.includes(p.id) ? '✓ pronto' : `escolhendo… ${marcou(p.id)}`}</span>}
           {adv?.passo === 'chute' && adv.vez === p.id && <span className="tag vez">na vez</span>}
           {isHost && !p.host && (

@@ -2,7 +2,7 @@
 // No host: guarda o RoomState, aplica as ações (reduce) e manda a visão de cada um. No jogador: mantém a conexão,
 // reconecta quando cai e guarda a última visão recebida. A tela lê `online` e chama as funções daqui.
 import { useSyncExternalStore } from 'react';
-import type { ClientMsg, HostEndpoint, HostMsg, Link, OnlineConfig, RoomState, RoomView, Transport } from './types';
+import type { ClientMsg, HostEndpoint, HostMsg, Link, OnlineConfig, PosicaoRede, RoomState, RoomView, Transport } from './types';
 import { TransportError } from './types';
 import { createRoom, canJoin, reduce, DEFAULT_CONFIG } from './room';
 import { viewFor } from './view';
@@ -27,6 +27,10 @@ import { CAM_GRACA_MS, PARTIDA_CAM, camCriando, camImagensPara, camSettings, cam
 import { timSettings } from './times';
 import { FRK_GRACA_MS, frkChaveDe, frkImagensPara, frkSettings } from './frank';
 import { tunImagensPara, tunSettings, tunVenceu } from './tunado';
+import { corSettings, corVenceu } from './corrida';
+import { pilSettings, pilVenceu } from './pilotos';
+import { arredondar, chaveCorrida, limparPosicoes, receberPosicoes } from './posicoes';
+import type { EstadoBolinha } from '../bolinhas/tipos';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
 
 // ---------- parâmetros da página ----------
@@ -112,18 +116,22 @@ const publicId = () => crypto.randomUUID().slice(0, 12);
 let hostTimer: ReturnType<typeof setInterval> | null = null;
 /** Adivinha e Batizado: confere várias vezes por segundo se o tempo (da vez, de escrever) acabou */
 let advTimer: ReturnType<typeof setInterval> | null = null;
+/** Pilote a bolinha: repassa as posições umas 15 vezes por segundo, só durante a corrida */
+let posTimer: ReturnType<typeof setInterval> | null = null;
+const POSICOES_MS = 66;
 
 const ctx = () => ({
   rand: Math.random, now: Date.now(), lists: app.lists, labels: Object.fromEntries(customs.getMine().map(f => [f.key, f.label])),
   adivinha: fontesCarregadas(),
   catalogos: catalogosProntos(),
+  progressos: progressosPil(),
 });
 /**
  * Última configuração do host, mas o voto secreto e a roleta sempre começam desligados. Ao vivo, Telefone e Monstro
  * viraram tipos do Desenho: quem tinha salvo um deles volta pro Desenho com aquele tipo marcado. O filtro por franquia
  * de cada modo volta limpo (configuração antiga não tem). A Camiseta volta nos limites (a de antes das perguntas, com o
- * tempo de "escrever" como o de perguntar). O Time dos sonhos, o Frankenstein e o Tunado voltam nos limites (configuração de
- * antes deles: o padrão).
+ * tempo de "escrever" como o de perguntar). O Time dos sonhos, o Frankenstein, o Tunado e os modos de
+ * bolinhas voltam nos limites (configuração de antes deles: o padrão).
  */
 function loadCfg(): OnlineConfig {
   let saved: Partial<OnlineConfig> = {};
@@ -137,6 +145,8 @@ function loadCfg(): OnlineConfig {
   cfg.times = timSettings(cfg.times);
   cfg.frank = frkSettings(cfg.frank);
   cfg.tunado = tunSettings(cfg.tunado);
+  cfg.corrida = corSettings(cfg.corrida);
+  cfg.pilotos = pilSettings(cfg.pilotos);
   return limparFiltrosDaConfig(semRemovidas(cfg));
 }
 /** Franquias que saíram do site (Monster Hunter, 15/12/2026): somem da configuração salva. Nos modos de slots (Duelo,
@@ -460,6 +470,40 @@ function limparTunado() {
   tunMandadas.clear();
 }
 
+// ---------- Pilote a bolinha: as posições passam por aqui (fora do estado) e vão pra todos ----------
+/** id -> último estado da bolinha, só da corrida `posDe` */
+const posHost = new Map<string, EstadoBolinha>();
+let posDe = '';
+let posMudou = false;
+const corridaPil = () => (room?.game?.mode === 'pilotos' && room.game.passo === 'correr' ? room.game : null);
+function receberPos(pid: string, jogo: number, corrida: number, e: EstadoBolinha) {
+  const g = corridaPil();
+  if (!g || g.jogo !== jogo || g.corrida !== corrida || !g.pilotos.includes(pid)) return;
+  const chave = chaveCorrida(jogo, corrida);
+  if (chave !== posDe) { posHost.clear(); posDe = chave; }
+  posHost.set(pid, e);
+  posMudou = true;
+}
+function repassarPosicoes() {
+  const g = corridaPil();
+  if (!g || !room || !posMudou || posDe !== chaveCorrida(g.jogo, g.corrida)) return;
+  posMudou = false;
+  const lista = [...posHost].map(([id, e]): PosicaoRede => [id, ...e]);
+  for (const link of links.values()) send(link, { t: 'pilPosicoes', jogo: g.jogo, corrida: g.corrida, lista });
+  receberPosicoes(posDe, lista, room.hostId);
+}
+/** Até onde cada um andou na corrida da vez (pra classificar quem não chegou). */
+function progressosPil(): Record<string, number> {
+  const g = corridaPil();
+  return g && posDe === chaveCorrida(g.jogo, g.corrida) ? Object.fromEntries([...posHost].map(([id, e]) => [id, e[6]])) : {};
+}
+function limparPil() {
+  posHost.clear();
+  posDe = '';
+  posMudou = false;
+  limparPosicoes();
+}
+
 function broadcast() {
   if (!room) return;
   marcarRevelacao();
@@ -579,6 +623,13 @@ function acceptLink(link: Link) {
     else if (msg.t === 'tunTexto') dispatch({ type: 'tunTexto', id: pid, jogo: msg.jogo, rodada: msg.rodada, texto: msg.texto });
     else if (msg.t === 'tunEscolher') dispatch({ type: 'tunEscolher', id: pid, jogo: msg.jogo, chave: msg.chave, fr: msg.fr, nome: msg.nome });
     else if (msg.t === 'tunDesenho') receberTunDesenho(pid, msg.jogo, msg.chave, msg.data);
+    else if (msg.t === 'pilPos') receberPos(pid, msg.jogo, msg.corrida, msg.e);
+    else if (msg.t === 'pilChegou') dispatch({ type: 'pilChegou', id: pid, jogo: msg.jogo, corrida: msg.corrida, ms: msg.ms });
+    else if (msg.t === 'pilEscolher') dispatch({ type: 'pilEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome });
+    else if (msg.t === 'pilPronto') dispatch({ type: 'pilPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'corEscolher') dispatch({ type: 'corEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome, on: msg.on });
+    else if (msg.t === 'corPronto') dispatch({ type: 'corPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'corPalpite') dispatch({ type: 'corPalpite', id: pid, jogo: msg.jogo, corrida: msg.corrida, palpite: msg.palpite });
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -636,6 +687,7 @@ export async function hostRoom(name: string) {
     if (g?.mode === 'times' && g.passo === 'montar' && g.prazo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'frank' && g.prazo > 0 && ((g.passo === 'montar' && Date.now() >= g.prazo) || (g.passo === 'desenhar' && Date.now() >= g.prazo + FRK_GRACA_MS))) dispatch({ type: 'tempo' });
     if (g?.mode === 'tunado' && tunVenceu(g, Date.now())) dispatch({ type: 'tempo' });
+    if ((g?.mode === 'corrida' && corVenceu(g, Date.now())) || (g?.mode === 'pilotos' && pilVenceu(g, Date.now()))) dispatch({ type: 'tempo' });
     // Ao vivo, Telefone e Monstro: sozinhos ou dentro do Desenho
     const sub = jogoAtual();
     if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
@@ -657,6 +709,7 @@ export async function hostRoom(name: string) {
         (g.passo === 'desenhar' && (g.tempo > 0 || g.encerrando) && agora >= g.prazo + DES_GRACA_MS)) dispatch({ type: 'tempo' });
     }
   }, 250);
+  posTimer = setInterval(repassarPosicoes, POSICOES_MS);
   broadcast();
 }
 
@@ -689,14 +742,14 @@ export const host = {
   lobby: () => {
     dispatch({ type: 'lobby' });
     // o host também: o que ficou do jogo que acabou não vale no próximo
-    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo(); limparCamiseta(); limparFrank(); limparTunado();
+    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo(); limparCamiseta(); limparFrank(); limparTunado(); limparPil();
   },
   close: () => dispatch({ type: 'close' }),
   spin: () => dispatch({ type: 'spin' }),
   next: () => dispatch({ type: 'next' }),
   /**
    * Draft, Top da galera, Time dos sonhos e Frankenstein: segue sem quem ainda não terminou de escolher (no desenho do
-   * Frankenstein e do Tunado, com uns segundos pra mandar); Tunado: fecha a fase com o que tem; Adivinha: revela o secreto e fecha a rodada
+   * Frankenstein e do Tunado, com uns segundos pra mandar); Tunado e bolinhas: fecha a fase com o que tem (na corrida, vai pro resultado); Adivinha: revela o secreto e fecha a rodada
    */
   skip: () => dispatch({ type: 'skip' }),
   kick: (pid: string) => {
@@ -712,10 +765,11 @@ function endHost() {
   setTimeout(() => { ep?.close(); }, 150);
   links.clear(); lastSeen.clear(); tokens.clear();
   artesHost.clear(); pacotes.clear(); limparArtes();
-  limparDesenhosAoVivo(); limparCamiseta(); limparFrank(); limparTunado();
+  limparDesenhosAoVivo(); limparCamiseta(); limparFrank(); limparTunado(); limparPil();
   if (hostTimer) clearInterval(hostTimer);
   if (advTimer) clearInterval(advTimer);
-  hostTimer = null; advTimer = null; endpoint = null; room = null;
+  if (posTimer) clearInterval(posTimer);
+  hostTimer = null; advTimer = null; posTimer = null; endpoint = null; room = null;
 }
 
 // ---------- jogador ----------
@@ -750,7 +804,7 @@ async function connect(code: string): Promise<void> {
       case 'welcome':
         // o host manda de novo o que vale agora (imagens, quadros): o que ficou de antes sai, inclusive de um jogo que
         // acabou enquanto a conexão estava fora
-        limparArtes(); limparTracos();
+        limparArtes(); limparTracos(); limparPosicoes();
         if (voltando) {
           voltando = false;
           for (const fn of Array.from(aoVoltarSubs)) fn();
@@ -760,9 +814,10 @@ async function connect(code: string): Promise<void> {
       case 'desenhos': guardarArtes(msg.partida, msg.lista); break;
       case 'ops': receberTracos(msg.canal, msg.ops, msg.tudo === true); break;
       case 'montado': guardarMontado(msg.chave, msg.data); break;
+      case 'pilPosicoes': if (online.view) receberPosicoes(chaveCorrida(msg.jogo, msg.corrida), msg.lista, online.view.me); break;
       case 'state':
         // de volta ao lobby: traços e imagens do jogo que acabou saem (o próximo recomeça o nº da partida e os canais)
-        if (!msg.view.game) { limparArtes(); limparTracos(); }
+        if (!msg.view.game) { limparArtes(); limparTracos(); limparPosicoes(); }
         online.view = msg.view; online.recebido = Date.now(); online.stage = 'jogador'; online.banner = ''; emit(); break;
       case 'reject': finish('', msg.reason); break;
       case 'kicked': finish('O host removeu você da sala.'); break;
@@ -787,6 +842,7 @@ function finish(ended: string, error = '') {
   customs.setRoom(null);
   limparArtes();
   limparTracos();
+  limparPosicoes();
   setUrlRoom(null);
   emit();
 }
@@ -1011,6 +1067,44 @@ export const player = {
     if (online.stage === 'host' && room) receberTunDesenho(room.hostId, jogo, chave, data);
     else clientSend({ t: 'tunDesenho', jogo, chave, data });
   },
+  /** Corrida de bolinhas: marco (ou desmarco) um personagem */
+  corEscolher: (jogo: number, fr: string, nome: string, on: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'corEscolher', id: room.hostId, jogo, fr, nome, on });
+    else clientSend({ t: 'corEscolher', jogo, fr, nome, on });
+  },
+  /** Corrida de bolinhas: terminei de escolher (ou voltei a mexer) */
+  corPronto: (jogo: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'corPronto', id: room.hostId, jogo, pronto });
+    else clientSend({ t: 'corPronto', jogo, pronto });
+  },
+  /** Corrida de bolinhas: quem eu acho que chega em 1º, 2º e 3º (índices das bolinhas) */
+  corPalpite: (jogo: number, corrida: number, palpite: number[]) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'corPalpite', id: room.hostId, jogo, corrida, palpite });
+    else clientSend({ t: 'corPalpite', jogo, corrida, palpite });
+  },
+  /** Pilote a bolinha: o meu personagem ('' = nenhum) */
+  pilEscolher: (jogo: number, fr: string, nome: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'pilEscolher', id: room.hostId, jogo, fr, nome });
+    else clientSend({ t: 'pilEscolher', jogo, fr, nome });
+  },
+  /** Pilote a bolinha: terminei de escolher (ou voltei a mexer) */
+  pilPronto: (jogo: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'pilPronto', id: room.hostId, jogo, pronto });
+    else clientSend({ t: 'pilPronto', jogo, pronto });
+  },
+  /** Pilote a bolinha: onde a minha bolinha está (o host repassa pra todos) */
+  pilPos: (jogo: number, corrida: number, e: EstadoBolinha) => {
+    if (!e.every(Number.isFinite)) return;
+    const curto = arredondar(e);
+    if (online.stage === 'host' && room) receberPos(room.hostId, jogo, corrida, curto);
+    else clientSend({ t: 'pilPos', jogo, corrida, e: curto });
+  },
+  /** Pilote a bolinha: passei da chegada (ms desde a largada) */
+  pilChegou: (jogo: number, corrida: number, ms: number) => {
+    const inteiro = Math.round(ms);
+    if (online.stage === 'host' && room) dispatch({ type: 'pilChegou', id: room.hostId, jogo, corrida, ms: inteiro });
+    else clientSend({ t: 'pilChegou', jogo, corrida, ms: inteiro });
+  },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
@@ -1071,6 +1165,8 @@ setOnlineKey(e => {
     if (g.passo === 'votar' && g.votacao && n >= 1 && n <= g.votacao.itens.length) player.vote(g.votacao.seq, n - 1);
     return;
   }
+  // Bolinhas: o teclado é da busca e da cena (setas e WASD)
+  if (g?.mode === 'corrida' || g?.mode === 'pilotos') return;
   // Batizado: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do campo do nome
   if (g?.mode === 'batizado') {
     const d = g.duelo;

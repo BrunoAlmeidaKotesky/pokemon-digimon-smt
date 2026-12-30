@@ -9,9 +9,10 @@ import type { AdvItem, EmojiMapa } from '../adivinha/pool';
 import type { Skin, SkinsMapa } from '../adivinha/skins';
 import type { OpQuadro } from './ops';
 import type { Filtros } from '../filtros/facetas';
+import type { CeuCfg, Dificuldade, EstadoBolinha, PistaCfg, ResultadoCorrida, Tamanho } from '../bolinhas/tipos';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times' | 'frank' | 'tunado';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times' | 'frank' | 'tunado' | 'corrida' | 'pilotos';
 /**
  * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
  * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
@@ -88,6 +89,16 @@ export interface OnlineConfig {
    * (tema, texto, escolher o personagem, desenhar; 0 = sem limite). Host de versão anterior não manda.
    */
   tunado: { frs: FranchiseKey[]; voltas: number; tempoTema: number; tempoTexto: number; tempoEscolher: number; tempoDesenho: number; filtros?: Filtros };
+  /**
+   * Corrida de bolinhas: franquias, quantos personagens cada um põe na pista, nº de corridas, a pista, o céu e os segundos
+   * pra dar o palpite (0 = sem limite). Host de versão anterior não manda.
+   */
+  corrida: { frs: FranchiseKey[]; x: number; corridas: number; tamanho: Tamanho; dificuldade: Dificuldade; ceu: CeuCfg; tempoPalpite: number; filtros?: Filtros };
+  /**
+   * Pilote a bolinha: franquias, nº de corridas, a pista, o céu e se as bolinhas batem umas nas outras. Host de versão anterior
+   * não manda.
+   */
+  pilotos: { frs: FranchiseKey[]; corridas: number; tamanho: Tamanho; dificuldade: Dificuldade; ceu: CeuCfg; batem: boolean; filtros?: Filtros };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -859,7 +870,106 @@ export interface TunadoGame {
   apelidos: Record<string, string>;
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame | FrankGame | TunadoGame;
+/** Os três palpites (1º, 2º e 3º), pelo índice da bolinha na corrida. */
+export type CorPalpite = [number, number, number];
+/** Uma bolinha da corrida automática: o personagem e quem escolheu (ids; vazio = convidado, sorteado pelo site). */
+export interface CorBolinha {
+  e: Entry;
+  donos: string[];
+}
+/**
+ * Corrida de bolinhas (só online): cada um escolhe personagens, que viram bolinhas e correm sozinhas numa pista gerada;
+ * antes de cada corrida, todos palpitam quem chega em 1º, 2º e 3º. As regras ficam em corrida.ts.
+ */
+export interface CorridaGame {
+  mode: 'corrida';
+  /** nº deste jogo na sala: ação atrasada de um jogo anterior não vale */
+  jogo: number;
+  frs: FranchiseKey[];
+  /** quantos cada um pode escolher agora (cai quando a sala é grande demais pro limite de bolinhas) e o da configuração */
+  x: number;
+  xCfg: number;
+  corridas: number;
+  tamanho: Tamanho;
+  dificuldade: Dificuldade;
+  tempoPalpite: number;
+  passo: 'escolher' | 'palpite' | 'correr' | 'resultado' | 'fim';
+  /** id -> escolhidos, na ordem */
+  escolhas: Record<string, Entry[]>;
+  prontos: string[];
+  /** id -> escolha que não valeu (o personagem não está na lista do host) */
+  recusas: Record<string, { fr: FranchiseKey; nome: string }>;
+  /** na ordem dos índices da corrida da vez (embaralhada a cada corrida); vazio até a fase de escolher fechar */
+  bolinhas: CorBolinha[];
+  /** corrida da vez (1 a corridas) */
+  corrida: number;
+  pista: PistaCfg | null;
+  /** quando acaba o tempo do palpite (ms, relógio do host; 0 = sem limite) */
+  prazo: number;
+  palpites: Record<string, CorPalpite>;
+  /** a semente da corrida e o resultado só existem depois da largada, e o resultado só sai do host quando ela acaba */
+  semente: number;
+  /** a largada (ms, relógio do host; no futuro durante a contagem) */
+  inicio: number;
+  resultado: ResultadoCorrida | null;
+  /** pontos de cada palpite da corrida da vez */
+  ganhos: Record<string, number>;
+  historico: { corrida: number; podio: Entry[] }[];
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+}
+
+/** Uma linha da classificação da corrida pilotada; `ms` null = não chegou. */
+export interface PilChegada {
+  id: string;
+  ms: number | null;
+  /** metros andados, de quem não chegou */
+  progresso: number;
+  pontos: number;
+}
+/**
+ * Pilote a bolinha (só online): cada um corre com um personagem, controlando a própria bolinha no próprio aparelho. As
+ * posições passam pelo runtime do host, fora deste estado; aqui ficam as chegadas. As regras ficam em pilotos.ts.
+ */
+export interface PilotosGame {
+  mode: 'pilotos';
+  jogo: number;
+  frs: FranchiseKey[];
+  corridas: number;
+  tamanho: Tamanho;
+  dificuldade: Dificuldade;
+  batem: boolean;
+  passo: 'escolher' | 'correr' | 'resultado' | 'fim';
+  escolhas: Record<string, Entry>;
+  /** quem ficou com um personagem sorteado (não escolheu a tempo) */
+  sorteados: string[];
+  prontos: string[];
+  recusas: Record<string, { fr: FranchiseKey; nome: string }>;
+  /** nº da cor de cada um (não muda durante o jogo) */
+  cores: Record<string, number>;
+  corrida: number;
+  pista: PistaCfg | null;
+  comprimento: number;
+  /** quem corre esta corrida: quem estava no ar na largada; e com quem (trocar depois só vale na próxima) */
+  pilotos: string[];
+  corredores: Record<string, Entry>;
+  /** a largada (ms, relógio do host; no futuro durante a contagem) */
+  inicio: number;
+  /** o menor tempo que dá pra acreditar (ms) */
+  minimo: number;
+  /** quando a corrida acaba de qualquer jeito, e quando ela fecha porque alguém já chegou (0 = ninguém chegou) */
+  limite: number;
+  prazo: number;
+  /** id -> ms desde a largada */
+  chegadas: Record<string, number>;
+  /** a classificação (no resultado) */
+  classificacao: PilChegada[];
+  historico: { corrida: number; podio: { nome: string; e: Entry; ms: number }[] }[];
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame | FrankGame | TunadoGame | CorridaGame | PilotosGame;
 
 export interface RoomState {
   code: string;
@@ -971,7 +1081,19 @@ export type Action =
   /** Tunado: o personagem que combina com o texto do trabalho `chave` */
   | { type: 'tunEscolher'; id: string; jogo: number; chave: string; fr: FranchiseKey; nome: string }
   /** Tunado: mandei (de novo) o desenho do trabalho `chave` (a imagem fica com o runtime do host) */
-  | { type: 'tunDesenho'; id: string; jogo: number; chave: string };
+  | { type: 'tunDesenho'; id: string; jogo: number; chave: string }
+  /** Corrida de bolinhas: marquei (ou desmarquei) um personagem */
+  | { type: 'corEscolher'; id: string; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
+  /** Corrida de bolinhas: terminei de escolher (ou voltei a mexer) */
+  | { type: 'corPronto'; id: string; jogo: number; pronto: boolean }
+  /** Corrida de bolinhas: o meu palpite (1º, 2º e 3º, índices das bolinhas) */
+  | { type: 'corPalpite'; id: string; jogo: number; corrida: number; palpite: number[] }
+  /** Pilote a bolinha: o meu personagem (`nome` '' = nenhum) */
+  | { type: 'pilEscolher'; id: string; jogo: number; fr: FranchiseKey; nome: string }
+  /** Pilote a bolinha: terminei de escolher (ou voltei a mexer) */
+  | { type: 'pilPronto'; id: string; jogo: number; pronto: boolean }
+  /** Pilote a bolinha: cheguei (ms desde a largada, medidos no meu aparelho) */
+  | { type: 'pilChegou'; id: string; jogo: number; corrida: number; ms: number };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -982,6 +1104,8 @@ export interface Ctx {
   labels?: Record<string, string>;
   /** catálogos que o host já carregou, por franquia (filtro por franquia); sem a franquia = ainda não carregou */
   catalogos?: Record<string, Catalogo | null | undefined>;
+  /** Pilote a bolinha: até onde cada um andou na corrida da vez (metros), das posições que passaram pelo host */
+  progressos?: Record<string, number>;
   /** Adivinha: catálogos e emojis que o host já carregou, por franquia */
   adivinha?: {
     catalogos: Record<string, Catalogo | null | undefined>;
@@ -1635,6 +1759,72 @@ export interface TunadoView {
   placar: { id: string; nome: string; pontos: number }[];
 }
 
+/** A Corrida de bolinhas vista por um jogador: a semente da corrida só depois da largada; o resultado, só no fim dela. */
+export interface CorridaView {
+  mode: 'corrida';
+  /** VERSAO_BOLINHAS do host: aparelho com outra veria outra corrida */
+  versao: number;
+  jogo: number;
+  frs: FranchiseKey[];
+  x: number;
+  /** o x da configuração era maior, mas não cabe com essa quantidade de gente */
+  reduzido: boolean;
+  corridas: number;
+  corrida: number;
+  passo: CorridaGame['passo'];
+  /** escolhendo: quem terminou e quantos cada um marcou; os meus, com a escolha que não valeu */
+  prontos: string[];
+  contagem: { id: string; n: number }[];
+  minhas: { fr: FranchiseKey; nome: string }[];
+  recusa: { fr: FranchiseKey; nome: string } | null;
+  /** `donos`: apelidos de quem escolheu (vazio = convidado) */
+  bolinhas: { e: Entry; donos: string[]; minha: boolean }[];
+  pista: PistaCfg | null;
+  semente: number | null;
+  /** ms desde a largada quando o host mandou esta visão (negativo = na contagem) */
+  decorrido: number;
+  /** ms que faltavam no relógio do palpite */
+  restante: number;
+  relogio: boolean;
+  /** ids de quem já deu o palpite */
+  palpitaram: string[];
+  meuPalpite: CorPalpite | null;
+  resultado: ResultadoCorrida | null;
+  /** os palpites de todos, com os pontos (só com o resultado) */
+  palpites: { id: string; nome: string; palpite: CorPalpite; pontos: number }[] | null;
+  historico: CorridaGame['historico'];
+  placar: { id: string; nome: string; pontos: number }[];
+}
+
+/** O Pilote a bolinha visto por um jogador (as posições chegam à parte, em 'pilPosicoes'). */
+export interface PilotosView {
+  mode: 'pilotos';
+  versao: number;
+  jogo: number;
+  frs: FranchiseKey[];
+  corridas: number;
+  corrida: number;
+  passo: PilotosGame['passo'];
+  batem: boolean;
+  prontos: string[];
+  /** o meu personagem (null = ainda não escolhi), e se foi sorteado */
+  meu: Entry | null;
+  sorteado: boolean;
+  recusa: { fr: FranchiseKey; nome: string } | null;
+  /** quem corre a corrida da vez; `ms` de quem já chegou */
+  pilotos: { id: string; nome: string; e: Entry; cor: string; ms: number | null }[];
+  pista: PistaCfg | null;
+  comprimento: number;
+  decorrido: number;
+  /** ms que faltavam pra corrida fechar; `fechando`: alguém já chegou e o relógio está correndo */
+  restante: number;
+  fechando: boolean;
+  /** só no resultado e no fim, na ordem de chegada */
+  resultado: (PilChegada & { nome: string; e: Entry; cor: string })[] | null;
+  historico: PilotosGame['historico'];
+  placar: { id: string; nome: string; pontos: number }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -1650,7 +1840,9 @@ export type GameView =
   | GaleraView
   | TimesView
   | FrankView
-  | TunadoView;
+  | TunadoView
+  | CorridaView
+  | PilotosView;
 
 export interface RoomView {
   code: string;
@@ -1717,6 +1909,15 @@ export type ClientMsg =
   | { t: 'tunTexto'; jogo: number; rodada: number; texto: string }
   | { t: 'tunEscolher'; jogo: number; chave: string; fr: FranchiseKey; nome: string }
   | { t: 'tunDesenho'; jogo: number; chave: string; data: string }
+  /** Corrida de bolinhas */
+  | { t: 'corEscolher'; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
+  | { t: 'corPronto'; jogo: number; pronto: boolean }
+  | { t: 'corPalpite'; jogo: number; corrida: number; palpite: number[] }
+  /** Pilote a bolinha (`pilPos`: onde a minha bolinha está, umas 15 vezes por segundo; não passa pelo estado da sala) */
+  | { t: 'pilEscolher'; jogo: number; fr: FranchiseKey; nome: string }
+  | { t: 'pilPronto'; jogo: number; pronto: boolean }
+  | { t: 'pilPos'; jogo: number; corrida: number; e: EstadoBolinha }
+  | { t: 'pilChegou'; jogo: number; corrida: number; ms: number }
   | { t: 'leave' }
   | { t: 'ping' };
 
@@ -1741,7 +1942,10 @@ export type HostMsg =
   | { t: 'ops'; canal: string; ops: OpQuadro[]; tudo?: boolean }
   /** Monstro em partes: a imagem do monstro montado de uma rodada (exportada pelo host), pela chave da rodada */
   | { t: 'montado'; chave: string; data: string }
+  /** Pilote a bolinha: onde está cada bolinha da corrida (id e o estado), repassado umas 15 vezes por segundo */
+  | { t: 'pilPosicoes'; jogo: number; corrida: number; lista: PosicaoRede[] }
   | { t: 'ping' };
+export type PosicaoRede = [string, ...EstadoBolinha];
 
 // ---------- transporte ----------
 /** Uma conexão entre o host e um jogador. */
