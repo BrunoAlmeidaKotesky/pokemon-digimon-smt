@@ -114,6 +114,17 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
         return isNat(x.jogo) && isBool(x.pronto) ? { t: 'frkPronto', jogo: x.jogo, pronto: x.pronto } : null;
       case 'frkDesenho':
         return isNat(x.jogo) && isDataImg(x.data) ? { t: 'frkDesenho', jogo: x.jogo, data: x.data } : null;
+      // Tunado (o host confere de novo: jogo, fase, de quem é o trabalho, a franquia e se o personagem existe na lista dele)
+      case 'tunTema':
+        return isNat(x.jogo) && isStr(x.titulo, MAX_CHUTE * 2) && isStr(x.pedido, MAX_CHUTE * 2) && (x.fr === null || isStr(x.fr, MAX_ID))
+          ? { t: 'tunTema', jogo: x.jogo, titulo: x.titulo, pedido: x.pedido, fr: x.fr } : null;
+      case 'tunTexto':
+        return isNat(x.jogo) && isNat(x.rodada) && isStr(x.texto, MAX_CHUTE * 2) ? { t: 'tunTexto', jogo: x.jogo, rodada: x.rodada, texto: x.texto } : null;
+      case 'tunEscolher':
+        return isNat(x.jogo) && isStr(x.chave, 8) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE)
+          ? { t: 'tunEscolher', jogo: x.jogo, chave: x.chave, fr: x.fr, nome: x.nome } : null;
+      case 'tunDesenho':
+        return isNat(x.jogo) && isStr(x.chave, 8) && isDataImg(x.data) ? { t: 'tunDesenho', jogo: x.jogo, chave: x.chave, data: x.data } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -191,7 +202,10 @@ function isCfg(c: unknown): boolean {
     (c.times === undefined || (isRec(c.times) && isArr(c.times.frs, isText) && isArr(c.times.papeis, isText) && isNat(c.times.tempo) && filtrosOk(c.times))) &&
     // host de versão anterior ao Frankenstein não manda `frank`
     (c.frank === undefined || (isRec(c.frank) && isArr(c.frank.frs, isText) && isArr(c.frank.atributos, isText) && isNat(c.frank.x) &&
-      isNat(c.frank.tempo) && isNat(c.frank.tempoDesenho) && filtrosOk(c.frank)));
+      isNat(c.frank.tempo) && isNat(c.frank.tempoDesenho) && filtrosOk(c.frank))) &&
+    // host de versão anterior ao Tunado não manda `tunado`
+    (c.tunado === undefined || (isRec(c.tunado) && isArr(c.tunado.frs, isText) && isNat(c.tunado.voltas) && isNat(c.tunado.tempoTema) &&
+      isNat(c.tunado.tempoTexto) && isNat(c.tunado.tempoEscolher) && isNat(c.tunado.tempoDesenho) && filtrosOk(c.tunado)));
 }
 
 /** Pedido de mudança nas franquias customizadas (o host ainda confere tudo de novo ao aplicar). */
@@ -242,6 +256,25 @@ export const isDueloVisto = (d: unknown, ficha: (f: unknown) => boolean = isFich
 };
 /** Uma criatura do Frankenstein na tela: a ficha e a chave do desenho (null = sem desenho). */
 const isFrkFicha = (f: unknown): boolean => isFicha(f) && isRec(f) && (f.desenho === null || isStr(f.desenho, 8));
+/** Tunado: um trabalho na tela (texto, personagem, a chave do desenho e, depois da votação, os créditos) e o tema. */
+const isTunFicha = (f: unknown): boolean => isRec(f) && isStr(f.chave, 8) && isText(f.texto) && isEntry(f.personagem) &&
+  (f.desenho === null || isStr(f.desenho, 8)) && isBool(f.meu) &&
+  (f.creditos === null || (isRec(f.creditos) && isText(f.creditos.texto) && textoOuNada(f.creditos.personagem) && textoOuNada(f.creditos.desenho)));
+const textoOuNada = (x: unknown): boolean => x === null || isText(x);
+const isTunTema = (t: unknown): boolean => t === null || (isRec(t) && isText(t.titulo) && isText(t.pedido) && textoOuNada(t.fr) && isBool(t.sorteado));
+/** Tunado: a votação e o resultado (os índices apontam pros itens). */
+function isTunVotacao(x: unknown): boolean {
+  if (!isRec(x) || !isNat(x.seq) || !isArr(x.itens, isTunFicha) || !isNat(x.podem) || !isNat(x.votaram)) return false;
+  const n = (x.itens as unknown[]).length;
+  const idx = (i: unknown) => isNat(i) && i < n;
+  const r = x.resultado;
+  return (x.mine === null || idx(x.mine)) &&
+    (r === null || (isRec(r) && (r.w === null || idx(r.w)) && ['votos', 'empate', 'unico', 'nenhum'].includes(r.como as string) &&
+      isArr(r.votos, isNat) && (r.votos as unknown[]).length === n &&
+      (r.quem === null || (isArr(r.quem, q => isArr(q, isText)) && (r.quem as unknown[]).length === n)) &&
+      (r.giro === null || (isRec(r.giro) && isNat(r.giro.id) && isArr(r.giro.among, idx) && (r.giro.among as unknown[]).length > 0 &&
+        isNat(r.giro.start) && isNat(r.giro.total) && isNum(r.giro.age)))));
+}
 /** A chave do mata-mata na tela (só os nomes). */
 const isChaveVista = (c: unknown): boolean => isArr(c, e => isRec(e) && isText(e.titulo) && (e.folga === null || isText(e.folga)) &&
   isArr(e.duelos, x => isRec(x) && isText(x.a) && isText(x.b) && (x.w === null || ladoOk(x.w)) && isBool(x.wo)));
@@ -308,6 +341,20 @@ function isGame(g: unknown): boolean {
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos)) &&
         (g.passo !== 'duelo' || g.duelo !== null);
     }
+    case 'tunado':
+      return isNat(g.jogo) && isArr(g.frs, isText) &&
+        ['tema', 'texto', 'escolher', 'desenhar', 'votar', 'resultado', 'fim'].includes(g.passo as string) && isBool(g.final) &&
+        isNat(g.rodada) && isNat(g.total) && isNum(g.restante) && isBool(g.relogio) && isBool(g.encerrando) &&
+        isRec(g.dono) && isText(g.dono.id) && isText(g.dono.nome) && isTunTema(g.tema) && isArr(g.jogam, isText) && isArr(g.prontos, isText) &&
+        textoOuNada(g.meuTexto) &&
+        isArr(g.minhas, m => isRec(m) && isStr(m.chave, 8) && isText(m.texto) && isEntryOrNull(m.personagem) && (m.desenho === null || isStr(m.desenho, 8)) &&
+          // desenhando, a tela usa o personagem direto
+          (g.passo !== 'desenhar' || m.personagem !== null)) &&
+        (g.recusa === null || (isRec(g.recusa) && isText(g.recusa.fr) && isText(g.recusa.nome))) &&
+        (g.votacao === null ? g.passo !== 'votar' && g.passo !== 'resultado' : isTunVotacao(g.votacao)) &&
+        (g.campea === null || isTunFicha(g.campea)) &&
+        (g.galeria === null || isArr(g.galeria, r => isRec(r) && isText(r.dono) && isTunTema(r.tema) && textoOuNada(r.vencedor) && isArr(r.pecas, isTunFicha))) &&
+        isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos));
     case 'adivinha':
       return isText(g.grupo) && ['classico', 'imagem', 'blur', 'emoji'].includes(g.submodo as string) && isNat(g.rodadas) &&
         isNat(g.tempo) && isNat(g.rodada) && ['chute', 'resultado', 'fim'].includes(g.passo as string) &&

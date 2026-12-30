@@ -25,7 +25,11 @@ export function Players({ v }: { v: RoomView }) {
   const frk = v.game?.mode === 'frank' ? v.game : null;
   const frkFase = frk?.passo === 'montar' || frk?.passo === 'desenhar' ? frk : null;
   const frkFim = frk?.passo === 'fim' ? frk : null;
-  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam ?? timFim ?? frkFim)?.placar.find(p => p.id === id)?.pontos ?? 0;
+  // Tunado: em cada fase, quem já fez a sua parte; os pontos aparecem sempre (os créditos saem a cada resultado)
+  const tun = v.game?.mode === 'tunado' ? v.game : null;
+  const tunFase = tun && tun.passo !== 'tema' && tun.passo !== 'resultado' && tun.passo !== 'fim' ? tun : null;
+  const tunFazendo = { texto: ['✓ escreveu', 'escrevendo…'], escolher: ['✓ escolheu', 'escolhendo…'], desenhar: ['✓ enviou', 'desenhando…'], votar: ['✓ votou', 'votando…'] } as const;
+  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam ?? timFim ?? frkFim ?? tun)?.placar.find(p => p.id === id)?.pontos ?? 0;
   // Camiseta: nas fases de criar, quem já terminou (quem entrou no meio da rodada não tem marca)
   const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'perguntar' || cam.passo === 'responder' || cam.passo === 'montar') ? cam : null;
   const camFazendo = { desenhar: 'desenhando…', perguntar: 'perguntando…', responder: 'respondendo…', montar: 'montando…' } as const;
@@ -40,7 +44,7 @@ export function Players({ v }: { v: RoomView }) {
           {!p.online && <span className="tag off">fora do ar</span>}
           {voting && <span className="tag vt">{p.voted ? '✓ votou' : 'votando…'}</span>}
           {draft && estado(p.id) && <span className={'tag dr ' + estado(p.id)}>{estado(p.id) === 'pronto' ? '✓ pronto' : estado(p.id) === 'pulado' ? 'fora da rodada' : 'escolhendo…'}</span>}
-          {(adv || bat || des || av || cam || timFim || frkFim) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {(adv || bat || des || av || cam || timFim || frkFim || tun) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
           {/* Batizado: só quem já mandou o nome (nos duelos, nada: diria quem são os autores) */}
           {av && av.passo === 'desenhar' && av.desenhista === p.id && <span className="tag vez">desenhando</span>}
           {av && av.passo === 'desenhar' && av.acertos.some(a => a.id === p.id) && <span className="tag dr pronto">✓ acertou</span>}
@@ -64,6 +68,10 @@ export function Players({ v }: { v: RoomView }) {
                   : (frkFase.prontos.includes(p.id) ? '✓ enviou' : 'desenhando…')}
               </span>
             : <span className="tag">assistindo</span>)}
+          {tun && !tun.final && tun.passo !== 'fim' && tun.dono.id === p.id && <span className="tag vez">{tun.passo === 'tema' ? 'criando o tema' : 'dono do tema'}</span>}
+          {tunFase && (tunFase.jogam.includes(p.id)
+            ? <span className={'tag dr ' + (tunFase.prontos.includes(p.id) ? 'pronto' : '')}>{tunFazendo[tunFase.passo as keyof typeof tunFazendo][tunFase.prontos.includes(p.id) ? 0 : 1]}</span>
+            : p.online && <span className="tag">assistindo</span>)}
           {gal && <span className={'tag dr ' + (gal.prontos.includes(p.id) ? 'pronto' : '')}>{gal.prontos.includes(p.id) ? '✓ pronto' : `escolhendo… ${marcou(p.id)}`}</span>}
           {adv?.passo === 'chute' && adv.vez === p.id && <span className="tag vez">na vez</span>}
           {isHost && !p.host && (

@@ -291,20 +291,31 @@ export function temTinta(img: Raster, minimo = 6): boolean {
   return false;
 }
 
+/** true se sobrou algum traço numa camada transparente (qualquer cor, até branco). */
+export function temPixel(img: Raster, minimo = 2): boolean {
+  const { data } = img;
+  let n = 0;
+  for (let k = 3; k < data.length; k += 4) if (data[k]! > 8 && ++n >= minimo) return true;
+  return false;
+}
+
 // ---------- exportação ----------
 
 /**
  * Imagem do desenho em LADO_EXPORTADO×LADO_EXPORTADO com fundo branco, como data URL: webp, baixando a qualidade até
  * caber em LIMITE_EXPORTADO; se o navegador não gera webp, png e, se não couber, jpeg. Sem `origem`, a folha em branco.
+ * `transparente` (desenho por cima de uma imagem): sem o papel; no lugar do jpeg, png com o lado menor.
  */
-export function exportarImagem(origem: HTMLCanvasElement | null, lado = LADO_EXPORTADO, limite = LIMITE_EXPORTADO): string {
+export function exportarImagem(origem: HTMLCanvasElement | null, transparente = false, lado = LADO_EXPORTADO, limite = LIMITE_EXPORTADO): string {
   const tela = document.createElement('canvas');
   tela.width = lado;
   tela.height = lado;
   const ctx = tela.getContext('2d');
   if (!ctx) return '';
-  ctx.fillStyle = PAPEL;
-  ctx.fillRect(0, 0, lado, lado);
+  if (!transparente) {
+    ctx.fillStyle = PAPEL;
+    ctx.fillRect(0, 0, lado, lado);
+  }
   if (origem) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -318,6 +329,7 @@ export function exportarImagem(origem: HTMLCanvasElement | null, lado = LADO_EXP
   if (!webp) {
     url = tela.toDataURL('image/png');
     if (url.length <= limite) return url;
+    if (transparente) return lado > 128 ? exportarImagem(origem, true, Math.round(lado * 0.8), limite) : url;
   }
   const tipo = webp ? 'image/webp' : 'image/jpeg';
   for (const q of webp ? qualidades.slice(1) : qualidades) {

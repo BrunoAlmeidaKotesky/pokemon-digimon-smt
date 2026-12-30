@@ -9,8 +9,6 @@ import { FRK_ATRIBUTOS, FRK_TEMPOS, FRK_TEMPOS_DESENHO, FRK_X, MAX_NOME_CRIATURA
 import { CHAVE_PONTOS } from '../../online/chave';
 import { arte, useArtes } from '../../online/artes';
 import { frColor, label } from '../../state/app';
-import { resolveImg } from '../../customs/store';
-import { resolve } from '../../sources/resolve';
 import { comFiltros } from '../../filtros/listas';
 import { FiltroFranquias, resumoDoFiltro } from '../../components/FiltroFranquias';
 import { FranchiseToggle, Segmented, Switch } from '../../components/Controls';
@@ -18,6 +16,7 @@ import { Card } from '../../components/Card';
 import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { useAgora } from '../adivinha/relogio';
 import { useSpinAnim } from './useSpinAnim';
+import { useImagem } from './useImagem';
 import { EditorItens } from './EditorItens';
 import { Mesa, Referencia } from './Referencia';
 import { AvisoEnvio, BotaoEnvio } from './Envio';
@@ -257,21 +256,6 @@ function NomeCriatura({ meu, jogo, pronto }: { meu: NonNullable<FrankView['meu']
       <small className="mute">Valendo: <b id="onFrkNomeValendo">{meu.nome || meu.padrao}</b>. Nos duelos ninguém sabe de quem é cada criatura: os donos aparecem no fim.</small>
     </form>
   );
-}
-
-/** A imagem do personagem (Digimon vem sem imagem na lista: busca o detalhe). */
-function useImagem(e: Entry): string {
-  const [achou, setAchou] = useState('');
-  const { name, img, href } = e;
-  // cada visão chega como objeto novo: depende do conteúdo, senão buscaria de novo a cada ação da sala
-  useEffect(() => {
-    if (img || !href) return;
-    let vivo = true;
-    void resolve({ name, img, href }).then(x => { if (vivo) setAchou(x.img); });
-    return () => { vivo = false; };
-  }, [name, img, href]);
-  const src = img || achou;
-  return src ? resolveImg(src) : '';
 }
 
 /** Uma parte da criatura do lado do quadro: o atributo, a carta pequena do personagem (amplia no clique) e o nome. */

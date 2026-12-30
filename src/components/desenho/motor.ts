@@ -6,7 +6,8 @@ import { ActiveSelection, Canvas, Ellipse, FabricImage, FabricObject, IText, Pat
 import { EraserBrush, type ErasingEvent } from '@erase2d/fabric';
 import { PROPS_EXTRAS, PincelQuadro, TracoQuadro, instalarRecorte } from './tracos';
 import { folga, misturaDoPincel, type DadosTraco, type TipoPincel } from './pinceis';
-import { LADO, PAPEL, camadaDoBalde, exportarImagem, paraHex, paraRgb, quaseBranca, temTinta, type Retangulo } from './pincel';
+import { carregarFundo, lugarDoFundo, pintarFundo, type ImagemFundo } from './fundo';
+import { LADO, PAPEL, camadaDoBalde, exportarImagem, paraHex, paraRgb, quaseBranca, temPixel, temTinta, type Retangulo } from './pincel';
 import type { AreaQuadro, DivisaoQuadro, EstadoMotor, Ferramenta, OpQuadro, Preenchimento, TipoForma } from './tipos';
 
 type Json = Record<string, unknown>;
@@ -34,6 +35,8 @@ export interface OpcoesMotor {
   area: AreaQuadro | null;
   divisoes: DivisaoQuadro[];
   somenteVer: boolean;
+  /** imagem embaixo do desenho (null = ainda não chegou); undefined = quadro comum, só o papel */
+  fundo?: string | null;
   aoMudar(): void;
   aoOperar(op: OpQuadro): void;
   aoEstado(e: EstadoMotor): void;
@@ -41,6 +44,10 @@ export interface OpcoesMotor {
   aoPegarCor(cor: string, fim: boolean): void;
   /** o motor pediu outra ferramenta (Ctrl+A vai pra seleção) */
   aoFerramenta(f: Ferramenta): void;
+  /** a imagem do fundo não carregou nem sem CORS */
+  aoFalharFundo(): void;
+  /** recado curto pra quem desenha (ferramenta que não deu pra usar ali) */
+  aoAvisar(texto: string): void;
 }
 
 const MAX_HISTORICO = 200;
@@ -54,6 +61,8 @@ const ESCALA_BALDE = 2;
 /** tipos de objeto aceitos de fora (aplicar) */
 const TIPOS_OK = new Set(['tracoquadro', 'rect', 'ellipse', 'triangle', 'line', 'path', 'itext', 'text', 'textbox', 'image', 'clipping', 'group', 'circle', 'polygon', 'polyline']);
 const AZUL = 'rgba(41,121,255,.95)';
+const AVISO_BALDE = 'Nesta imagem, o balde só pinta dentro de um contorno fechado.';
+const AVISO_COR = 'Esta imagem não deixa ler a cor: pegue de um traço ou da paleta.';
 
 const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -102,7 +111,10 @@ function prepararFabric(): void {
 
 /** Canvas do Fabric com a folha branca só no quadrado da folha (fora dela aparece a mesa, o fundo do CSS). */
 class Tela extends Canvas {
+  /** desenho por cima de uma imagem: nada de papel aqui (ele e a imagem ficam no canvas de trás) */
+  transparente = false;
   override _renderBackground(ctx: CanvasRenderingContext2D): void {
+    if (this.transparente) return;
     const v = this.viewportTransform;
     ctx.save();
     ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5]);
@@ -136,6 +148,11 @@ export class Motor {
   private readonly host: HTMLElement;
   private readonly elCanvas: HTMLCanvasElement;
   private readonly sobre: HTMLCanvasElement;
+  /** atrás do Fabric: o papel e a imagem do fundo (só existe com fundo) */
+  private tras: HTMLCanvasElement | null = null;
+  private trasVelho = false;
+  private urlFundo: string | null | undefined = undefined;
+  private fundo: ImagemFundo | null = null;
   private readonly pincel: PincelQuadro;
   private readonly borracha: EraserBrush;
   private readonly op: OpcoesMotor;
@@ -266,7 +283,9 @@ export class Motor {
       this.op.aoMudar();
     });
     c.on('after:render', o => {
-      if (o.ctx === c.getContext()) this.desenharSobre();
+      if (o.ctx !== c.getContext()) return;
+      if (this.trasVelho) this.desenharTras();
+      this.desenharSobre();
     });
 
     host.addEventListener('pointerdown', this.aoApertarCaptura, true);
@@ -281,6 +300,7 @@ export class Motor {
     this.area = this.converterArea(op.area);
     this.ajustar();
     this.aplicarModo();
+    this.definirFundo(op.fundo);
   }
 
   // ---------- configuração (vinda da interface) ----------
@@ -296,6 +316,41 @@ export class Motor {
     if (igual(nova, this.area)) return;
     this.area = nova;
     this.ajustar();
+  }
+
+  /**
+   * Imagem embaixo do desenho; os traços ficam como estão. null: ainda sem imagem, mas já no modo de camada (a
+   * exportação sai transparente); undefined: quadro comum.
+   */
+  definirFundo(url: string | null | undefined): void {
+    if (url === this.urlFundo || this.destruido) return;
+    this.urlFundo = url;
+    this.fundo = null;
+    const camada = url !== undefined;
+    this.canvas.transparente = camada;
+    this.host.toggleAttribute('data-fundo', camada);
+    if (camada && !this.tras) {
+      this.tras = document.createElement('canvas');
+      this.tras.className = 'qd-tras';
+      this.tras.setAttribute('aria-hidden', 'true');
+      this.host.prepend(this.tras);
+    } else if (!camada) {
+      this.tras?.remove();
+      this.tras = null;
+    }
+    this.dimensionarTras();
+    this.versao++;
+    this.canvas.requestRenderAll();
+    if (!url) return;
+    void carregarFundo(url).then(f => {
+      if (this.destruido || this.urlFundo !== url) return;
+      if (!f) {
+        this.op.aoFalharFundo();
+        return;
+      }
+      this.fundo = f;
+      this.desenharTras();
+    });
   }
 
   private converterArea(a: AreaQuadro | null): Retangulo | null {
@@ -391,6 +446,7 @@ export class Motor {
     ef.canvas.height = lado * r;
     ef.setTransform(r, 0, 0, r, 0, 0);
     this.dimensionarSobre();
+    this.dimensionarTras();
     this.tx *= k;
     this.ty *= k;
     this.aplicarVista();
@@ -413,13 +469,14 @@ export class Motor {
     void this.canvas.dispose().catch(() => undefined);
     this.elCanvas.remove();
     this.sobre.remove();
+    this.tras?.remove();
   }
 
   // ---------- API do handle ----------
 
   exportar(): string {
     this.finalizarTudo();
-    return exportarImagem(this.renderizarFolha(1));
+    return exportarImagem(this.renderizarFolha(1), this.canvas.transparente);
   }
 
   /**
@@ -444,7 +501,7 @@ export class Motor {
           const r = area ?? { x: 0, y: 0, w: LADO, h: LADO };
           const x = Math.floor(r.x * esc), y = Math.floor(r.y * esc);
           const img = ctx.getImageData(x, y, Math.max(1, Math.ceil(r.w * esc)), Math.max(1, Math.ceil(r.h * esc)));
-          valor = !temTinta(img, 2);
+          valor = this.canvas.transparente ? !temPixel(img) : !temTinta(img, 2);
         }
       }
     }
@@ -749,6 +806,7 @@ export class Motor {
       this.ty = limitar(this.ty, this.lado - tam - MARGEM_VISTA, MARGEM_VISTA);
     }
     this.canvas.setViewportTransform([s, 0, 0, s, this.tx, this.ty]);
+    this.trasVelho = true;
     this.atualizarCursor();
     this.atualizarToque();
     this.canvas.requestRenderAll();
@@ -786,6 +844,27 @@ export class Motor {
     this.sobre.width = Math.round(this.lado * d);
     this.sobre.height = Math.round(this.lado * d);
     this.desenharSobre();
+  }
+
+  private dimensionarTras(): void {
+    if (!this.tras) return;
+    const d = window.devicePixelRatio || 1;
+    this.tras.width = Math.round(this.lado * d);
+    this.tras.height = Math.round(this.lado * d);
+    this.desenharTras();
+  }
+
+  /** O papel e a imagem do fundo, com a mesma vista do Fabric (só redesenha quando a vista ou a imagem muda). */
+  private desenharTras(): void {
+    this.trasVelho = false;
+    const ctx = this.tras?.getContext('2d');
+    if (!this.tras || !ctx) return;
+    const d = this.tras.width / this.lado || 1;
+    const s = this.escala();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.tras.width, this.tras.height);
+    ctx.setTransform(d * s, 0, 0, d * s, d * this.tx, d * this.ty);
+    pintarFundo(ctx, this.fundo?.img ?? null);
   }
 
   /** Por cima da folha (fora dos pixels do desenho): borda da folha, véu fora da área do jogador e as divisões. */
@@ -1095,8 +1174,22 @@ export class Motor {
     const a = this.amostraCor;
     if (!a) return;
     a.clearRect(0, 0, 1, 1);
+    const p = this.canvas.transparente ? { x: (vp.x - this.tx) / this.escala(), y: (vp.y - this.ty) / this.escala() } : null;
+    if (p && dentro(p, { x: 0, y: 0, w: LADO, h: LADO })) {
+      // o que está atrás dos traços: a imagem, se der pra ler; fora dela, o papel
+      const f = this.fundo;
+      const naImagem = !!f && dentro(p, lugarDoFundo(f.img.naturalWidth, f.img.naturalHeight));
+      if (this.tras && (!f || f.legivel)) {
+        const k = this.tras.width / el.width;
+        a.drawImage(this.tras, Math.floor(x * k), Math.floor(y * k), 1, 1, 0, 0, 1, 1);
+      } else if (!naImagem) {
+        a.fillStyle = PAPEL;
+        a.fillRect(0, 0, 1, 1);
+      }
+    }
     a.drawImage(el, x, y, 1, 1, 0, 0, 1, 1);
     const px = a.getImageData(0, 0, 1, 1).data;
+    if (fim && p && px[3]! < 128 && dentro(p, { x: 0, y: 0, w: LADO, h: LADO })) this.op.aoAvisar(AVISO_COR);
     // fora da folha (a mesa, transparente) não tem cor
     this.op.aoPegarCor(px[3]! < 128 ? '' : paraHex(px[0]!, px[1]!, px[2]!), fim);
   }
@@ -1210,10 +1303,31 @@ export class Motor {
       const tela = this.renderizarFolha(esc);
       const ctx = tela.getContext('2d');
       if (!ctx) return;
+      const px = Math.floor(p.x * esc), py = Math.floor(p.y * esc);
+      // com fundo, a folha vem só com os traços: põe por baixo o que se vê (a imagem, se der pra ler, e o papel)
+      const legivel = this.fundo?.legivel ?? false;
+      const cego = this.canvas.transparente && !legivel && ctx.getImageData(px, py, 1, 1).data[3]! < 128;
+      if (this.canvas.transparente) {
+        const base = document.createElement('canvas');
+        base.width = tela.width;
+        base.height = tela.height;
+        const b = base.getContext('2d');
+        if (!b) return;
+        b.scale(esc, esc);
+        pintarFundo(b, legivel ? this.fundo!.img : null);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.drawImage(base, 0, 0);
+      }
       const img = ctx.getImageData(0, 0, tela.width, tela.height);
       const lim = area ? { x: area.x * esc, y: area.y * esc, w: area.w * esc, h: area.h * esc } : null;
       const cam = camadaDoBalde(img, p.x * esc, p.y * esc, paraRgb(cor), lim);
       if (!cam) return;
+      // sem enxergar a imagem, tinta que vaza até os quatro lados taparia o personagem inteiro
+      if (cego && cam.x <= 0 && cam.y <= 0 && cam.x + cam.w >= tela.width && cam.y + cam.h >= tela.height) {
+        this.op.aoAvisar(AVISO_BALDE);
+        return;
+      }
       const c = document.createElement('canvas');
       c.width = cam.w;
       c.height = cam.h;
@@ -1557,10 +1671,12 @@ export class Motor {
 
   private temTintaClara(o: FabricObject): boolean {
     if (!o.visible || o.opacity < 0.03) return false;
-    if (o instanceof TracoQuadro) return !quaseBranca(o.cor);
-    if (o instanceof IText) return !!o.text.trim() && !(typeof o.fill === 'string' && quaseBranca(o.fill));
-    if (o instanceof FabricImage) return !o.tinta || !quaseBranca(o.tinta);
-    const tinta = (c: unknown) => !!c && (typeof c !== 'string' || (c !== 'transparent' && !quaseBranca(c)));
+    // por cima de uma imagem, tinta branca aparece
+    const some = (c: string) => !this.canvas.transparente && quaseBranca(c);
+    if (o instanceof TracoQuadro) return !some(o.cor);
+    if (o instanceof IText) return !!o.text.trim() && !(typeof o.fill === 'string' && some(o.fill));
+    if (o instanceof FabricImage) return !o.tinta || !some(o.tinta);
+    const tinta = (c: unknown) => !!c && (typeof c !== 'string' || (c !== 'transparent' && !some(c)));
     return (tinta(o.stroke) && o.strokeWidth > 0) || tinta(o.fill);
   }
 
@@ -1672,7 +1788,7 @@ export class Motor {
     this.confirmarSelecao();
   }
 
-  /** A folha inteira (sem a vista de zoom) num canvas novo, `mult` pixels por unidade. */
+  /** A folha inteira (sem a vista de zoom) num canvas novo, `mult` pixels por unidade; com fundo, só os traços. */
   private renderizarFolha(mult: number): HTMLCanvasElement {
     const c = this.canvas;
     const vpt = c.viewportTransform;

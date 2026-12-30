@@ -1,0 +1,86 @@
+/* Tunado (online): o tema, os campos, a escolha do personagem, o quadro com a imagem embaixo, a votação e as galerias.
+   A janela de escolha é a do Top da galera (galera.css). */
+.wrap:has(#online:not([hidden]) #onTun){max-width:1280px}
+#onTun{--qd-max:max(520px,calc(100vh - 230px))}
+
+.tun-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.tun-etapas{list-style:none;display:flex;flex-wrap:wrap;gap:4px 6px;margin:0;padding:0;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+.tun-etapas li{padding:2px 9px;border:1px solid var(--line);border-radius:999px}
+.tun-etapas li.on{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+
+.tun-tema{--c:var(--gold);display:grid;gap:2px;justify-items:center;text-align:center;padding:10px 16px 12px;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;background:var(--panel)}
+.tun-tema-de,.tun-tema-fr{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.6px;color:var(--mute)}
+.tun-tema-t{font:700 clamp(22px,4vw,32px)/1.15 var(--display);overflow-wrap:anywhere}
+
+.tun-campo{display:grid;gap:6px}
+.tun-campo label,.tun-rotulo{font:600 14px var(--display)}
+#online .tun-campo input{width:100%;font-size:18px;padding:10px 12px}
+.tun-campo small{font-size:13px}
+#online .tun-campo .tun-pedido{font-size:18px}
+
+.tun-andamento{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.tun-andamento p{margin:0;flex:1 1 200px}
+.tun-aviso{margin:0;color:var(--bad);font-weight:600}
+.tun-seg{font:700 20px var(--display);font-variant-numeric:tabular-nums}
+.tun-seg.pouco{color:var(--bad)}
+
+.tun-frase{margin:0;font:700 17px/1.25 var(--display);text-align:center;overflow-wrap:anywhere}
+.tun-ordem{margin:0;font-size:17px;overflow-wrap:anywhere}
+.tun-ordem b{font-family:var(--display)}
+
+/* o personagem com os traços por cima, na mesma posição do quadro (a folha é sempre branca) */
+.tun-arte{position:relative;display:block;width:100%;aspect-ratio:1;background:#fff;border-radius:10px;overflow:hidden}
+.tun-arte .tun-base{position:absolute;inset:0;margin:auto;width:var(--fundo,80%);height:var(--fundo,80%);object-fit:contain}
+.tun-arte .tun-base.sem{display:grid;place-items:center;text-align:center;color:#8a8f98;font:700 16px var(--display);overflow-wrap:anywhere}
+.tun-arte .tun-tracos{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tun-trabalho{position:relative}
+.tun-selo{position:absolute;left:8px;bottom:8px;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--fg);font-size:12px;pointer-events:none}
+
+/* ---------- personagem ---------- */
+.tun-escolhas{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.tun-escolhas>li{display:grid;gap:10px;justify-items:center;align-content:start;flex:1 1 280px;max-width:460px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tun-escolhas .tun-frase{font-size:22px}
+.tun-escolhido{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border:2px solid var(--c);border-radius:10px;background:var(--panel)}
+.tun-janela-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.tun-janela-t .mute{font-weight:400;font-size:.8em}
+
+/* ---------- desenho ---------- */
+/* desenhando, o tema fica numa linha: o quadro precisa da altura */
+#onTun[data-passo=desenhar] .tun-tema{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 12px;padding:6px 14px}
+#onTun[data-passo=desenhar] .tun-tema-t{font-size:19px}
+.tun-cab{gap:6px}
+.tun-lado{display:grid;gap:8px;width:100%;text-align:center}
+.tun-lado .tun-arte{border:2px solid var(--c)}
+.tun-enviar{align-items:center}
+/* tela estreita: o texto já está em cima e o personagem, no quadro */
+@container mesa (max-width:620px){.tun-lado{display:none}}
+
+/* ---------- votação, resultado e galerias ---------- */
+.tun-grade{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+details .tun-grade{margin-top:12px}
+.tun-carta{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px 8px 10px;border:2px solid var(--line);border-radius:12px;background:var(--panel);transition:transform .12s,border-color .12s}
+.tun-carta>.btn{margin-top:auto}
+.tun-carta.mine{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.tun-carta.win{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.tun-carta.lit{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold);transform:translateY(-3px)}
+.tun-carta.picked{animation:pick .3s ease-in-out 3}
+.tun-meu{position:absolute;z-index:1;top:14px;left:14px;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px;pointer-events:none}
+.tun-meu.crown{border-color:var(--gold);font-weight:700}
+.tun-creditos{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:13px}
+.tun-creditos li{display:flex;justify-content:space-between;gap:10px;min-width:0}
+.tun-creditos b{text-align:right;overflow-wrap:anywhere}
+.tun-votos{margin:auto 0 0;font-size:14px;text-align:center;overflow-wrap:anywhere}
+.tun-campeao{display:grid;gap:12px;justify-items:center}
+.tun-campeao h2{margin:0;text-align:center}
+.tun-campeao .tun-frase{font-size:22px}
+.tun-campeao .tun-creditos{min-width:min(280px,100%)}
+.tun-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;max-width:820px}
+.tun-par .tun-arte{border:1px solid var(--line)}
+
+@media (max-width:560px){
+  .tun-grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tun-carta{padding:5px 5px 8px}
+  .tun-frase{font-size:15px}
+  .tun-creditos{font-size:12px}
+  .tun-par{gap:6px}
+}

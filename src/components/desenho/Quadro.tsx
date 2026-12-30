@@ -32,6 +32,14 @@ export interface QuadroProps {
   area?: AreaQuadro | null;
   /** divisões a desenhar por cima (bordas e rótulos das áreas de todos) */
   divisoes?: DivisaoQuadro[];
+  /**
+   * Imagem embaixo do desenho (url), pra desenhar por cima dela. Com a prop, exportar() devolve só os traços, em fundo
+   * transparente; o lugar da imagem na folha é FUNDO_ESCALA (tipos.ts). null = a imagem ainda não chegou (trocar não
+   * mexe nos traços). Sem a prop, quadro comum.
+   */
+  fundo?: string | null;
+  /** a imagem do fundo não carregou de jeito nenhum (o quadro segue só com o papel) */
+  aoFalharFundo?: () => void;
   ref?: Ref<QuadroHandle>;
 }
 
@@ -66,6 +74,8 @@ const TAMANHOS_RAPIDOS = [
 const MAX_RECENTES = 6;
 /** quanto tempo o botão Limpar espera o segundo toque */
 const TEMPO_CONFIRMAR = 3000;
+/** quanto tempo o recado (balde ou conta-gotas que não deu) fica na folha */
+const TEMPO_RECADO = 4000;
 
 const FERRAMENTAS: readonly { id: Ferramenta; nome: string; tecla: string; icone: NomeIcone }[] = [
   { id: 'selecao', nome: 'Seleção', tecla: 'V', icone: 'selecao' },
@@ -216,7 +226,7 @@ function Botao({ nome, icone, onClick, desligado, pressionado, classe, tecla }: 
   );
 }
 
-export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOperacao, autor, area = null, divisoes, ref }: QuadroProps) {
+export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOperacao, autor, area = null, divisoes, fundo, aoFalharFundo, ref }: QuadroProps) {
   const raizRef = useRef<HTMLDivElement>(null);
   const folhaRef = useRef<HTMLDivElement>(null);
   const telaRef = useRef<HTMLDivElement>(null);
@@ -240,6 +250,7 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
   const [estado, setEstado] = useState<EstadoMotor>(ESTADO_INICIAL);
   const [confirmando, setConfirmando] = useState(false);
   const [popover, setPopover] = useState<Popover>(null);
+  const [recado, setRecado] = useState<{ texto: string } | null>(null);
   /** ferramenta de pintar pra onde volta depois do conta-gotas ou de escolher uma cor com a borracha */
   const voltarPara = useRef<Ferramenta>('pincel');
 
@@ -248,7 +259,7 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
   const autorEfetivo = autor || autorLocal;
 
   // o que os callbacks do motor (criados uma vez) precisam ler sempre atualizado (atualizado depois de travar: ver abaixo)
-  const vivo = useRef({ onMudou, onOperacao, ferramenta, corUsada, autor: autorEfetivo, area, divisoes, somenteVer });
+  const vivo = useRef({ onMudou, onOperacao, ferramenta, corUsada, autor: autorEfetivo, area, divisoes, somenteVer, fundo, aoFalharFundo });
 
   const lembrarCor = (c: string) => {
     if (PALETA.some(p => p.cor === c)) return;
@@ -275,6 +286,7 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
           area: v.area ?? null,
           divisoes: v.divisoes ?? [],
           somenteVer: v.somenteVer,
+          fundo: v.fundo,
           aoMudar: () => {
             const f = vivo.current.ferramenta;
             if (f === 'pincel' || f === 'balde' || f === 'forma' || f === 'texto') lembrarRef.current(vivo.current.corUsada);
@@ -288,6 +300,8 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
             if (fim) setFerramenta(voltarPara.current);
           },
           aoFerramenta: setFerramenta,
+          aoFalharFundo: () => vivo.current.aoFalharFundo?.(),
+          aoAvisar: texto => setRecado({ texto }),
         });
         motorRef.current = m;
         obs = new ResizeObserver(() => m?.redimensionar(folha.clientWidth));
@@ -322,7 +336,7 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
   // depois de travar: o traço que estava no meio (o tempo acabou, a vez foi revelada) termina ao travar e sai pelo
   // onOperacao de antes, que a tela tira junto com a trava
   useEffect(() => {
-    vivo.current = { onMudou, onOperacao, ferramenta, corUsada, autor: autorEfetivo, area, divisoes, somenteVer };
+    vivo.current = { onMudou, onOperacao, ferramenta, corUsada, autor: autorEfetivo, area, divisoes, somenteVer, fundo, aoFalharFundo };
   });
   useEffect(() => {
     motor?.definirFerramenta(ferramenta);
@@ -349,6 +363,9 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
   useEffect(() => {
     motor?.definirArea(JSON.parse(areaChave) as AreaQuadro | null);
   }, [motor, areaChave]);
+  useEffect(() => {
+    motor?.definirFundo(fundo);
+  }, [motor, fundo]);
   const divisoesChave = JSON.stringify(divisoes ?? []);
   useEffect(() => {
     motor?.definirDivisoes(JSON.parse(divisoesChave) as DivisaoQuadro[]);
@@ -357,7 +374,7 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
   useImperativeHandle(
     ref,
     () => ({
-      exportar: () => motorRef.current?.exportar() ?? exportarImagem(null),
+      exportar: () => motorRef.current?.exportar() ?? exportarImagem(null, vivo.current.fundo !== undefined),
       vazio: () => motorRef.current?.vazio() ?? true,
       limpar: () => {
         const m = motorRef.current;
@@ -393,6 +410,12 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
     const t = setTimeout(() => setConfirmando(false), TEMPO_CONFIRMAR);
     return () => clearTimeout(t);
   }, [confirmando]);
+
+  useEffect(() => {
+    if (!recado) return;
+    const t = setTimeout(() => setRecado(null), TEMPO_RECADO);
+    return () => clearTimeout(t);
+  }, [recado]);
 
   // menus: fecham ao tocar fora ou com Esc
   useEffect(() => {
@@ -642,6 +665,7 @@ export function Quadro({ id, disabled = false, somenteVer = false, onMudou, onOp
     <div className="qd-folha" ref={folhaRef}>
       <div className="qd-tela" ref={telaRef} role="img" aria-label={somenteVer ? 'Desenho (só olhando)' : disabled ? 'Desenho (travado)' : 'Folha de desenho'} />
       {!motor && <div className="qd-carregando" role="status">{erro ? 'Não deu pra carregar o quadro. Recarregue a página.' : 'carregando o quadro…'}</div>}
+      {recado && <div className="qd-recado" role="status">{recado.texto}</div>}
       <div className="qd-vista" role="toolbar" aria-label="Zoom">
         <Botao nome="Afastar" icone="menos" onClick={() => motor?.zoomPasso(-1)} desligado={!motor || estado.zoom <= 0.2501} tecla="−" />
         <button type="button" className="qd-bt qd-zoom" title="Ajustar à tela (0)" aria-label={`Zoom ${zoomPct}%: ajustar à tela`} disabled={!motor} onClick={() => motor?.ajustar()}>

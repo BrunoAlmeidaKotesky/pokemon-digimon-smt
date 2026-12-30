@@ -26,6 +26,7 @@ import { filtroDaSala, limparFiltrosDaConfig } from './filtros';
 import { CAM_GRACA_MS, PARTIDA_CAM, camCriando, camImagensPara, camSettings, camUltimoDesenho } from './camiseta';
 import { timSettings } from './times';
 import { FRK_GRACA_MS, frkChaveDe, frkImagensPara, frkSettings } from './frank';
+import { tunImagensPara, tunSettings, tunVenceu } from './tunado';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
 
 // ---------- parâmetros da página ----------
@@ -121,7 +122,7 @@ const ctx = () => ({
  * Última configuração do host, mas o voto secreto e a roleta sempre começam desligados. Ao vivo, Telefone e Monstro
  * viraram tipos do Desenho: quem tinha salvo um deles volta pro Desenho com aquele tipo marcado. O filtro por franquia
  * de cada modo volta limpo (configuração antiga não tem). A Camiseta volta nos limites (a de antes das perguntas, com o
- * tempo de "escrever" como o de perguntar). O Time dos sonhos e o Frankenstein voltam nos limites (configuração de
+ * tempo de "escrever" como o de perguntar). O Time dos sonhos, o Frankenstein e o Tunado voltam nos limites (configuração de
  * antes deles: o padrão).
  */
 function loadCfg(): OnlineConfig {
@@ -135,6 +136,7 @@ function loadCfg(): OnlineConfig {
   cfg.camiseta = camSettings(cfg.camiseta);
   cfg.times = timSettings(cfg.times);
   cfg.frank = frkSettings(cfg.frank);
+  cfg.tunado = tunSettings(cfg.tunado);
   return limparFiltrosDaConfig(semRemovidas(cfg));
 }
 /** Franquias que saíram do site (Monster Hunter, 15/12/2026): somem da configuração salva. Nos modos de slots (Duelo,
@@ -424,6 +426,40 @@ function limparFrank() {
   frkMandadas.clear();
 }
 
+// ---------- Tunado: os traços de cada trabalho, pela chave anônima dele ("r1p1"...), a quem precisa ver ----------
+const imagensTun = new Map<string, string>();
+/** a imagem de cada chave já mandada a cada jogador (outra versão do desenho vai de novo; quem volta recebe de novo) */
+const tunMandadas = new Map<string, Map<string, string>>();
+/** O desenho de um jogador: a sala conta; a imagem fica aqui se a sala aceitou (o trabalho é dele e a fase está aberta). */
+function receberTunDesenho(pid: string, jogo: number, chave: string, data: string) {
+  if (!room) return;
+  const antes = room;
+  room = reduce(room, { type: 'tunDesenho', id: pid, jogo, chave }, ctx());
+  if (room === antes) return;
+  imagensTun.set(chave, data);
+  broadcast();
+}
+function mandarImagensTun() {
+  if (!room || room.game?.mode !== 'tunado') return;
+  const sala = room, jogo = room.game.jogo;
+  const mandar = (pid: string, entregar: (lista: { chave: string; data: string }[]) => void) => {
+    const ja = tunMandadas.get(pid) ?? new Map<string, string>();
+    const novas = tunImagensPara(sala, pid).filter(k => imagensTun.has(k) && ja.get(k) !== imagensTun.get(k));
+    if (!novas.length) return;
+    for (const k of novas) ja.set(k, imagensTun.get(k) as string);
+    tunMandadas.set(pid, ja);
+    const lista = novas.map(k => ({ chave: k, data: imagensTun.get(k) as string }));
+    // a mensagem 'desenhos' leva no máximo 32 imagens: com muita gente, vai em lotes
+    for (let i = 0; i < lista.length; i += 30) entregar(lista.slice(i, i + 30));
+  };
+  for (const [pid, link] of links) mandar(pid, lista => send(link, { t: 'desenhos', partida: jogo, lista }));
+  mandar(room.hostId, lista => guardarArtes(jogo, lista));
+}
+function limparTunado() {
+  imagensTun.clear();
+  tunMandadas.clear();
+}
+
 function broadcast() {
   if (!room) return;
   marcarRevelacao();
@@ -432,6 +468,7 @@ function broadcast() {
   mandarImagensTel();
   mandarImagensCam();
   mandarImagensFrk();
+  mandarImagensTun();
   const now = Date.now();
   for (const [pid, link] of links) send(link, { t: 'state', view: viewFor(room, pid, now) });
   online.view = viewFor(room, room.hostId, now);
@@ -503,9 +540,10 @@ function acceptLink(link: Link) {
       // Ao vivo e Monstro: o quadro da vez e os monstros montados; Telefone: as imagens de novo
       mandarQuadrosPraQuemEntra(link, pid);
       telMandadas.delete(pid);
-      // Camiseta e Frankenstein: o aparelho esquece as imagens no 'welcome'; as que ele precisa vão de novo
+      // Camiseta, Frankenstein e Tunado: o aparelho esquece as imagens no 'welcome'; as que ele precisa vão de novo
       camMandadas.delete(pid);
       frkMandadas.delete(pid);
+      tunMandadas.delete(pid);
       dispatch({ type: 'join', id: pid, name });
       return;
     }
@@ -537,6 +575,10 @@ function acceptLink(link: Link) {
     else if (msg.t === 'frkNome') dispatch({ type: 'frkNome', id: pid, jogo: msg.jogo, nome: msg.nome });
     else if (msg.t === 'frkPronto') dispatch({ type: 'frkPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
     else if (msg.t === 'frkDesenho') receberFrkDesenho(pid, msg.jogo, msg.data);
+    else if (msg.t === 'tunTema') dispatch({ type: 'tunTema', id: pid, jogo: msg.jogo, titulo: msg.titulo, pedido: msg.pedido, fr: msg.fr });
+    else if (msg.t === 'tunTexto') dispatch({ type: 'tunTexto', id: pid, jogo: msg.jogo, rodada: msg.rodada, texto: msg.texto });
+    else if (msg.t === 'tunEscolher') dispatch({ type: 'tunEscolher', id: pid, jogo: msg.jogo, chave: msg.chave, fr: msg.fr, nome: msg.nome });
+    else if (msg.t === 'tunDesenho') receberTunDesenho(pid, msg.jogo, msg.chave, msg.data);
     else if (msg.t === 'custom') { if (room.cfg.customEdit) customs.setMine(applyOp(customs.getMine(), msg.op)); }
     else if (msg.t === 'leave') { links.delete(pid); dispatch({ type: 'leave', id: pid }); link.close(); }
   });
@@ -593,6 +635,7 @@ export async function hostRoom(name: string) {
     if (g?.mode === 'camiseta' && camCriando(g.passo) && g.prazo > 0 && Date.now() >= g.prazo + CAM_GRACA_MS) dispatch({ type: 'tempo' });
     if (g?.mode === 'times' && g.passo === 'montar' && g.prazo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'frank' && g.prazo > 0 && ((g.passo === 'montar' && Date.now() >= g.prazo) || (g.passo === 'desenhar' && Date.now() >= g.prazo + FRK_GRACA_MS))) dispatch({ type: 'tempo' });
+    if (g?.mode === 'tunado' && tunVenceu(g, Date.now())) dispatch({ type: 'tempo' });
     // Ao vivo, Telefone e Monstro: sozinhos ou dentro do Desenho
     const sub = jogoAtual();
     if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
@@ -639,20 +682,21 @@ export const host = {
     if (room?.cfg.mode === 'desenho') { artesHost.clear(); pacotes.clear(); limparArtes(); limparDesenhosAoVivo(); }
     if (room?.cfg.mode === 'camiseta') { limparCamiseta(); limparArtes(); }
     if (room?.cfg.mode === 'frank') { limparFrank(); limparArtes(); }
+    if (room?.cfg.mode === 'tunado') { limparTunado(); limparArtes(); }
     if (room && ['aovivo', 'telefone', 'partes'].includes(room.cfg.mode)) limparDesenhosAoVivo();
     dispatch({ type: 'start' });
   },
   lobby: () => {
     dispatch({ type: 'lobby' });
     // o host também: o que ficou do jogo que acabou não vale no próximo
-    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo(); limparCamiseta(); limparFrank();
+    artesHost.clear(); pacotes.clear(); limparDesenhosAoVivo(); limparCamiseta(); limparFrank(); limparTunado();
   },
   close: () => dispatch({ type: 'close' }),
   spin: () => dispatch({ type: 'spin' }),
   next: () => dispatch({ type: 'next' }),
   /**
    * Draft, Top da galera, Time dos sonhos e Frankenstein: segue sem quem ainda não terminou de escolher (no desenho do
-   * Frankenstein, com uns segundos pra mandar); Adivinha: revela o secreto e fecha a rodada
+   * Frankenstein e do Tunado, com uns segundos pra mandar); Tunado: fecha a fase com o que tem; Adivinha: revela o secreto e fecha a rodada
    */
   skip: () => dispatch({ type: 'skip' }),
   kick: (pid: string) => {
@@ -668,7 +712,7 @@ function endHost() {
   setTimeout(() => { ep?.close(); }, 150);
   links.clear(); lastSeen.clear(); tokens.clear();
   artesHost.clear(); pacotes.clear(); limparArtes();
-  limparDesenhosAoVivo(); limparCamiseta(); limparFrank();
+  limparDesenhosAoVivo(); limparCamiseta(); limparFrank(); limparTunado();
   if (hostTimer) clearInterval(hostTimer);
   if (advTimer) clearInterval(advTimer);
   hostTimer = null; advTimer = null; endpoint = null; room = null;
@@ -947,6 +991,26 @@ export const player = {
     if (online.stage === 'host' && room) receberFrkDesenho(room.hostId, jogo, data);
     else clientSend({ t: 'frkDesenho', jogo, data });
   },
+  /** Tunado: sou o dono da vez e defini o tema (`fr` null = qualquer franquia marcada) */
+  tunTema: (jogo: number, titulo: string, pedido: string, fr: string | null) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'tunTema', id: room.hostId, jogo, titulo, pedido, fr });
+    else clientSend({ t: 'tunTema', jogo, titulo, pedido, fr });
+  },
+  /** Tunado: o meu texto pro tema */
+  tunTexto: (jogo: number, rodada: number, texto: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'tunTexto', id: room.hostId, jogo, rodada, texto });
+    else clientSend({ t: 'tunTexto', jogo, rodada, texto });
+  },
+  /** Tunado: o personagem que combina com o texto que recebi */
+  tunEscolher: (jogo: number, chave: string, fr: string, nome: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'tunEscolher', id: room.hostId, jogo, chave, fr, nome });
+    else clientSend({ t: 'tunEscolher', jogo, chave, fr, nome });
+  },
+  /** Tunado: os traços que fiz por cima do personagem (data URL transparente) */
+  tunDesenho: (jogo: number, chave: string, data: string) => {
+    if (online.stage === 'host' && room) receberTunDesenho(room.hostId, jogo, chave, data);
+    else clientSend({ t: 'tunDesenho', jogo, chave, data });
+  },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
@@ -999,6 +1063,12 @@ setOnlineKey(e => {
     const d = g.duelo;
     if (d && !d.resultado && d.possoVotar && (e.key === '1' || e.key === '2')) player.vote(d.seq, +e.key - 1);
     if (d && !d.resultado && (e.key === 'r' || e.key === 'R') && online.stage === 'host' && v?.cfg.roulette) host.spin();
+    return;
+  }
+  // Tunado: 1 a 9 votam na votação; no resto, o teclado é dos campos, da busca e do quadro
+  if (g?.mode === 'tunado') {
+    const n = +e.key;
+    if (g.passo === 'votar' && g.votacao && n >= 1 && n <= g.votacao.itens.length) player.vote(g.votacao.seq, n - 1);
     return;
   }
   // Batizado: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do campo do nome
