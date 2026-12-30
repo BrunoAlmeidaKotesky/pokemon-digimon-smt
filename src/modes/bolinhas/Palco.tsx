@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './palco.css';
 import { CEUS, NOME_CEU, type Ceu, type Corredor, type EstadoBolinha, type PistaCfg } from '../../bolinhas/tipos';
+import { useMesa } from './mesa';
 import { escolherCeu, usarImagem, useMeuCeu, type MeuCeu } from './escolha-ceu';
 import type { Camera, Entrada, MotorTela, Painel } from './motor-tela';
 
@@ -102,7 +103,7 @@ function Palco({ pista, ceu, corredores, inicio, extra, rotulo, children, mapa =
 
 /** O céu deste aparelho: o da sala, um pronto ou uma imagem minha. */
 function MenuCeu() {
-  const { atual, imagem } = useMeuCeu();
+  const { atual, imagem } = useMeuCeu(), { local } = useMesa();
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState('');
   const op = (c: MeuCeu, texto: string) => (
@@ -110,13 +111,13 @@ function MenuCeu() {
   );
   return (
     <div className="bol-ceu">
-      <button type="button" className="bol-b" data-acao="ceu" aria-expanded={aberto} onClick={() => setAberto(!aberto)} title="Trocar o céu só na sua tela">
+      <button type="button" className="bol-b" data-acao="ceu" aria-expanded={aberto} onClick={() => setAberto(!aberto)} title={local ? 'Trocar o céu' : 'Trocar o céu só na sua tela'}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5z" /></svg>Céu
       </button>
       {aberto && (
         <div className="bol-menu">
-          <p>Só muda na sua tela.</p>
-          {op('sala', 'O da sala')}
+          {!local && <p>Só muda na sua tela.</p>}
+          {op('sala', local ? 'O da corrida' : 'O da sala')}
           {CEUS.map(c => op(c, NOME_CEU[c]))}
           {imagem && op('imagem', 'Minha imagem')}
           <label className="bol-arquivo">{imagem ? 'Trocar a imagem…' : 'Usar uma imagem…'}

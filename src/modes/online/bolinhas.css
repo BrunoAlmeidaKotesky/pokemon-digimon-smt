@@ -1,11 +1,11 @@
-/* Modos de bolinhas (online): Corrida de bolinhas e Pilote a bolinha. A cena 3D (.bol-palco) tem o CSS dela em
+/* Modos de bolinhas (sala online e aba Bolinhas): Corrida de bolinhas e Pilote a bolinha. A cena 3D (.bol-palco) tem o CSS dela em
    src/modes/bolinhas; aqui ficam o palpite, os pódios, as listas e a tela durante a corrida. */
-.wrap:has(#online:not([hidden]) :is(#onCor,#onPil)){max-width:1280px}
+.wrap:has(:is(#online,#bolinhas):not([hidden]) :is(#onCor,#onPil)){max-width:1280px}
 .bol-nota{margin:0;font-size:13px}
 
 /* durante a corrida a cena é a tela: o cabeçalho, as abas e o convite saem (voltam no resultado) */
-.wrap:has(#online:not([hidden]) .bol-correndo){max-width:1500px;padding-top:8px;padding-bottom:8px}
-.wrap:has(#online:not([hidden]) .bol-correndo)>:is(header,nav){display:none}
+.wrap:has(:is(#online,#bolinhas):not([hidden]) .bol-correndo){max-width:1500px;padding-top:8px;padding-bottom:8px}
+.wrap:has(:is(#online,#bolinhas):not([hidden]) .bol-correndo)>:is(header,nav){display:none}
 #onRoom:has(.bol-correndo) .room-bar :is(.room-link,#onCopy,#onCopy+.btn:not(#onEnd,#onLeave)){display:none}
 #onRoom:has(.bol-correndo){gap:6px}
 #onRoom:has(.bol-correndo) .bar{margin:0}

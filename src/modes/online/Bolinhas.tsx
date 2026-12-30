@@ -10,6 +10,7 @@ import { frColor, label } from '../../state/app';
 import type { Filtros } from '../../filtros/facetas';
 import { FiltroFranquias } from '../../components/FiltroFranquias';
 import { FranchiseToggle, Segmented, Stepper } from '../../components/Controls';
+import { useMesa } from '../bolinhas/mesa';
 import { nomeLista } from './Play';
 import { PlacarFichas } from './MataMata';
 
@@ -109,15 +110,16 @@ export function Podio({ id, itens }: { id: string; itens: NoPodio[] }) {
 
 /** Quem ganhou o jogo (empate divide a vitória) e o placar. */
 export function FimBolinhas({ placar, me, isHost }: { placar: { id: string; nome: string; pontos: number }[]; me: string; isHost: boolean }) {
+  const { local } = useMesa();
   const max = Math.max(0, ...placar.map(p => p.pontos));
   const quem = max > 0 ? placar.filter(p => p.pontos === max).map(p => p.nome) : [];
   return (
     <>
       <div className="panel"><p className="bol-vencedor" id="onBolVencedor">
-        {!quem.length ? 'Ninguém pontuou desta vez.' : quem.length === 1 ? <><span className="crown">♛</span> <b>{quem[0]}</b> venceu com {pontosTxt(max)}!</>
+        {local && placar.length === 1 ? <>Você fez <b>{pontosTxt(max)}</b>.</> : !quem.length ? 'Ninguém pontuou desta vez.' : quem.length === 1 ? <><span className="crown">♛</span> <b>{quem[0]}</b> venceu com {pontosTxt(max)}!</>
           : <><span className="crown">♛</span> <b>{nomeLista(quem)}</b> empataram e dividem a vitória, com {pontosTxt(max)} cada.</>}
       </p></div>
-      <PlacarFichas placar={placar} me={me} nota={isHost ? 'Volte ao lobby pra jogar de novo.' : undefined} />
+      <PlacarFichas placar={placar} me={me} nota={isHost && !local ? 'Volte ao lobby pra jogar de novo.' : undefined} />
     </>
   );
 }
