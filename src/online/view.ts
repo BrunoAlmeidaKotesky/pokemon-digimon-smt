@@ -6,6 +6,7 @@
 // No Time dos sonhos: o próprio time (dos outros, quantos papéis); nos duelos, os dois times sem os donos (só no fim).
 // No Frankenstein: a própria criatura e as ofertas dela (das outras, quantos atributos); nos duelos, sem os donos.
 // No Tunado: os próprios trabalhos da fase, sem dizer de quem é o texto; os créditos só depois da votação.
+// Na Corrida de bolinhas: as próprias escolhas e o próprio palpite; a semente só na largada, o resultado só no fim dela.
 // Na Camiseta: as ideias e a mistura são só de cada um; quem fez cada camiseta, só quando a rodada acaba.
 import { roundName } from '../core/cup';
 import { emojisVisiveis } from '../adivinha/emoji';
@@ -20,6 +21,8 @@ import { galView } from './galera';
 import { timView } from './times';
 import { frkView } from './frank';
 import { tunView } from './tunado';
+import { corView } from './corrida';
+import { pilView } from './pilotos';
 import { isBye } from './draft';
 import type { AdivinhaGame, AdivinhaView, DraftGame, DraftView, GameView, RankGame, RankView, RoomState, RoomView, Vote, VoteView } from './types';
 
@@ -70,6 +73,8 @@ function gameView(s: RoomState, pid: string, now: number): GameView | null {
   if (g.mode === 'times') return timView(s, g, pid, now);
   if (g.mode === 'frank') return frkView(s, g, pid, now);
   if (g.mode === 'tunado') return tunView(s, g, pid, now);
+  if (g.mode === 'corrida') return corView(s, g, pid, now);
+  if (g.mode === 'pilotos') return pilView(s, g, pid, now);
   return { mode: g.mode, frs: [...g.frs], streak: [...g.streak] };
 }
 

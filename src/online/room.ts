@@ -1,6 +1,6 @@
 // Sala do modo online: o estado vive no navegador do host e só muda por reduce(estado, ação, ctx).
 // Tudo puro: sorteio só com ctx.rand, relógio só com ctx.now, personagens só de ctx.lists (nada de Math.random, Date ou DOM).
-// Filtro por franquia (Campeonato, Draft, Ranking, Desenho, Camiseta, Top da galera, Time dos sonhos, Frankenstein e Tunado): o reduce troca ctx.lists pelas listas filtradas (filtros.ts),
+// Filtro por franquia (Campeonato, Draft, Ranking, Desenho, Camiseta, Top da galera, Time dos sonhos, Frankenstein, Tunado e os dois de bolinhas): o reduce troca ctx.lists pelas listas filtradas (filtros.ts),
 // inclusive na troca de personagem dos modos de desenho (trocas.ts).
 // Cada escolha vira uma votação: quando todos da sala votam (ou o host encerra) ela é apurada; empate vira roleta entre os empatados.
 // No Ranking a votação é da posição do personagem da vez (Vote.pos), não de uma carta.
@@ -21,6 +21,8 @@ import { GAL_PADRAO, type GalIO, galEscolher, galMudou, galNext, galPronto, galP
 import { TIM_PADRAO, type TimIO, startTimes, timEscolher, timFechar, timGirar, timMudou, timNext, timNome, timPronto, timPular, timTempo, timVoto } from './times';
 import { FRK_PADRAO, type FrkIO, frkDesenho, frkEscolher, frkFechar, frkGirar, frkMudou, frkNext, frkNome, frkPronto, frkPular, frkTempo, frkVoto, startFrank } from './frank';
 import { TUN_PADRAO, type TunIO, startTunado, tunDesenho, tunEscolher, tunFechar, tunMudou, tunNext, tunPular, tunTema, tunTempo, tunTexto, tunVoto } from './tunado';
+import { COR_PADRAO, type CorIO, corEscolher, corMudou, corNext, corPalpite, corPronto, corPular, corTempo, startCorrida } from './corrida';
+import { PIL_PADRAO, pilChegou, pilEscolher, pilMudou, pilNext, pilPronto, pilPular, pilTempo, startPilotos } from './pilotos';
 import { avisoDoFiltro, ctxComFiltro } from './filtros';
 import type { Action, Ctx, JoinCheck, KingGame, OnlineConfig, Player, RankGame, RoomState, SpinPlan, Vote } from './types';
 
@@ -51,6 +53,8 @@ export const DEFAULT_CONFIG: OnlineConfig = {
   times: structuredClone(TIM_PADRAO),
   frank: structuredClone(FRK_PADRAO),
   tunado: structuredClone(TUN_PADRAO),
+  corrida: structuredClone(COR_PADRAO),
+  pilotos: structuredClone(PIL_PADRAO),
 };
 
 const LABELS: Record<string, string> = {
@@ -108,6 +112,8 @@ const TIM_IO: TimIO = DES_IO;
 const FRK_IO: FrkIO = { label: frLabel };
 /** O que o Tunado (tunado.ts) usa daqui: os rótulos. */
 const TUN_IO: TunIO = { label: frLabel };
+/** O mesmo pros dois modos de bolinhas (corrida.ts e pilotos.ts). */
+const COR_IO: CorIO = { label: frLabel };
 
 export function createRoom(code: string, host: { id: string; name: string }, cfg: OnlineConfig = DEFAULT_CONFIG): RoomState {
   return {
@@ -166,6 +172,8 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
         timMudou(s, ctx, TIM_IO);
         frkMudou(s, ctx);
         tunMudou(s, ctx);
+        corMudou(s, ctx);
+        pilMudou(s, ctx);
       }
       return id !== null;
     }
@@ -185,13 +193,15 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       timMudou(s, ctx, TIM_IO);
       frkMudou(s, ctx);
       tunMudou(s, ctx);
+      corMudou(s, ctx);
+      pilMudou(s, ctx);
       return true;
     }
     case 'leave': {
-      // no meio de um Desenho, de uma Camiseta, de um Time dos sonhos, de um Frankenstein ou de um Tunado, sair conta como cair: o
+      // no meio de um Desenho, de uma Camiseta, de um Time dos sonhos, de um Frankenstein, de um Tunado ou das bolinhas, sair conta como cair: o
       // lugar, os pontos, a vez, os desenhos, as frases, o time e a criatura ficam, e a pessoa volta pelo apelido
       const p = s.players.find(x => x.id === a.id);
-      if (s.phase === 'play' && (s.game?.mode === 'desenho' || s.game?.mode === 'camiseta' || s.game?.mode === 'times' || s.game?.mode === 'frank' || s.game?.mode === 'tunado') && p && !p.host) {
+      if (s.phase === 'play' && (s.game?.mode === 'desenho' || s.game?.mode === 'camiseta' || s.game?.mode === 'times' || s.game?.mode === 'frank' || s.game?.mode === 'tunado' || s.game?.mode === 'corrida' || s.game?.mode === 'pilotos') && p && !p.host) {
         return p.online ? apply(s, { type: 'online', id: a.id, online: false }, ctx, cru) : false;
       }
       return remove(s, a.id, ctx);
@@ -249,6 +259,8 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       if (s.game?.mode === 'times') return timPular(s, ctx, TIM_IO);
       if (s.game?.mode === 'frank') return frkPular(s, ctx);
       if (s.game?.mode === 'tunado') return tunPular(s, ctx);
+      if (s.game?.mode === 'corrida') return corPular(s, ctx);
+      if (s.game?.mode === 'pilotos') return pilPular(s, ctx);
       return s.game?.mode === 'adivinha' ? advRevelar(s) : draftSkip(s, ctx, DRAFT_IO);
     case 'chute':
       return advChute(s, a, ctx);
@@ -261,6 +273,8 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       if (s.game?.mode === 'times') return timTempo(s, ctx, TIM_IO);
       if (s.game?.mode === 'frank') return frkTempo(s, ctx);
       if (s.game?.mode === 'tunado') return tunTempo(s, ctx);
+      if (s.game?.mode === 'corrida') return corTempo(s, ctx);
+      if (s.game?.mode === 'pilotos') return pilTempo(s, ctx);
       return s.game?.mode === 'batizado' ? batTempo(s, ctx) : advTempo(s, ctx);
     case 'nome':
       return batNome(s, a, ctx);
@@ -327,6 +341,20 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
       return tunEscolher(s, a, ctx);
     case 'tunDesenho':
       return tunDesenho(s, a, ctx);
+    // Corrida de bolinhas
+    case 'corEscolher':
+      return corEscolher(s, a, ctx);
+    case 'corPronto':
+      return corPronto(s, a, ctx);
+    case 'corPalpite':
+      return corPalpite(s, a, ctx);
+    // Pilote a bolinha
+    case 'pilEscolher':
+      return pilEscolher(s, a, ctx);
+    case 'pilPronto':
+      return pilPronto(s, a, ctx);
+    case 'pilChegou':
+      return pilChegou(s, a, ctx);
     default:
       return false;
   }
@@ -369,6 +397,8 @@ function remove(s: RoomState, id: string, ctx: Ctx): boolean {
   timMudou(s, ctx, TIM_IO);
   frkMudou(s, ctx);
   tunMudou(s, ctx);
+  corMudou(s, ctx);
+  pilMudou(s, ctx);
   return true;
 }
 
@@ -440,6 +470,8 @@ function start(s: RoomState, ctx: Ctx): boolean {
   if (cfg.mode === 'times') return startTimes(s, ctx, TIM_IO);
   if (cfg.mode === 'frank') return startFrank(s, ctx, FRK_IO);
   if (cfg.mode === 'tunado') return startTunado(s, ctx, TUN_IO);
+  if (cfg.mode === 'corrida') return startCorrida(s, ctx, COR_IO);
+  if (cfg.mode === 'pilotos') return startPilotos(s, ctx, COR_IO);
   if (cfg.mode === 'draft') {
     const frs: unknown[] = Array.isArray(cfg.draft?.frs) ? cfg.draft.frs : [];
     if (!frs.length) return notice(s, 'Escolha pelo menos uma franquia.');
@@ -515,6 +547,8 @@ function next(s: RoomState, ctx: Ctx): boolean {
   if (g?.mode === 'times') return timNext(s, ctx);
   if (g?.mode === 'frank') return frkNext(s, ctx);
   if (g?.mode === 'tunado') return tunNext(s, ctx);
+  if (g?.mode === 'corrida') return corNext(s, ctx);
+  if (g?.mode === 'pilotos') return pilNext(s, ctx);
   const v = s.vote;
   if (s.phase !== 'play' || !g || !v || !v.result) return false;
   if (g.mode === 'draft') return draftNext(s, ctx, DRAFT_IO);

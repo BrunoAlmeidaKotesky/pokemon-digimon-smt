@@ -15,6 +15,8 @@ import { GaleraConfig, resumoGalera } from './Galera';
 import { TimesConfig, resumoTimes } from './Times';
 import { FrankConfig, resumoFrank } from './Frank';
 import { TunadoConfig, resumoTunado } from './Tunado';
+import { CorridaConfig, resumoCorrida } from './Corrida';
+import { PilotosConfig, resumoPilotos } from './Pilotos';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -64,6 +66,12 @@ function ModeIcon({ m }: { m: OnlineMode }) {
     tunado: [<circle key="c" cx="19" cy="8" r="4.5" />, <path key="b" d="M12 22c0-5 3-8 7-8s7 3 7 8z" />,
       <path key="a" d="M11.5 16C7 9 3 9 1.5 11c3 0 3 2 3 3.500c2 0 3 1 3.500 3zM26.500 16C31 9 35 9 36.500 11c-3 0-3 2-3 3.500c-2 0-3 1-3.500 3z" fill="none" strokeWidth="1.6" strokeLinejoin="round" />,
       <path key="h" d="M15.500 4L13.500 1M22.500 4l2-3" fill="none" strokeWidth="1.8" strokeLinecap="round" />],
+    // três bolinhas descendo uma rampa
+    corrida: [<path key="r" d="M1 8l24 12h12" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+      <circle key="a" cx="8" cy="6.500" r="3.500" />, <circle key="b" cx="18" cy="11.500" r="3.500" />, <circle key="c" cx="30" cy="15" r="3.500" />],
+    // uma bolinha grande com setas dos lados
+    pilotos: [<circle key="b" cx="19" cy="12" r="8" />, <path key="f" d="M11.500 10c4 3 11 3 15 0" fill="none" stroke="var(--panel)" strokeWidth="1.6" />,
+      <path key="s" d="M7 7l-5 5 5 5M31 7l5 5-5 5" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />],
     // cabeça costurada, com os parafusos do lado
     frank: [<rect key="h" x="11" y="2" width="16" height="20" rx="3" />,
       <rect key="e" x="6" y="12" width="5" height="4" rx="1" />, <rect key="d" x="27" y="12" width="5" height="4" rx="1" />,
@@ -84,6 +92,8 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'times', t: 'Time dos sonhos', d: 'cada um monta um time com papéis; a sala vota no mais irado' },
   { m: 'frank', t: 'Frankenstein', d: 'monte uma criatura com pedaços de personagens e desenhe; a sala vota' },
   { m: 'tunado', t: 'Tunado', d: 'um tema, um texto, um personagem: desenhe por cima dele; a sala vota' },
+  { m: 'corrida', t: 'Corrida de bolinhas', d: 'seus personagens correm sozinhos; acerte o top 3' },
+  { m: 'pilotos', t: 'Pilote a bolinha', d: 'cada um controla a sua numa pista cheia de armadilhas' },
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
   { m: 'desenho', t: 'Desenho', d: 'desenhe e vote, adivinhe ao vivo, telefone sem fio, monstro em partes' },
@@ -92,7 +102,7 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
 // Ao vivo, Telefone e Monstro viraram tipos do Desenho (sem carta própria)
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'galera', 'times', 'frank', 'tunado', 'adivinha', 'batizado', 'desenho', 'camiseta'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'galera', 'times', 'frank', 'tunado', 'corrida', 'pilotos', 'adivinha', 'batizado', 'desenho', 'camiseta'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"), com o filtro por franquia no fim. */
@@ -124,6 +134,8 @@ function resumoSemFiltro(c: OnlineConfig): string {
     case 'times': return resumoTimes(c);
     case 'frank': return resumoFrank(c);
     case 'tunado': return resumoTunado(c);
+    case 'corrida': return resumoCorrida(c);
+    case 'pilotos': return resumoPilotos(c);
   }
 }
 
@@ -202,6 +214,8 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'times' && <TimesConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'frank' && <FrankConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'tunado' && <TunadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'corrida' && <CorridaConfig c={c} isHost={isHost} set={set} frs={frs} jogadores={v.players.length} parte="franquia" />}
+        {c.mode === 'pilotos' && <PilotosConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>
@@ -233,6 +247,8 @@ export function Lobby({ v }: { v: RoomView }) {
           : c.mode === 'camiseta' ? <CamisetaConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'times' ? <TimesConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'frank' ? <FrankConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'corrida' ? <CorridaConfig c={c} isHost={isHost} set={set} frs={frs} jogadores={v.players.length} parte="regras" />
+          : c.mode === 'pilotos' ? <PilotosConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'tunado' ? <TunadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
           <Switch id="onSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
             O resultado mostra só a contagem, sem quem votou em quem. Vale pra todas as votações, inclusive as do Draft.

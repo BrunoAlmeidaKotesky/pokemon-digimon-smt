@@ -1,0 +1,81 @@
+/* Modos de bolinhas (online): Corrida de bolinhas e Pilote a bolinha. A cena 3D (.bol-palco) tem o CSS dela em
+   src/modes/bolinhas; aqui ficam o palpite, os pódios, as listas e a tela durante a corrida. */
+.wrap:has(#online:not([hidden]) :is(#onCor,#onPil)){max-width:1280px}
+.bol-nota{margin:0;font-size:13px}
+
+/* durante a corrida a cena é a tela: o cabeçalho, as abas e o convite saem (voltam no resultado) */
+.wrap:has(#online:not([hidden]) .bol-correndo){max-width:1500px;padding-top:8px;padding-bottom:8px}
+.wrap:has(#online:not([hidden]) .bol-correndo)>:is(header,nav){display:none}
+#onRoom:has(.bol-correndo) .room-bar :is(.room-link,#onCopy,#onCopy+.btn:not(#onEnd,#onLeave)){display:none}
+#onRoom:has(.bol-correndo){gap:6px}
+#onRoom:has(.bol-correndo) .bar{margin:0}
+#onRoom:has(.bol-correndo) :is(.room-title,#onTitle){font-size:17px}
+.bol-correndo.stack{gap:6px}
+.bol-rodape{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14px}
+.bol-meu{display:flex;flex-wrap:wrap;gap:2px 14px;flex:1 1 200px;min-width:0}
+.bol-fecha{font-weight:600}
+.bol-seg{font:700 20px var(--display);font-variant-numeric:tabular-nums}
+.bol-seg.pouco{color:var(--bad)}
+
+/* a bolinha com o personagem */
+.bol-bola{--c:var(--line);position:relative;flex:none;display:grid;place-items:center;width:var(--t,34px);height:var(--t,34px);border-radius:50%;overflow:hidden;border:2px solid var(--c);background:radial-gradient(circle at 32% 26%,rgb(255 255 255/.75),transparent 34%),color-mix(in srgb,var(--c) 22%,var(--panel));font:700 calc(var(--t,34px)*.45) var(--display)}
+.bol-bola img{width:78%;height:78%;object-fit:contain}
+
+/* ---------- palpite ---------- */
+.bol-palpitar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.bol-previa{min-width:0}
+.bol-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bol-cab h2{margin:0}
+.bol-lugares{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bol-lugares button{width:100%;min-height:52px;display:flex;align-items:center;gap:8px;border:2px dashed var(--line);border-radius:10px;padding:6px 10px;background:none;text-align:left}
+.bol-lugares button:not(:disabled){border-style:solid;border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--panel));cursor:pointer}
+.bol-lugares .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.2}
+.bol-lugares button:not(:disabled) .nm{font-weight:600}
+.bol-lugares .lugar{font:700 18px var(--display)}
+.bol-lugares button:focus-visible,.bol-item:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.bol-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.bol-item{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;gap:3px;border:2px solid var(--line);border-radius:10px;padding:8px 4px 6px;background:var(--panel);cursor:pointer;text-align:center}
+.bol-item .bol-bola{--t:54px}
+.bol-item .nm{font-size:13px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
+.bol-item small{font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+.bol-item.minha small{color:var(--fg);font-weight:600}
+.bol-item.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--panel))}
+.bol-item .lugar{position:absolute;top:4px;right:4px;padding:0 7px;border-radius:999px;background:var(--gold);color:#1a1300;font:700 13px var(--display)}
+@media (hover:hover){.bol-item:hover{border-color:var(--c)}.bol-item.on:hover{border-color:var(--gold)}}
+
+/* ---------- resultado ---------- */
+.bol-podio{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,170px));justify-content:center;align-items:end;gap:10px}
+.bol-podio li{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}
+.bol-podio .bol-bola{--t:72px}
+.bol-podio .nm{overflow-wrap:anywhere;line-height:1.2}
+.bol-podio small{overflow-wrap:anywhere;line-height:1.25}
+.bol-podio .degrau{width:100%;display:grid;place-items:center;border-radius:8px 8px 0 0;background:color-mix(in srgb,var(--fg) 12%,var(--panel));font:700 22px var(--display);height:44px}
+.bol-podio [data-lugar="1"]{order:2}.bol-podio [data-lugar="2"]{order:1}.bol-podio [data-lugar="3"]{order:3}
+.bol-podio [data-lugar="1"] .bol-bola{--t:96px}
+.bol-podio [data-lugar="1"] .degrau{height:74px;background:var(--gold);color:#1a1300}
+.bol-podio [data-lugar="2"] .degrau{height:56px}
+.bol-vencedor{margin:0;font-size:18px;text-align:center;overflow-wrap:anywhere}
+.bol-colunas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.bol-chegada,.bol-palpites{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.bol-chegada li{display:flex;align-items:center;gap:8px;padding:3px 8px;border-radius:8px}
+.bol-chegada li.meu{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.bol-chegada .pos{width:30px;flex:none;font:700 15px var(--display)}
+.bol-chegada .nm{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.bol-chegada .tempo{font-variant-numeric:tabular-nums}
+.bol-palpites li{display:grid;gap:2px;padding:6px 0;border-bottom:1px solid var(--line)}
+.bol-palpites li:last-child{border-bottom:0}
+.bol-palpites .quem{display:flex;justify-content:space-between;gap:8px}
+.bol-palpites .itens{display:flex;flex-wrap:wrap;gap:2px 14px}
+.bol-palpites [data-acerto=exato]{color:var(--ok);font-weight:600}
+.bol-palpites [data-acerto=fora]{color:var(--mute)}
+
+@media (max-width:760px){
+  .bol-palpitar,.bol-colunas{grid-template-columns:minmax(0,1fr)}
+  /* na corrida, os nomes já aparecem na cena */
+  #onRoom:has(.bol-correndo) #onPlayers{display:none}
+  .bol-lugares button{position:relative;flex-wrap:wrap;gap:0 6px;padding:6px 8px}
+  .bol-lugares .nm{flex-basis:100%}
+  .bol-lugares [aria-hidden]{position:absolute;top:6px;right:8px}
+  .bol-podio .bol-bola{--t:58px}.bol-podio [data-lugar="1"] .bol-bola{--t:76px}
+  .bol-rodape{font-size:13px}
+}

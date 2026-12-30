@@ -104,6 +104,8 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       times: { frs: ['pokemon', 'digimon'], papeis: ['Líder', 'Braço direito', 'Faz tudo', 'Suporte', 'Atirador', 'Gostosinha da equipe'], tempo: 300 },
       frank: { frs: ['pokemon', 'digimon', 'jojo'], atributos: ['Força', 'Velocidade', 'Poder', 'Sorte', 'Traje', 'Arma'], x: 3, tempo: 120, tempoDesenho: 120 },
       tunado: { frs: ['pokemon', 'digimon', 'jojo'], voltas: 1, tempoTema: 60, tempoTexto: 60, tempoEscolher: 90, tempoDesenho: 120 },
+      corrida: { frs: ['pokemon', 'digimon'], x: 2, corridas: 3, tamanho: 'media', dificuldade: 'media', ceu: 'sorteado', tempoPalpite: 60 },
+      pilotos: { frs: ['pokemon', 'digimon'], corridas: 3, tamanho: 'media', dificuldade: 'media', ceu: 'sorteado', batem: true },
     });
   });
 

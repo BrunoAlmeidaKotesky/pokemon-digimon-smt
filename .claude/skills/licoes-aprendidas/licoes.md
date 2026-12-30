@@ -19,3 +19,11 @@ Só entra o que não tem lugar próprio na tabela "Onde mora cada tipo".
 - Playwright reclama que a porta do `webServer` já está em uso logo depois de um "No tests found" → quando o spec nem
   carrega, o `vite preview` que o Playwright subiu fica vivo → depois de erro de carregamento, conferir a porta e
   fechar só esse processo (`Get-NetTCPConnection -LocalPort <porta>`) (2026-12-28)
+- Clique num botão com ícone que fica por cima da cena 3D não faz nada, só quando pega no desenho do ícone → `<svg>` e
+  `<path>` não são `HTMLElement`, e o filtro "é botão?" dos controles (`instanceof HTMLElement`) deixava a cena capturar
+  o ponteiro → em filtro de alvo de evento, usar `instanceof Element` com `closest` (2026-12-30)
+- Cena 3D (Three.js) lentíssima no Chromium headless, parecendo problema de desempenho do jogo → sem argumento ele
+  desenha no processador (SwiftShader) → pra olhar ou medir, abrir com `--enable-gpu --use-angle=d3d11
+  --ignore-gpu-blocklist`; o teste do repositório roda sem placa de vídeo, em janela pequena (2026-12-30)
+- Cor `var(--x)` some ou vira preto no canvas e no Three.js → `frColor` devolve a variável do CSS, que só o CSS entende
+  → resolver com `getComputedStyle` antes de usar (2026-12-30)

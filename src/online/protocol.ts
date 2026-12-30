@@ -1,5 +1,6 @@
 // Validação das mensagens que chegam pela rede. Nada aqui lança: o que não tiver o formato esperado vira null.
-import type { ClientMsg, HostMsg, RoomView } from './types';
+import type { ClientMsg, HostMsg, PosicaoRede, RoomView } from './types';
+import type { EstadoBolinha } from '../bolinhas/tipos';
 import type { CustomOp } from '../customs/types';
 import { CUSTOM_LIMITS } from '../customs/types';
 import { validateCustoms, isCustomKey } from '../customs/model';
@@ -16,6 +17,9 @@ export const MAX_REASON = 200;
 /** nome de personagem chutado no Adivinha; nome dado ao bicho no Batizado (o host corta em 40 depois) */
 export const MAX_CHUTE = 120;
 
+/** posição e velocidade de uma bolinha: folgado, só pra barrar número absurdo */
+const MAX_POS = 1e5;
+
 type Rec = Record<string, unknown>;
 
 const isRec = (x: unknown): x is Rec => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -23,6 +27,9 @@ const isStr = (x: unknown, max: number): x is string => typeof x === 'string' &&
 /** inteiro finito >= 0 */
 const isNat = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0;
 const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
+/** o estado de uma bolinha: sempre 7 números finitos */
+const isEstado = (x: unknown): x is EstadoBolinha =>
+  Array.isArray(x) && x.length === 7 && x.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= MAX_POS);
 
 /** Roda o validador; se algo lançar (objeto com getter estranho, Proxy...), devolve null. */
 function safe<T>(fn: () => T | null): T | null {
@@ -125,6 +132,21 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
           ? { t: 'tunEscolher', jogo: x.jogo, chave: x.chave, fr: x.fr, nome: x.nome } : null;
       case 'tunDesenho':
         return isNat(x.jogo) && isStr(x.chave, 8) && isDataImg(x.data) ? { t: 'tunDesenho', jogo: x.jogo, chave: x.chave, data: x.data } : null;
+      // Bolinhas (o host confere de novo: jogo, fase, corrida, quem corre, se o personagem existe na lista dele e o tempo)
+      case 'corEscolher':
+        return isNat(x.jogo) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE) && x.nome && isBool(x.on)
+          ? { t: 'corEscolher', jogo: x.jogo, fr: x.fr, nome: x.nome, on: x.on } : null;
+      case 'corPalpite':
+        return isNat(x.jogo) && isNat(x.corrida) && Array.isArray(x.palpite) && x.palpite.length === 3 && x.palpite.every(isNat)
+          ? { t: 'corPalpite', jogo: x.jogo, corrida: x.corrida, palpite: [...(x.palpite as number[])] } : null;
+      case 'corPronto': case 'pilPronto':
+        return isNat(x.jogo) && isBool(x.pronto) ? { t: x.t, jogo: x.jogo, pronto: x.pronto } : null;
+      case 'pilEscolher':
+        return isNat(x.jogo) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE) ? { t: 'pilEscolher', jogo: x.jogo, fr: x.fr, nome: x.nome } : null;
+      case 'pilPos':
+        return isNat(x.jogo) && isNat(x.corrida) && isEstado(x.e) ? { t: 'pilPos', jogo: x.jogo, corrida: x.corrida, e: [...x.e] as unknown as EstadoBolinha } : null;
+      case 'pilChegou':
+        return isNat(x.jogo) && isNat(x.corrida) && isNat(x.ms) ? { t: 'pilChegou', jogo: x.jogo, corrida: x.corrida, ms: x.ms } : null;
       case 'custom': {
         const op = parseCustomOp(x.op);
         return op ? { t: 'custom', op } : null;
@@ -205,8 +227,22 @@ function isCfg(c: unknown): boolean {
       isNat(c.frank.tempo) && isNat(c.frank.tempoDesenho) && filtrosOk(c.frank))) &&
     // host de versão anterior ao Tunado não manda `tunado`
     (c.tunado === undefined || (isRec(c.tunado) && isArr(c.tunado.frs, isText) && isNat(c.tunado.voltas) && isNat(c.tunado.tempoTema) &&
-      isNat(c.tunado.tempoTexto) && isNat(c.tunado.tempoEscolher) && isNat(c.tunado.tempoDesenho) && filtrosOk(c.tunado)));
+      isNat(c.tunado.tempoTexto) && isNat(c.tunado.tempoEscolher) && isNat(c.tunado.tempoDesenho) && filtrosOk(c.tunado))) &&
+    // host de versão anterior aos modos de bolinhas não manda `corrida` nem `pilotos`
+    (c.corrida === undefined || (isRec(c.corrida) && pistaCfgOk(c.corrida) && isNat(c.corrida.x) && isNat(c.corrida.tempoPalpite))) &&
+    (c.pilotos === undefined || (isRec(c.pilotos) && pistaCfgOk(c.pilotos) && isBool(c.pilotos.batem)));
 }
+const TAMANHOS = ['curta', 'media', 'longa'], DIFICULDADES = ['facil', 'media', 'dificil'];
+/** o que os dois modos de bolinhas têm em comum na configuração */
+const pistaCfgOk = (m: Rec): boolean => isArr(m.frs, isText) && isNat(m.corridas) && TAMANHOS.includes(m.tamanho as string) &&
+  DIFICULDADES.includes(m.dificuldade as string) &&
+  // céu que esta versão não conhece (ou host sem o campo) vira 'sorteado' na tela (baseSettings)
+  (m.ceu === undefined || isText(m.ceu)) && filtrosOk(m);
+const isPistaOuNada = (p: unknown): boolean => p === null || (isRec(p) && isNat(p.semente) && TAMANHOS.includes(p.tamanho as string) && DIFICULDADES.includes(p.dificuldade as string));
+const isRecusa = (r: unknown): boolean => r === null || (isRec(r) && isText(r.fr) && isText(r.nome));
+const isPlacar = (p: unknown): boolean => isArr(p, x => isRec(x) && isText(x.id) && isText(x.nome) && isNat(x.pontos));
+/** a ordem de chegada: cada bolinha (0 a n-1) uma vez */
+const isOrdem = (o: unknown, n: number): boolean => isArr(o, i => isNat(i) && i < n) && (o as unknown[]).length === n && new Set(o as number[]).size === n;
 
 /** Pedido de mudança nas franquias customizadas (o host ainda confere tudo de novo ao aplicar). */
 function parseCustomOp(o: unknown): CustomOp | null {
@@ -465,6 +501,34 @@ function isGame(g: unknown): boolean {
         isArr(g.galeria, isCamisa) && (g.campea === null || isCamisa(g.campea)) &&
         isArr(g.placar, p => isRec(p) && isText(p.id) && isText(p.nome) && isNat(p.pontos));
     }
+    case 'corrida': {
+      if (!isArr(g.bolinhas, b => isRec(b) && isEntry(b.e) && isArr(b.donos, isText) && isBool(b.minha))) return false;
+      const n = (g.bolinhas as unknown[]).length;
+      const palpite = (p: unknown) => isArr(p, i => isNat(i) && i < n) && (p as unknown[]).length === 3;
+      const r = g.resultado;
+      const saiu = g.passo === 'resultado' || g.passo === 'fim';
+      return isNat(g.versao) && isNat(g.jogo) && isArr(g.frs, isText) && isNat(g.x) && isBool(g.reduzido) && isNat(g.corridas) && isNat(g.corrida) &&
+        ['escolher', 'palpite', 'correr', 'resultado', 'fim'].includes(g.passo as string) && isArr(g.prontos, isText) &&
+        isArr(g.contagem, c => isRec(c) && isText(c.id) && isNat(c.n)) && isArr(g.minhas, m => isRec(m) && isText(m.fr) && isText(m.nome)) &&
+        isRecusa(g.recusa) && isPistaOuNada(g.pista) && (g.semente === null || isNat(g.semente)) && isNum(g.decorrido) && isNum(g.restante) &&
+        isBool(g.relogio) && isArr(g.palpitaram, isText) && (g.meuPalpite === null || palpite(g.meuPalpite)) &&
+        (r === null || (isRec(r) && isOrdem(r.ordem, n) && isArr(r.tempos, isNum) && (r.tempos as unknown[]).length === n && isNum(r.duracao))) &&
+        (g.palpites === null || isArr(g.palpites, p => isRec(p) && isText(p.id) && isText(p.nome) && palpite(p.palpite) && isNat(p.pontos))) &&
+        isArr(g.historico, h => isRec(h) && isNat(h.corrida) && isArr(h.podio, isEntry)) && isPlacar(g.placar) &&
+        // a tela usa a pista, a semente e o resultado direto
+        (g.passo === 'escolher' || g.pista !== null) && (g.passo !== 'correr' || g.semente !== null) && (!saiu || (r !== null && g.palpites !== null));
+    }
+    case 'pilotos': {
+      const piloto = (p: unknown) => isRec(p) && isText(p.id) && isText(p.nome) && isEntry(p.e) && isText(p.cor) && (p.ms === null || isNum(p.ms));
+      const saiu = g.passo === 'resultado' || g.passo === 'fim';
+      return isNat(g.versao) && isNat(g.jogo) && isArr(g.frs, isText) && isNat(g.corridas) && isNat(g.corrida) &&
+        ['escolher', 'correr', 'resultado', 'fim'].includes(g.passo as string) && isBool(g.batem) && isArr(g.prontos, isText) &&
+        isEntryOrNull(g.meu) && isBool(g.sorteado) && isRecusa(g.recusa) && isArr(g.pilotos, piloto) && isPistaOuNada(g.pista) &&
+        isNum(g.comprimento) && isNum(g.decorrido) && isNum(g.restante) && isBool(g.fechando) &&
+        (g.resultado === null || isArr(g.resultado, p => piloto(p) && isRec(p) && isNum(p.progresso) && isNat(p.pontos))) &&
+        isArr(g.historico, h => isRec(h) && isNat(h.corrida) && isArr(h.podio, p => isRec(p) && isText(p.nome) && isEntry(p.e) && isNum(p.ms))) &&
+        isPlacar(g.placar) && (g.passo !== 'correr' || g.pista !== null) && (!saiu || g.resultado !== null);
+    }
     case 'partes': {
       const area = (a: unknown) => isRec(a) && isNum(a.x) && isNum(a.y) && isNum(a.w) && isNum(a.h);
       return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) && isNat(g.tempo) &&
@@ -547,6 +611,10 @@ export function parseHostMsg(x: unknown): HostMsg | null {
       }
       case 'montado':
         return isStr(x.chave, 40) && isDataImg(x.data) ? { t: 'montado', chave: x.chave, data: x.data } : null;
+      case 'pilPosicoes':
+        return isNat(x.jogo) && isNat(x.corrida) && Array.isArray(x.lista) && x.lista.length <= 32 &&
+          x.lista.every(p => Array.isArray(p) && isStr(p[0], MAX_ID) && isEstado(p.slice(1)))
+          ? { t: 'pilPosicoes', jogo: x.jogo, corrida: x.corrida, lista: x.lista as PosicaoRede[] } : null;
       case 'desenhos':
         return isNat(x.partida) && Array.isArray(x.lista) && x.lista.length <= 32 &&
           x.lista.every(d => isRec(d) && isStr(d.chave, 8) && isDataImg(d.data))
