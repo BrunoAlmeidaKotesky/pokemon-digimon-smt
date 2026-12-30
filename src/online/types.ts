@@ -11,7 +11,7 @@ import type { OpQuadro } from './ops';
 import type { Filtros } from '../filtros/facetas';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times' | 'frank';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times' | 'frank' | 'tunado';
 /**
  * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
  * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
@@ -83,6 +83,11 @@ export interface OnlineConfig {
    * anterior não manda.
    */
   frank: { frs: FranchiseKey[]; atributos: string[]; x: number; tempo: number; tempoDesenho: number; filtros?: Filtros };
+  /**
+   * Tunado: franquias de onde saem os personagens, quantas vezes cada um é o dono do tema e os segundos de cada fase
+   * (tema, texto, escolher o personagem, desenhar; 0 = sem limite). Host de versão anterior não manda.
+   */
+  tunado: { frs: FranchiseKey[]; voltas: number; tempoTema: number; tempoTexto: number; tempoEscolher: number; tempoDesenho: number; filtros?: Filtros };
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -776,7 +781,85 @@ export interface FrankGame {
   apelidos: Record<string, string>;
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame | FrankGame;
+/** Tunado: um trabalho da rodada (um texto, o personagem que combina com ele e o desenho por cima). */
+export interface TunPeca {
+  /** chave anônima ("r1p3": rodada e posição sorteada; não diz de quem é) */
+  chave: string;
+  texto: string;
+  /** quem escreveu o texto (id) */
+  autorTexto: string;
+  personagem: Entry | null;
+  /** quem escolhe (ou escolheu) o personagem; null antes de distribuir */
+  escolheu: string | null;
+  /** o site sorteou o personagem (quem escolhia não escolheu a tempo) */
+  sorteado: boolean;
+  /** quem desenha (id); null antes de distribuir, ou se ele foi removido da sala */
+  desenhista: string | null;
+  /** quantas versões do desenho ele mandou (0 = nenhuma; a imagem fica com o runtime do host) */
+  desenhos: number;
+}
+/** O tema de uma rodada do Tunado. */
+export interface TunTema {
+  titulo: string;
+  /** o que o dono pediu pra escreverem ('' = nada em especial) */
+  pedido: string;
+  /** franquia dos personagens da rodada; null = qualquer uma das marcadas */
+  fr: FranchiseKey | null;
+  /** o site sorteou o tema (o dono não escreveu a tempo) */
+  sorteado: boolean;
+}
+export interface TunRodada {
+  /** dono do tema (id) */
+  dono: string;
+  tema: TunTema | null;
+  pecas: TunPeca[];
+  /** chave do trabalho vencedor */
+  vencedor: string | null;
+}
+/**
+ * Tunado (só online): o dono da vez dá o tema; todos escrevem um texto; cada um escolhe um personagem pro texto de
+ * outro; cada um desenha por cima do personagem com o texto de outros; todos votam. As regras ficam em tunado.ts.
+ */
+export interface TunadoGame {
+  mode: 'tunado';
+  /** nº deste jogo na sala: ação atrasada de um jogo anterior não vale */
+  jogo: number;
+  frs: FranchiseKey[];
+  /** quantas vezes cada um é o dono do tema */
+  voltas: number;
+  /** segundos de cada fase (0 = sem limite) */
+  tempos: { tema: number; texto: number; escolher: number; desenhar: number };
+  passo: 'tema' | 'texto' | 'escolher' | 'desenhar' | 'votar' | 'resultado' | 'fim';
+  /** quando acaba o tempo da fase (ms, relógio do host; 0 = sem limite). Desenhando, tem uma folga depois. */
+  prazo: number;
+  /** o host encerrou o desenho: todo mundo tem uns segundos pra mandar o que fez */
+  encerrando: boolean;
+  /** ordem sorteada dos donos (quem entra no meio vai pro fim) e quantas vezes cada um já foi */
+  ordem: string[];
+  vezes: Record<string, number>;
+  /** a rodada da vez é a última */
+  rodadas: TunRodada[];
+  /** id -> o texto da rodada (na fase de texto) */
+  textos: Record<string, string>;
+  /** id -> escolha que não valeu (o personagem não está na lista do host) */
+  recusas: Record<string, { fr: FranchiseKey; nome: string }>;
+  /** a votação (e o resultado) de agora é a final, entre os vencedores das rodadas */
+  final: boolean;
+  /** nº da votação, os trabalhos que concorrem (chaves, na ordem da tela) e id -> chave votada */
+  seq: number;
+  urna: string[];
+  votos: Record<string, string>;
+  vencedor: string | null;
+  /** votos = mais votado; empate = roleta; unico = só tinha um; nenhum = ninguém escreveu nada */
+  como: 'votos' | 'empate' | 'unico' | 'nenhum' | null;
+  giro: SpinPlan | null;
+  /** o trabalho campeão do jogo (na final, ou o da única rodada com vencedor) */
+  campea: string | null;
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame | FrankGame | TunadoGame;
 
 export interface RoomState {
   code: string;
@@ -880,7 +963,15 @@ export type Action =
   /** Frankenstein: confirmei a criatura (ou voltei a mexer) */
   | { type: 'frkPronto'; id: string; jogo: number; pronto: boolean }
   /** Frankenstein: mandei (de novo) o desenho da minha criatura (a imagem fica com o runtime do host) */
-  | { type: 'frkDesenho'; id: string; jogo: number };
+  | { type: 'frkDesenho'; id: string; jogo: number }
+  /** Tunado: sou o dono da vez e defini o tema (`fr` null = qualquer franquia marcada) */
+  | { type: 'tunTema'; id: string; jogo: number; titulo: string; pedido: string; fr: FranchiseKey | null }
+  /** Tunado: o meu texto pro tema da rodada */
+  | { type: 'tunTexto'; id: string; jogo: number; rodada: number; texto: string }
+  /** Tunado: o personagem que combina com o texto do trabalho `chave` */
+  | { type: 'tunEscolher'; id: string; jogo: number; chave: string; fr: FranchiseKey; nome: string }
+  /** Tunado: mandei (de novo) o desenho do trabalho `chave` (a imagem fica com o runtime do host) */
+  | { type: 'tunDesenho'; id: string; jogo: number; chave: string };
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -1486,6 +1577,64 @@ export interface FrankView {
   placar: { id: string; nome: string; pontos: number }[];
 }
 
+/** Um trabalho do Tunado na votação e nas galerias: os créditos só vêm depois da votação. */
+export interface TunFicha {
+  chave: string;
+  texto: string;
+  personagem: Entry;
+  /** chave da imagem dos traços (null = ficou sem desenho) */
+  desenho: string | null;
+  /** fui eu que desenhei */
+  meu: boolean;
+  /** apelidos; personagem null = sorteado pelo site; desenho null = sem desenho */
+  creditos: { texto: string; personagem: string | null; desenho: string | null } | null;
+}
+/** O Tunado visto por um jogador: o tema, os trabalhos dele na fase e o progresso dos outros. */
+export interface TunadoView {
+  mode: 'tunado';
+  jogo: number;
+  frs: FranchiseKey[];
+  passo: TunadoGame['passo'];
+  final: boolean;
+  rodada: number;
+  /** quantas rodadas o jogo deve ter, contando quem está no ar agora */
+  total: number;
+  /** ms que faltavam no relógio da fase quando o host mandou esta visão */
+  restante: number;
+  relogio: boolean;
+  encerrando: boolean;
+  dono: { id: string; nome: string };
+  tema: TunTema | null;
+  /** ids de quem tem o que fazer nesta fase, e de quem já fez */
+  jogam: string[];
+  prontos: string[];
+  /** o texto que mandei (na fase de texto) */
+  meuTexto: string | null;
+  /** os meus trabalhos na fase (escolher ou desenhar): quase sempre um; ninguém diz de quem é o texto */
+  minhas: { chave: string; texto: string; personagem: Entry | null; desenho: string | null }[];
+  recusa: { fr: FranchiseKey; nome: string } | null;
+  votacao: {
+    seq: number;
+    itens: TunFicha[];
+    /** índice em que votei */
+    mine: number | null;
+    podem: number;
+    votaram: number;
+    resultado: {
+      w: number | null;
+      como: NonNullable<TunadoGame['como']>;
+      votos: number[];
+      /** quem votou em cada um (null com voto secreto) */
+      quem: string[][] | null;
+      giro: (SpinPlan & { age: number }) | null;
+    } | null;
+  } | null;
+  /** só no fim */
+  campea: TunFicha | null;
+  galeria: { dono: string; tema: TunTema | null; vencedor: string | null; pecas: TunFicha[] }[] | null;
+  placar: { id: string; nome: string; pontos: number }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -1500,7 +1649,8 @@ export type GameView =
   | CamisetaView
   | GaleraView
   | TimesView
-  | FrankView;
+  | FrankView
+  | TunadoView;
 
 export interface RoomView {
   code: string;
@@ -1562,6 +1712,11 @@ export type ClientMsg =
   | { t: 'frkNome'; jogo: number; nome: string }
   | { t: 'frkPronto'; jogo: number; pronto: boolean }
   | { t: 'frkDesenho'; jogo: number; data: string }
+  /** Tunado (o desenho: data URL de imagem, só os traços) */
+  | { t: 'tunTema'; jogo: number; titulo: string; pedido: string; fr: FranchiseKey | null }
+  | { t: 'tunTexto'; jogo: number; rodada: number; texto: string }
+  | { t: 'tunEscolher'; jogo: number; chave: string; fr: FranchiseKey; nome: string }
+  | { t: 'tunDesenho'; jogo: number; chave: string; data: string }
   | { t: 'leave' }
   | { t: 'ping' };
 

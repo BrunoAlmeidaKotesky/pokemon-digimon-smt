@@ -9,7 +9,7 @@ de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta aut
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
 detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -36,7 +36,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
   Tipos: Tema, Narração e Memória (abaixo) e Ao vivo, Telefone sem fio e Monstro em partes (seção seguinte), que correm
   como uma partida com as regras deles dentro do Desenho; as opções deles (dicas, tempo de escrever, ver os outros) ficam
   nas regras do Desenho quando o tipo está marcado. O filtro por franquia (gerações do Pokémon, partes do JoJo...;
-  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-e-frankenstein)) vale pra todos os tipos.
+  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-e-tunado)) vale pra todos os tipos.
   - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
     pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
@@ -132,7 +132,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
 
 - Aba Online, modo Camiseta (carta própria no lobby). Inspirado na mecânica de um jogo de festa de estampar camisetas,
   com nome, textos, cores e a silhueta da camiseta nossos. O host marca as franquias das ideias (com o
-  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-e-frankenstein)), as rodadas (1 a 3), o tempo
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-e-tunado)), as rodadas (1 a 3), o tempo
   de cada fase (desenhar, perguntar, responder, montar; ou sem limite), o voto secreto e a roleta nos duelos. Precisa
   de 3 jogadores. Configuração salva de antes das perguntas (com um tempo só pra "escrever", `tempoFrase`) continua
   valendo: esse tempo vira o de perguntar, e o de responder fica no padrão (`camSettings`).
@@ -215,7 +215,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
 
 - Aba Online, modo Time dos sonhos (carta própria no lobby): cada um monta um time dos sonhos e a sala decide, num
   mata-mata, qual é o mais irado. Precisa de 2 jogadores. O host marca as franquias (com o
-  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-e-frankenstein)),
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-e-tunado)),
   o tempo pra montar (2, 3, 5 ou 10 minutos, ou sem limite), o voto secreto, a roleta nos duelos e os **papéis** do
   time: os 6 de padrão (líder, braço direito, faz tudo, suporte, atirador e gostosinha da equipe) podem ser renomeados
   (vale ao sair do campo ou com Enter; Esc desfaz), tirados ou acrescentados, de 3 a 8, com até 24 letras e sem repetir
@@ -261,7 +261,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
 
 - Aba Online, modo Frankenstein (carta própria no lobby): cada um monta uma criatura com pedaços de personagens, dá um
   nome, desenha a criatura e a sala decide, num mata-mata, qual vence a briga. Precisa de 2 jogadores. O host marca as
-  franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-e-frankenstein)),
+  franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-e-tunado)),
   os **atributos** da criatura (os 6 de padrão, força, velocidade, poder, sorte, traje e arma, podem ser renomeados,
   tirados ou acrescentados, de 3 a 8, com até 24 letras e sem repetir: o editor dos papéis do Time dos sonhos), quantas
   opções cada um vê por atributo (2 a 6, padrão 3, como no Draft), o tempo pra montar (1, 2, 3 ou 5 minutos, ou sem
@@ -304,9 +304,38 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
   (tela), as peças do mata-mata do Time dos sonhos e as mensagens `frkEscolher`, `frkNome`, `frkPronto` e
   `frkDesenho` (`src/online/protocol.ts`).
 
-### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft, Ranking, Top da galera, Time dos sonhos e Frankenstein)
+### Tunado (só online)
 
-- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft, do Ranking, do Top da galera, do Time dos sonhos e do Frankenstein (nas ofertas; na sala online e, no
+- Aba Online, modo Tunado (carta própria no lobby): uma rodada por jogador (ou mais: "Temas por jogador", de 1 a 3), em
+  ordem sorteada, a partir de 2 jogadores (o melhor é com 3 ou mais). Cada rodada tem um dono e cinco fases:
+  1. **Tema:** o dono escreve o tema ("Eu casaria com..."), se quiser o que o pessoal deve escrever, e se os personagens
+     saem de uma franquia só ou de qualquer uma das marcadas pelo host. "Sugerir um tema" preenche com um pronto.
+  2. **Texto:** todos escrevem um texto pro tema, inclusive o dono.
+  3. **Personagem:** os textos são embaralhados, e cada um escolhe um personagem pro texto de outra pessoa, na grade com
+     busca e filtros do Top da galera.
+  4. **Desenho:** embaralha de novo, e cada um recebe o texto e o personagem que outros fizeram, com a imagem já no
+     quadro, pra desenhar por cima.
+  5. **Votação:** todos os desenhos da rodada, sem dizer de quem é cada um (vale votar no próprio). Empate vai pra
+     roleta. O resultado mostra quem desenhou, quem escreveu e quem escolheu.
+- Pontos: 1 por voto pra quem desenhou; o vencedor da rodada dá mais 2 pra quem desenhou, 1 pra quem escreveu o texto e 1
+  pra quem escolheu o personagem. Com duas rodadas ou mais, os vencedores disputam uma votação final, que vale mais 3 pra
+  quem desenhou. No fim: o melhor da partida (antes e depois), o placar e tudo o que foi feito, por rodada.
+- Nada fica de fora: tema que o dono não escreveu a tempo e personagem que ninguém escolheu são sorteados (e marcados);
+  com menos textos que gente, um texto vai pra mais de uma pessoa; se alguém cai antes do desenho, o que era dele passa pra outro (que
+  faz dois, com o tempo dobrado); trabalho sem desenho entra na votação do mesmo jeito. Cada fase é de quem está no ar
+  quando ela abre: quem entra no meio pega a próxima. "Sair" no meio conta como cair.
+- Cada fase tem o seu tempo no lobby (ou sem limite), e o host pode seguir sem esperar. O que a pessoa já tinha feito vai
+  sozinho quando o tempo acaba.
+- **Desenhar por cima:** o quadro (`src/components/desenho/`, propriedade `fundo`) mostra a imagem do personagem num
+  canvas próprio, atrás dos traços, e exporta só os traços, transparentes; as telas põem um por cima do outro. Assim
+  funciona também com as imagens que o site não pode ler (JoJo, Yu-Gi-Oh! e as outras de `SEM_CORS`). Nessas, o balde só
+  pinta dentro de um contorno fechado e o conta-gotas só pega cor dos traços.
+- Regras em `src/online/tunado.ts`, tela em `src/modes/online/Tunado.tsx`, testes em `src/online/tunado.test.ts` e
+  `tests/online-tunado.spec.ts`.
+
+### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein e Tunado)
+
+- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft, do Ranking, do Top da galera, do Time dos sonhos, do Tunado e do Frankenstein (nas ofertas; na sala online e, no
   Campeonato e no Ranking, sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do
   Pokémon, partes do JoJo e o que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da
   franquia (`public/catalogo/`, o mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
@@ -318,7 +347,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Adivin
   chave que cabe (12 personagens num de 16 = 8), o top do Ranking fica do tamanho do que sobrou, no Draft cada um vê
   menos opções daquela franquia e no Frankenstein os últimos atributos ficam com menos opções. O resumo da barra de
   começar cita o filtro.
-- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `galera`, `times`, `frank`,
+- Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `galera`, `times`, `frank`, `tunado`,
   `desenho`, `camiseta`; sem o campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os
   catálogos das franquias filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo
   (`src/online/filtros.ts`), inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o

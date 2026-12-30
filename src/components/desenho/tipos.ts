@@ -1,6 +1,13 @@
 // Tipos do quadro de desenho que o resto do site usa (o contrato) e os internos da interface. Sem Fabric aqui: este
 // arquivo entra no pacote principal; o motor (motor.ts) e o Fabric chegam depois, por import() dinâmico.
 
+/**
+ * Desenho por cima de uma imagem (a prop `fundo` do Quadro): ela fica inteira e centralizada numa caixa com este tanto
+ * do lado da folha, sobrando papel em volta. Quem mostra o desenho depois põe a imagem no mesmo lugar (em CSS, 10% de
+ * margem de cada lado e object-fit: contain) e o exportado, transparente, por cima dela.
+ */
+export const FUNDO_ESCALA = 0.8;
+
 /** Operação no quadro, pra transmitir ao vivo (pela rede, em JSON). `id` é estável e único (prefixo do autor + contador). */
 export type OpQuadro =
   /** objeto novo (JSON do Fabric, com o id dentro) */
@@ -12,9 +19,10 @@ export type OpQuadro =
   | { t: 'limpar' };
 
 export interface QuadroHandle {
-  /** imagem do desenho: data URL image/webp 512×512 com fundo branco, no máximo ~300 KB (baixa a qualidade até caber; sem webp, png/jpeg). Sem a vista de zoom. */
+  /** imagem do desenho: data URL image/webp 512×512 com fundo branco, no máximo ~300 KB (baixa a qualidade até caber; sem webp, png/jpeg). Sem a vista de zoom.
+   * Com `fundo`, só os traços, em fundo transparente (webp, ou png menor onde não há webp; nunca jpeg). */
   exportar(): string;
-  /** true se nada foi desenhado (ou foi tudo apagado/desfeito) */
+  /** true se nada foi desenhado (ou foi tudo apagado/desfeito); a imagem do `fundo` não conta */
   vazio(): boolean;
   /** apaga tudo e zera o histórico (nova rodada) */
   limpar(): void;
