@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import './galera.css';
 import type { RoomView } from '../../online/types';
-import { host } from '../../online/runtime';
 import { gradeVazia, type FiltroGrade } from '../../online/galera-grade';
 import type { Filtros } from '../../filtros/facetas';
 import { frColor, label, useApp } from '../../state/app';
+import { useMesa } from '../bolinhas/mesa';
 import { Grade } from './Grade';
 
 const cor = (fr: string) => ({ ['--c' as string]: frColor(fr) }) as CSSProperties;
@@ -103,6 +103,7 @@ export function JanelaEscolha({ pre, titulo, frs, x, minhas, recusa, filtros, on
 export function EscolherFase({ v, prontos, onPronto, chamada, nota, seguir, dica, ...p }: EscolhaProps & {
   v: RoomView; prontos: string[]; onPronto: (pronto: boolean) => void; chamada: string; nota: ReactNode; seguir: string; dica: string;
 }) {
+  const { host, sozinho } = useMesa();
   const pronto = prontos.includes(v.me);
   // quem volta (recarregou a página) já pronto cai direto na espera
   const [aberta, setAberta] = useState(!pronto);
@@ -112,9 +113,11 @@ export function EscolherFase({ v, prontos, onPronto, chamada, nota, seguir, dica
       <div className="panel stack">
         <h2 style={{ margin: 0 }}>{pronto ? 'Escolha feita!' : chamada}</h2>
         <p style={{ margin: 0 }}>{nota}</p>
-        <p className="mute" style={{ margin: 0 }} role="status" id={p.pre + 'Faltam'}>
-          {prontos.length} de {v.players.length} prontos.{faltam.length > 0 && ` Falta: ${faltam.map(j => j.name + (j.online ? '' : ' (fora do ar)')).join(', ')}.`}
-        </p>
+        {!sozinho && (
+          <p className="mute" style={{ margin: 0 }} role="status" id={p.pre + 'Faltam'}>
+            {prontos.length} de {v.players.length} prontos.{faltam.length > 0 && ` Falta: ${faltam.map(j => j.name + (j.online ? '' : ' (fora do ar)')).join(', ')}.`}
+          </p>
+        )}
         {p.minhas.length > 0 && (
           <ul className="gal-meus" id={p.pre + 'Minhas'}>
             {p.minhas.map(m => <li key={m.fr + m.nome} style={cor(m.fr)}><b>{m.nome}</b> <span className="mute">{label(m.fr)}</span></li>)}

@@ -8,7 +8,8 @@ vai pra uma posição do top e fica travado lá), Placar, franquias personalizad
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
-detalhes logo abaixo) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
+detalhes logo abaixo), Bolinhas (corridas de bolinhas em 3D com personagens dentro, pra palpitar ou pilotar;
+[detalhes](#aba-bolinhas-sem-sala)) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
 Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado, Corrida de bolinhas, Pilote a bolinha, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
@@ -333,9 +334,9 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - Regras em `src/online/tunado.ts`, tela em `src/modes/online/Tunado.tsx`, testes em `src/online/tunado.test.ts` e
   `tests/online-tunado.spec.ts`.
 
-### Corrida de bolinhas (só online)
+### Corrida de bolinhas
 
-- Aba Online, modo Corrida de bolinhas. O host marca as franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-e-pilote-a-bolinha)),
+- Aba Online, modo Corrida de bolinhas (sem sala: [aba Bolinhas](#aba-bolinhas-sem-sala)). O host marca as franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-e-pilote-a-bolinha)),
   os personagens por pessoa (1 a 5; o padrão é 2, e a conta cai sozinha em sala cheia pra caber no limite de 40
   bolinhas), as corridas (1 a 5), o tamanho e a dificuldade da pista, o céu (um sorteado por corrida ou sempre o mesmo) e
   o tempo do palpite (30 a 90 s ou sem limite). Dá pra jogar sozinho.
@@ -352,9 +353,9 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - Regras em `src/online/corrida.ts`, tela em `src/modes/online/Corrida.tsx`, testes em `src/online/corrida.test.ts` e
   `tests/online-corrida.spec.ts`. Pista e física em `src/bolinhas/`, cena 3D em `src/modes/bolinhas/`.
 
-### Pilote a bolinha (só online)
+### Pilote a bolinha
 
-- Aba Online, modo Pilote a bolinha. As mesmas opções de franquia, corridas, pista e céu da Corrida de bolinhas, mais
+- Aba Online, modo Pilote a bolinha (sem sala: [aba Bolinhas](#aba-bolinhas-sem-sala)). As mesmas opções de franquia, corridas, pista e céu da Corrida de bolinhas, mais
   "Bolinhas batem umas nas outras" (desligado, uma passa por dentro da outra). Dá pra treinar sozinho.
 - Cada um escolhe um personagem (podem repetir) e controla a própria bolinha, com a câmera atrás dela. Quem não escolhe
   até a largada corre com um sorteado. Dá pra trocar de personagem entre uma corrida e outra. Quem entra no meio assiste
@@ -368,6 +369,21 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   recusado pelo host quando não é possível.
 - Regras em `src/online/pilotos.ts`, tela em `src/modes/online/Pilotos.tsx`, testes em `src/online/pilotos.test.ts` e
   `tests/online-pilotos.spec.ts`.
+
+### Aba Bolinhas (sem sala)
+
+- Aba **Bolinhas** (link direto `?aba=bolinhas`): os dois modos neste aparelho, sem sala e sem conexão com outros
+  aparelhos. A internet só serve pra abrir o site, as listas e as imagens dos personagens. A configuração fica em
+  `pdx-bolinhas`.
+- Corrida de bolinhas: de 1 a 8 pessoas na mesma tela, uma de cada vez, tanto pra escolher os personagens quanto pra dar
+  o palpite. Sem relógio. Durante a corrida aparece o palpite de cada uma.
+- Pilote a bolinha: uma pessoa contra até 9 adversários do computador (0 = sozinho), em três ritmos. Eles usam o piloto
+  automático e batem em quem joga, e quem joga bate neles (`src/bolinhas/rivais.ts`). Não vale o limite de 30 segundos
+  depois do primeiro. Ao desistir, ou ao ver o resultado antes de todos chegarem, os adversários ficam com o tempo que
+  fariam.
+- As regras e as telas são as da sala: `src/modes/bolinhas/local.ts` roda `reduce` e `viewFor` no próprio aparelho, e as
+  telas pegam as ações de `useMesa` (`mesa.ts`), que vem da sala ou do jogo local. Testes em `rivais.test.ts`,
+  `local.test.ts` e `tests/bolinhas.spec.ts`.
 
 ### Pista, física e cena 3D das bolinhas
 

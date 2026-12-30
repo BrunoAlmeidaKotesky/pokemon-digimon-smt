@@ -1,0 +1,9 @@
+/* Aba Bolinhas (sem sala): a configuração e a barra de cima; a partida usa src/modes/online/bolinhas.css. */
+.bol-nomes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.bol-nomes input{width:100%;min-width:0}
+.bol-aviso-inicio{color:var(--bad);font-weight:600}
+.bol-topo{margin:0;align-items:center}
+.bol-topo>b{margin-right:auto;font:700 18px var(--display)}
+#bolPartida:has(.bol-correndo){gap:6px}
+/* sem a barra da sala, a cena aproveita a altura */
+@media (min-width:761px){#bolPartida .bol-correndo .bol-palco:not(.cheia){height:clamp(320px,calc(100dvh - 120px),900px)}}

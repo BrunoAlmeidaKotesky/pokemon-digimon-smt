@@ -1,13 +1,13 @@
 // Peças de uma fase com relógio (modos de bolinhas): o tempo que falta, contado da última visão do host, e o que fazer
 // quando ele está acabando.
 import { useEffect, useRef } from 'react';
-import { online } from '../../online/runtime';
+import { useMesa } from '../bolinhas/mesa';
 import { useAgora } from '../adivinha/relogio';
 
 /** Quanto falta (ms), a partir da última visão que chegou do host; null = sem relógio. */
 export function useResta(relogio: boolean, restante: number): number | null {
-  const agora = useAgora();
-  return relogio ? Math.max(0, restante - Math.max(0, agora - online.recebido)) : null;
+  const agora = useAgora(), { recebido } = useMesa();
+  return relogio ? Math.max(0, restante - Math.max(0, agora - recebido())) : null;
 }
 export function Relogio({ ms, id }: { ms: number; id: string }) {
   const seg = Math.ceil(ms / 1000);

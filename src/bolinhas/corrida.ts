@@ -167,7 +167,8 @@ export class Corrida {
   /** jeito de cada uma: ritmo de base e as ondas do ritmo e do desvio */
   private readonly jeito: { r: number; a: number; b: number; c: number; d: number; e: number; f: number }[];
 
-  constructor(readonly pista: Pista, semente: number, readonly n: number, malha?: Malha) {
+  /** `forca` multiplica o ritmo de todas (o nível dos adversários do computador); 1 = a corrida de sempre. */
+  constructor(readonly pista: Pista, semente: number, readonly n: number, malha?: Malha, forca = 1) {
     this.mundo = new Mundo(pista, n, malha);
     this.rastros = Array.from({ length: n }, () => new Rastro(pista));
     this.ax = new Float64Array(n);
@@ -185,7 +186,7 @@ export class Corrida {
       (this.rastros[i] as Rastro).no = 8 - Math.floor((vagas[i] as number) / 7);
     }
     this.jeito = Array.from({ length: n }, () => ({
-      r: 0.97 + rand() * 0.06, a: 0.5 + rand() * 0.5, b: rand() * 6.28, c: 0.25 + rand() * 0.35, d: rand() * 6.28, e: 0.9 + rand() * 0.6, f: rand() * 6.28,
+      r: (0.97 + rand() * 0.06) * forca, a: 0.5 + rand() * 0.5, b: rand() * 6.28, c: 0.25 + rand() * 0.35, d: rand() * 6.28, e: 0.9 + rand() * 0.6, f: rand() * 6.28,
     }));
   }
 

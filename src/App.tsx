@@ -12,8 +12,9 @@ import { Catalog } from './modes/catalog/Catalog';
 import { Autobatalha } from './modes/autobatalha/Autobatalha';
 import { Adivinha } from './modes/adivinha/Adivinha';
 import { Paleta } from './modes/paleta/Paleta';
+import { AbaBolinhas } from './modes/bolinhas/Aba';
 
-const TABS: [Mode, string][] = [['duel', 'Duelo'], ['trio', 'Trio'], ['quartet', 'Quarteto'], ['cup', 'Campeonato'], ['rank', 'Ranking'], ['stats', 'Placar'], ['customs', 'Personalizar'], ['catalog', 'Catálogo'], ['autobatalha', 'Autobatalha'], ['adivinha', 'Adivinha'], ['paleta', 'Paleta'], ['online', 'Online']];
+const TABS: [Mode, string][] = [['duel', 'Duelo'], ['trio', 'Trio'], ['quartet', 'Quarteto'], ['cup', 'Campeonato'], ['rank', 'Ranking'], ['stats', 'Placar'], ['customs', 'Personalizar'], ['catalog', 'Catálogo'], ['autobatalha', 'Autobatalha'], ['adivinha', 'Adivinha'], ['paleta', 'Paleta'], ['bolinhas', 'Bolinhas'], ['online', 'Online']];
 
 export function App() {
   const app = useApp();
@@ -35,6 +36,7 @@ export function App() {
       <Autobatalha />
       <Adivinha />
       <Paleta />
+      <AbaBolinhas />
       <Online />
     </div>
   );
@@ -91,10 +93,12 @@ function Abas({ mode }: { mode: Mode }) {
   }, [medir]);
   useLayoutEffect(centrar, [mode, centrar]);
   useEffect(() => {
-    window.addEventListener('resize', centrar);
+    // a faixa muda de tamanho com a janela, e some durante a corrida de bolinhas: na volta, a rolagem recomeça do zero
+    const ro = new ResizeObserver(centrar);
+    if (ref.current) ro.observe(ref.current);
     // a fonte do título chega depois e muda a largura das abas
     document.fonts?.ready.then(centrar, () => {});
-    return () => window.removeEventListener('resize', centrar);
+    return () => ro.disconnect();
   }, [centrar]);
   return (
     <nav ref={ref} aria-label="Modos" onScroll={medir}>
