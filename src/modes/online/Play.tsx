@@ -22,8 +22,10 @@ import { FrankPlay } from './Frank';
 import { TunadoPlay } from './Tunado';
 import { CorridaPlay } from './Corrida';
 import { PilotosPlay } from './Pilotos';
+import { EmpurraPlay } from './Empurra';
+import { FutebolPlay } from './Futebol';
 
-const MODE_TITLE = { duel: 'Duelo', trio: 'Trio', quartet: 'Quarteto', cup: 'Campeonato', draft: 'Draft', rank: 'Ranking', adivinha: 'Adivinha', batizado: 'Batizado', desenho: 'Desenho', aovivo: 'Ao vivo', telefone: 'Telefone sem fio', partes: 'Monstro em partes', camiseta: 'Camiseta', galera: 'Top da galera', times: 'Time dos sonhos', frank: 'Frankenstein', tunado: 'Tunado', corrida: 'Corrida de bolinhas', pilotos: 'Pilote a bolinha' } as const;
+const MODE_TITLE = { duel: 'Duelo', trio: 'Trio', quartet: 'Quarteto', cup: 'Campeonato', draft: 'Draft', rank: 'Ranking', adivinha: 'Adivinha', batizado: 'Batizado', desenho: 'Desenho', aovivo: 'Ao vivo', telefone: 'Telefone sem fio', partes: 'Monstro em partes', camiseta: 'Camiseta', galera: 'Top da galera', times: 'Time dos sonhos', frank: 'Frankenstein', tunado: 'Tunado', corrida: 'Corrida de bolinhas', pilotos: 'Pilote a bolinha', empurra: 'Empurra-empurra', futebol: 'Futebol' } as const;
 export const votos = (n: number) => `${n} ${n === 1 ? 'voto' : 'votos'}`;
 export const nomeLista = (ns: string[]) => ns.length <= 1 ? ns.join('') : ns.slice(0, -1).join(', ') + ' e ' + ns.at(-1);
 
@@ -42,7 +44,7 @@ export function Play({ v }: { v: RoomView }) {
       </div>
       {g?.mode === 'draft' ? <DraftPlay v={v} /> : g?.mode === 'rank' ? <RankPlay v={v} /> : g?.mode === 'adivinha' ? <AdivinhaPlay v={v} /> : g?.mode === 'batizado' ? <BatizadoPlay v={v} /> : g?.mode === 'desenho' ? <DesenhoPlay v={v} /> : g?.mode === 'aovivo' ? <AoVivoPlay v={v} />
         : g?.mode === 'telefone' ? <TelefonePlay v={v} /> : g?.mode === 'partes' ? <PartesPlay v={v} /> : g?.mode === 'camiseta' ? <CamisetaPlay v={v} /> : g?.mode === 'galera' ? <GaleraPlay v={v} /> : g?.mode === 'times' ? <TimesPlay v={v} /> : g?.mode === 'frank' ? <FrankPlay v={v} /> : g?.mode === 'tunado' ? <TunadoPlay v={v} />
-        : g?.mode === 'corrida' ? <CorridaPlay v={v} /> : g?.mode === 'pilotos' ? <PilotosPlay v={v} />
+        : g?.mode === 'corrida' ? <CorridaPlay v={v} /> : g?.mode === 'pilotos' ? <PilotosPlay v={v} /> : g?.mode === 'empurra' ? <EmpurraPlay v={v} /> : g?.mode === 'futebol' ? <FutebolPlay v={v} />
         : v.vote && <VoteBox v={v} vote={v.vote} />}
       {champ && g?.mode === 'cup' && <CupEnd v={v} />}
       {g?.mode === 'cup' && (

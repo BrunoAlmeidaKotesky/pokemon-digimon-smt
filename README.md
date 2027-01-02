@@ -8,9 +8,9 @@ vai pra uma posição do top e fica travado lá), Placar, franquias personalizad
 de imagens próprias), Autobatalha (jogo de montar time com sinergias e luta automática, contra 7 bots ou online com
 amigos; design em [docs/tft/autobatalha.md](docs/tft/autobatalha.md)), Adivinha (descobrir o personagem pelas pistas,
 sozinho ou online; detalhes logo abaixo), Paleta (pintar de memória a figura de um personagem visto por alguns segundos;
-detalhes logo abaixo), Bolinhas (corridas de bolinhas em 3D com personagens dentro, pra palpitar ou pilotar;
-[detalhes](#aba-bolinhas-sem-sala)) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
-Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado, Corrida de bolinhas, Pilote a bolinha, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
+detalhes logo abaixo), Bolinhas (em 3D, com personagens dentro: corridas pra palpitar ou pilotar e o Empurra-empurra;
+[detalhes](#aba-bolinhas-sem-sala)), Futebol (dois times de personagens, de 2 a 11 de cada lado; [detalhes](#futebol)) e Online (salas com votação em cada celular: Duelo, Trio, Quarteto,
+Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado, Corrida de bolinhas, Pilote a bolinha, Empurra-empurra, Futebol, Adivinha, Batizado, Desenho e Camiseta, via PeerJS). O passo a passo pra jogar as salas da aba Online com amigos está em
 [RELATORIO.md](RELATORIO.md#como-testar-com-amigos); o da Autobatalha, logo abaixo.
 
 ### Batizado (só online)
@@ -37,7 +37,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   Tipos: Tema, Narração e Memória (abaixo) e Ao vivo, Telefone sem fio e Monstro em partes (seção seguinte), que correm
   como uma partida com as regras deles dentro do Desenho; as opções deles (dicas, tempo de escrever, ver os outros) ficam
   nas regras do Desenho quando o tipo está marcado. O filtro por franquia (gerações do Pokémon, partes do JoJo...;
-  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-e-pilote-a-bolinha)) vale pra todos os tipos.
+  seção [Filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-pilote-a-bolinha-e-empurra-empurra)) vale pra todos os tipos.
   - Tema: o site sorteia um personagem e mostra só o nome; todo mundo desenha de cabeça. Na votação a imagem aparece
     pra comparar.
   - Narração: um jogador por vez (o narrador) vê o personagem e descreve no chat; os outros desenham. O nome que o
@@ -133,7 +133,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 
 - Aba Online, modo Camiseta (carta própria no lobby). Inspirado na mecânica de um jogo de festa de estampar camisetas,
   com nome, textos, cores e a silhueta da camiseta nossos. O host marca as franquias das ideias (com o
-  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-e-pilote-a-bolinha)), as rodadas (1 a 3), o tempo
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-pilote-a-bolinha-e-empurra-empurra)), as rodadas (1 a 3), o tempo
   de cada fase (desenhar, perguntar, responder, montar; ou sem limite), o voto secreto e a roleta nos duelos. Precisa
   de 3 jogadores. Configuração salva de antes das perguntas (com um tempo só pra "escrever", `tempoFrase`) continua
   valendo: esse tempo vira o de perguntar, e o de responder fica no padrão (`camSettings`).
@@ -216,7 +216,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 
 - Aba Online, modo Time dos sonhos (carta própria no lobby): cada um monta um time dos sonhos e a sala decide, num
   mata-mata, qual é o mais irado. Precisa de 2 jogadores. O host marca as franquias (com o
-  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-e-pilote-a-bolinha)),
+  [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-pilote-a-bolinha-e-empurra-empurra)),
   o tempo pra montar (2, 3, 5 ou 10 minutos, ou sem limite), o voto secreto, a roleta nos duelos e os **papéis** do
   time: os 6 de padrão (líder, braço direito, faz tudo, suporte, atirador e gostosinha da equipe) podem ser renomeados
   (vale ao sair do campo ou com Enter; Esc desfaz), tirados ou acrescentados, de 3 a 8, com até 24 letras e sem repetir
@@ -262,7 +262,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 
 - Aba Online, modo Frankenstein (carta própria no lobby): cada um monta uma criatura com pedaços de personagens, dá um
   nome, desenha a criatura e a sala decide, num mata-mata, qual vence a briga. Precisa de 2 jogadores. O host marca as
-  franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-e-pilote-a-bolinha)),
+  franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-pilote-a-bolinha-e-empurra-empurra)),
   os **atributos** da criatura (os 6 de padrão, força, velocidade, poder, sorte, traje e arma, podem ser renomeados,
   tirados ou acrescentados, de 3 a 8, com até 24 letras e sem repetir: o editor dos papéis do Time dos sonhos), quantas
   opções cada um vê por atributo (2 a 6, padrão 3, como no Draft), o tempo pra montar (1, 2, 3 ou 5 minutos, ou sem
@@ -336,7 +336,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 
 ### Corrida de bolinhas
 
-- Aba Online, modo Corrida de bolinhas (sem sala: [aba Bolinhas](#aba-bolinhas-sem-sala)). O host marca as franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-e-pilote-a-bolinha)),
+- Aba Online, modo Corrida de bolinhas (sem sala: [aba Bolinhas](#aba-bolinhas-sem-sala)). O host marca as franquias (com o [filtro por franquia](#filtro-por-franquia-desenho-camiseta-campeonato-draft-ranking-top-da-galera-time-dos-sonhos-frankenstein-tunado-corrida-de-bolinhas-pilote-a-bolinha-e-empurra-empurra)),
   os personagens por pessoa (1 a 5; o padrão é 2, e a conta cai sozinha em sala cheia pra caber no limite de 40
   bolinhas), as corridas (1 a 5), o tamanho e a dificuldade da pista, o céu (um sorteado por corrida ou sempre o mesmo) e
   o tempo do palpite (30 a 90 s ou sem limite). Dá pra jogar sozinho.
@@ -370,9 +370,35 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - Regras em `src/online/pilotos.ts`, tela em `src/modes/online/Pilotos.tsx`, testes em `src/online/pilotos.test.ts` e
   `tests/online-pilotos.spec.ts`.
 
+### Empurra-empurra
+
+- Aba Online, modo Empurra-empurra (sem sala: [aba Bolinhas](#aba-bolinhas-sem-sala)). Cada um é uma bolinha com o
+  personagem dentro, numa arena que flutua. O chão treme, pisca e cai aos pedaços; o último de pé vence a rodada. De 1 a 9
+  rodadas, com arena nova a cada uma, três tamanhos e três ritmos de queda.
+- O chão que sobra nunca se parte em dois, e no fim cai inteiro: toda rodada acaba. O chão dura
+  85, 62 ou 42 segundos conforme o ritmo, com 15% a menos na arena pequena e a mais na grande.
+- Impulso com recarga de 2,4 segundos: empurra forte quem estiver na frente. Espaço, botão na tela ou botão do controle.
+- A câmera vai atrás da bolinha e vira pra onde a pessoa manda; levar um empurrão não vira a câmera (`rumo.ts`). Setas na
+  borda da tela mostram quem está perto e fora da vista, e um mapinha mostra o chão que sobrou.
+- Pontos: 1 por bolinha que caiu antes da sua, mais 2 pra quem vence. Quem cai com menos de 0,1 segundo de diferença
+  divide o lugar e os pontos; se o host encerra a rodada, quem está de pé divide a vitória.
+- Até 9 adversários do computador (16 bolinhas ao todo), em três jeitos. Eles só sabem o que aparece na tela: um ladrilho
+  só é perigoso pra eles depois que começa a avisar. Pontuam como todo mundo.
+- Na rede, o host simula todo mundo, e os jogadores só mandam o comando: um empurrão tem que ser o mesmo pros dois lados.
+  O host manda uma foto umas 15 vezes por segundo, fora do estado da sala; cada aparelho anda com a mesma física da foto
+  até agora (`previsao.ts`), pra própria bolinha responder na hora. No estado só entram as quedas. As quedas do chão saem da
+  semente e não viajam. Com a aba do host escondida a rodada continua (`src/online/relogio.ts`, um Worker).
+- Quem cai da sala continua na rodada pelo computador até voltar; quem o host remove sai da arena na hora; quem entra no
+  meio assiste e joga a próxima.
+- Mudou a física ou o gerador da arena: some 1 em `VERSAO_EMPURRA` (`src/bolinhas/arena.ts`).
+- Motor em `src/bolinhas/` (`arena.ts`, `ringue.ts`, `brigoes.ts`, `rodada.ts`, `previsao.ts`), regras em
+  `src/online/empurra.ts`, a ligação dos dois em `src/online/empurra-mesa.ts`, tela em `src/modes/online/Empurra.tsx` e a
+  cena em `src/modes/bolinhas/` (`motor-empurra.ts`, `cena-arena.ts`, `radar.ts`). Testes ao lado de cada um e em
+  `tests/online-empurra.spec.ts`.
+
 ### Aba Bolinhas (sem sala)
 
-- Aba **Bolinhas** (link direto `?aba=bolinhas`): os dois modos neste aparelho, sem sala e sem conexão com outros
+- Aba **Bolinhas** (link direto `?aba=bolinhas`): os três modos neste aparelho, sem sala e sem conexão com outros
   aparelhos. A internet só serve pra abrir o site, as listas e as imagens dos personagens. A configuração fica em
   `pdx-bolinhas`.
 - Corrida de bolinhas: de 1 a 8 pessoas na mesma tela, uma de cada vez, tanto pra escolher os personagens quanto pra dar
@@ -381,6 +407,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   automático e batem em quem joga, e quem joga bate neles (`src/bolinhas/rivais.ts`). Não vale o limite de 30 segundos
   depois do primeiro. Ao desistir, ou ao ver o resultado antes de todos chegarem, os adversários ficam com o tempo que
   fariam.
+- Empurra-empurra: uma pessoa contra 1 a 9 do computador. Ao desistir, a sua bolinha cai e o resto da rodada termina na hora.
 - As regras e as telas são as da sala: `src/modes/bolinhas/local.ts` roda `reduce` e `viewFor` no próprio aparelho, e as
   telas pegam as ações de `useMesa` (`mesa.ts`), que vem da sala ou do jogo local. Testes em `rivais.test.ts`,
   `local.test.ts` e `tests/bolinhas.spec.ts`.
@@ -399,9 +426,39 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - Céu: sete prontos, pintados na hora (`ceus.ts`). No botão "Céu" cada um troca o da própria tela, inclusive por uma
   imagem do aparelho (foto 360 ou comum), guardada só ali (`pdx-ceu`, `pdx-ceu-img`).
 
-### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado, Corrida de bolinhas e Pilote a bolinha)
+### Futebol
 
-- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft, do Ranking, do Top da galera, do Time dos sonhos, do Tunado, da Corrida de bolinhas, do Pilote a bolinha e do Frankenstein (nas ofertas; na sala online e, no
+- Aba **Futebol** (link direto `?aba=futebol`): 1 ou 2 pessoas neste aparelho, sem sala. Aba Online, modo Futebol: cada
+  pessoa no seu aparelho, até 10 de cada lado. Visão de cima com câmera inclinada, desenhada em 2D (canvas).
+- **Times:** de 2 a 11 por lado, contando o goleiro, que é do computador. O campo, a câmera e o cenário crescem com o
+  número de jogadores (quadra, arena, estádio; as medidas saem de `src/futebol/campo.ts`). Cada um entra num time, escolhe
+  a sua parte dos personagens de qualquer franquia, e as vagas que sobram vêm de um dos 12 times prontos
+  (`src/futebol/times.ts`, misturando franquias) ou de um sorteio nas franquias marcadas (o filtro por franquia vale só
+  pra esse sorteio). Com 3 pessoas, uma joga sozinha.
+- **Placas em volta do campo:** quem cria a sala (ou joga sem sala) escreve as mensagens, de 1 a 12, com até 28
+  caracteres cada (`src/futebol/placas.ts`). No estádio, as faixas da torcida usam as mesmas mensagens.
+- **Atributos** (velocidade, chute, passe, drible, defesa, força): sorteados a cada partida. A franquia só puxa a
+  distribuição pra um lado (`TENDENCIAS`, em `atributos.ts`), sem dar pontos a mais.
+- **Jogo:** cada pessoa controla um jogador por vez e troca quando quer; os outros são do computador (três níveis). Passe,
+  enfiada, lançamento, tabela, chute com força e com efeito, cabeceio, voleio, bicicleta, corte, caneta, giro, chapéu, bote e
+  carrinho.
+- **Regras:** lateral, tiro de meta, escanteio, impedimento (a partir de 5 por time), falta com vantagem e barreira, cartões
+  e expulsão, pênalti, acréscimos, intervalo com troca de lado e decisão por pênaltis. Faltas, impedimento e decisão por
+  pênaltis podem ser desligados.
+- **Comandos:** teclado, botões na tela e controle de videogame (API Gamepad), com os botões trocáveis em "Ver os comandos".
+  Ficam em `pdx-futebol-controles`; a configuração sem sala, em `pdx-futebol`; o som, em `pdx-futebol-som`.
+- A bola é um Bakugan dentro de uma esfera transparente.
+- **Na sala,** a partida roda no aparelho do host (60 passos por segundo), fora do estado da sala: os outros mandam os
+  comandos e recebem de 20 a 30 quadros por segundo, mostrados com um pequeno atraso. Quem cai é substituído pelo
+  computador até voltar; quem entra no meio assiste e joga a próxima. Mudou o que viaja nos quadros: some 1 em
+  `VERSAO_FUTEBOL` (`jogo.ts`).
+- Código: motor e regras em `src/futebol/` (puro), tela em `src/modes/futebol/`, sala em `src/online/futebol.ts` (regras da
+  sala), `src/online/futebol-mesa.ts` (host e convidado) e `src/modes/online/Futebol.tsx`. Testes ao lado de cada um,
+  `tests/futebol.spec.ts` e `tests/online-futebol.spec.ts`.
+
+### Filtro por franquia (Desenho, Camiseta, Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado, Corrida de bolinhas, Pilote a bolinha e Empurra-empurra)
+
+- Na configuração do Desenho, da Camiseta (nas ideias), do Campeonato, do Draft, do Ranking, do Top da galera, do Time dos sonhos, do Tunado, da Corrida de bolinhas, do Pilote a bolinha, do Empurra-empurra e do Frankenstein (nas ofertas; na sala online e, no
   Campeonato e no Ranking, sozinho) dá pra escolher quem entra no sorteio de cada franquia que tem filtro: gerações do
   Pokémon, partes do JoJo e o que mais estiver em `DEF_FACETAS` (`src/filtros/facetas.ts`), lido do catálogo da
   franquia (`public/catalogo/`, o mesmo da aba Catálogo, baixado só quando o filtro é aberto ou está ligado).
@@ -414,7 +471,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   menos opções daquela franquia e no Frankenstein os últimos atributos ficam com menos opções. O resumo da barra de
   começar cita o filtro.
 - Na sala, o filtro fica em `filtros` dentro da configuração de cada modo (`cup`, `draft`, `rank`, `galera`, `times`, `frank`, `tunado`,
-  `corrida`, `pilotos`, `desenho`, `camiseta`; sem o campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os
+  `corrida`, `pilotos`, `empurra`, `futebol` (só no sorteio das vagas), `desenho`, `camiseta`; sem o campo = sem filtro, como a configuração salva antiga em `pdx-online-cfg`). O host espera os
   catálogos das franquias filtradas antes de sortear e troca as listas pelas filtradas em todo sorteio do modo
   (`src/online/filtros.ts`), inclusive nas partidas de Ao vivo, Telefone e Monstro do Desenho. Não começa se o
   catálogo não carregou ou se ninguém passa no filtro. Quem recebe a configuração limpa o filtro com `limparFiltros`

@@ -27,3 +27,13 @@ Só entra o que não tem lugar próprio na tabela "Onde mora cada tipo".
   --ignore-gpu-blocklist`; o teste do repositório roda sem placa de vídeo, em janela pequena (2026-12-30)
 - Cor `var(--x)` some ou vira preto no canvas e no Three.js → `frColor` devolve a variável do CSS, que só o CSS entende
   → resolver com `getComputedStyle` antes de usar (2026-12-30)
+- Script de Playwright que faz `import('/src/...')` no Vite dev lê estado vazio, parecendo que a sala não existe → depois
+  de uma edição o Vite serve o módulo com `?t=...`, e o import puro cria uma segunda cópia dele → reiniciar o Vite antes
+  de medir assim (2027-01-02)
+- Simulação em TypeScript fora do Vitest sem ferramenta pra empacotar (não há esbuild aqui) → o Vite 8 usa o rolldown →
+  empacotar por `node_modules/rolldown/dist/index.mjs` com `resolve.alias` pra `src/` e rodar com `node` (2027-01-02)
+- Campo do futebol mudou de tamanho e testes de jogada falharam sem a regra ter mudado → dependiam de posição fixa (um
+  rival alinhado, um passe que chegava sozinho) → em teste de simulação, conferir o primeiro acontecimento (quem pegou a
+  bola), não o estado depois de um tempo fixo (2027-01-02)
+- Bola sumia da tela no canto de perto e nenhuma foto mostrou → a câmera limitava a borda pela largura no meio do campo,
+  e perto dela cabe menos → câmera tem teste que varre cantos, tamanhos e telas (`camera.test.ts`) (2027-01-02)

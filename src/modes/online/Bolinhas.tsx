@@ -1,11 +1,11 @@
-// O que os dois modos de bolinhas (Corrida de bolinhas e Pilote a bolinha) têm em comum na tela: a configuração da
+// O que os modos de bolinhas (Corrida de bolinhas, Pilote a bolinha e Empurra-empurra) têm em comum na tela: a configuração da
 // pista, a bolinha com o personagem dentro, o pódio, os tempos e o placar final.
 import type { CSSProperties, ReactNode } from 'react';
 import './bolinhas.css';
 import type { Entry } from '../../types';
 import type { OnlineConfig } from '../../online/types';
 import { BOL_CEUS, BOL_CORRIDAS, BOL_DIFICULDADES, BOL_TAMANHOS } from '../../online/corrida';
-import { NOME_CEU, VERSAO_BOLINHAS, type Dificuldade, type Tamanho } from '../../bolinhas/tipos';
+import { NOME_CEU, VERSAO_BOLINHAS, type CeuCfg, type Dificuldade, type Tamanho } from '../../bolinhas/tipos';
 import { frColor, label } from '../../state/app';
 import type { Filtros } from '../../filtros/facetas';
 import { FiltroFranquias } from '../../components/FiltroFranquias';
@@ -32,9 +32,12 @@ export function corReal(fr: string): string {
 // ---------- configuração no lobby ----------
 
 type Cfg = OnlineConfig['corrida'] | OnlineConfig['pilotos'];
+type Franquias = Pick<Cfg, 'frs' | 'filtros'>;
 type Mudar = (p: { frs?: string[]; corridas?: number; tamanho?: Tamanho; dificuldade?: Dificuldade; ceu?: Cfg['ceu'] }) => void;
 
-export function FranquiasBolinhas({ pre, c, frs, isHost, mudar, onFiltro }: { pre: string; c: Cfg; frs: string[]; isHost: boolean; mudar: Mudar; onFiltro: (f: Filtros) => void }) {
+export function FranquiasBolinhas({ pre, c, frs, isHost, mudar, onFiltro }: {
+  pre: string; c: Franquias; frs: string[]; isHost: boolean; mudar: (p: { frs: string[] }) => void; onFiltro: (f: Filtros) => void;
+}) {
   return (
     <>
       <div className="fr-toggles" id={pre + 'Fr'}>
@@ -60,12 +63,17 @@ export function PistaBolinhas({ pre, c, isHost, mudar }: { pre: string; c: Cfg; 
       <div className="row-label"><span>Dificuldade</span>
         <Segmented id={pre + 'Dificuldade'} ariaLabel="Dificuldade" value={c.dificuldade} disabled={!isHost} options={BOL_DIFICULDADES.map(d => ({ value: d, label: NOME_DIFICULDADE[d] }))} onChange={dificuldade => mudar({ dificuldade })} />
       </div>
-      <label className="row-label"><span>Céu</span>
-        <select id={pre + 'Ceu'} value={c.ceu} disabled={!isHost} onChange={e => mudar({ ceu: e.target.value as Cfg['ceu'] })}>
-          {BOL_CEUS.map(k => <option key={k} value={k}>{k === 'sorteado' ? 'Sorteado a cada corrida' : NOME_CEU[k]}</option>)}
-        </select>
-      </label>
+      <CeuBolinhas pre={pre} ceu={c.ceu} isHost={isHost} quando="Sorteado a cada corrida" onChange={ceu => mudar({ ceu })} />
     </>
+  );
+}
+export function CeuBolinhas({ pre, ceu, isHost, quando, onChange }: { pre: string; ceu: CeuCfg; isHost: boolean; quando: string; onChange: (c: CeuCfg) => void }) {
+  return (
+    <label className="row-label"><span>Céu</span>
+      <select id={pre + 'Ceu'} value={ceu} disabled={!isHost} onChange={e => onChange(e.target.value as CeuCfg)}>
+        {BOL_CEUS.map(k => <option key={k} value={k}>{k === 'sorteado' ? quando : NOME_CEU[k]}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -76,7 +84,7 @@ export const outraVersao = (versao: number) => versao !== VERSAO_BOLINHAS;
 export function AvisoVersao() {
   return (
     <div className="note bad stack" id="onBolVersao" role="alert">
-      <p style={{ margin: 0 }}>O site foi atualizado, e este aparelho está com uma versão diferente da do host: a corrida apareceria errada aqui. Recarregue a página pra voltar pra sala.</p>
+      <p style={{ margin: 0 }}>O site foi atualizado, e este aparelho está com uma versão diferente da do host: a partida apareceria errada aqui. Recarregue a página pra voltar pra sala.</p>
       <div><button type="button" className="btn" onClick={() => location.reload()}>Recarregar</button></div>
     </div>
   );
@@ -91,7 +99,7 @@ export function Bola({ e, img, cor }: { e: Entry; img: string; cor?: string }) {
   );
 }
 
-export interface NoPodio { e: Entry; img: string; nome: string; sub?: ReactNode; cor?: string }
+export interface NoPodio { e: Entry; img: string; nome: string; sub?: ReactNode; cor?: string; /** quando há empate (sem isto, a ordem da lista) */ lugar?: number }
 /** Os três primeiros (menos, se menos gente chegou). */
 export function Podio({ id, itens }: { id: string; itens: NoPodio[] }) {
   return (
@@ -101,7 +109,7 @@ export function Podio({ id, itens }: { id: string; itens: NoPodio[] }) {
           <Bola e={p.e} img={p.img} cor={p.cor} />
           <b className="nm">{p.nome}</b>
           {p.sub && <small className="mute">{p.sub}</small>}
-          <span className="degrau">{i + 1}º</span>
+          <span className="degrau">{p.lugar ?? i + 1}º</span>
         </li>
       ))}
     </ol>

@@ -13,8 +13,9 @@ import { Autobatalha } from './modes/autobatalha/Autobatalha';
 import { Adivinha } from './modes/adivinha/Adivinha';
 import { Paleta } from './modes/paleta/Paleta';
 import { AbaBolinhas } from './modes/bolinhas/Aba';
+import { AbaFutebol } from './modes/futebol/Aba';
 
-const TABS: [Mode, string][] = [['duel', 'Duelo'], ['trio', 'Trio'], ['quartet', 'Quarteto'], ['cup', 'Campeonato'], ['rank', 'Ranking'], ['stats', 'Placar'], ['customs', 'Personalizar'], ['catalog', 'Catálogo'], ['autobatalha', 'Autobatalha'], ['adivinha', 'Adivinha'], ['paleta', 'Paleta'], ['bolinhas', 'Bolinhas'], ['online', 'Online']];
+const TABS: [Mode, string][] = [['duel', 'Duelo'], ['trio', 'Trio'], ['quartet', 'Quarteto'], ['cup', 'Campeonato'], ['rank', 'Ranking'], ['stats', 'Placar'], ['customs', 'Personalizar'], ['catalog', 'Catálogo'], ['autobatalha', 'Autobatalha'], ['adivinha', 'Adivinha'], ['paleta', 'Paleta'], ['bolinhas', 'Bolinhas'], ['futebol', 'Futebol'], ['online', 'Online']];
 
 export function App() {
   const app = useApp();
@@ -37,6 +38,7 @@ export function App() {
       <Adivinha />
       <Paleta />
       <AbaBolinhas />
+      <AbaFutebol />
       <Online />
     </div>
   );

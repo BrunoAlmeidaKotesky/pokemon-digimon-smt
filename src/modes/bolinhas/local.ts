@@ -1,6 +1,7 @@
-// Corrida de bolinhas e Pilote a bolinha sem sala: as mesmas regras da sala online (reduce e viewFor), rodando só neste
+// Corrida de bolinhas, Pilote a bolinha e Empurra-empurra sem sala: as mesmas regras da sala online (reduce e viewFor), rodando só neste
 // aparelho, sem conexão com ninguém. Na corrida, uma ou mais pessoas jogam na mesma tela, uma de cada vez; na pilotada,
-// uma pessoa corre contra adversários do computador.
+// uma pessoa corre contra adversários do computador; no Empurra-empurra, a rodada do host roda aqui mesmo, e os do
+// computador vêm das próprias regras (empurra.ts).
 import { useSyncExternalStore } from 'react';
 import { Rivais, NIVEIS_RIVAIS, type NivelRivais } from '../../bolinhas/rivais';
 import type { EstadoBolinha } from '../../bolinhas/tipos';
@@ -8,6 +9,8 @@ import { shuffle } from '../../core/random';
 import { catalogosProntos } from '../../filtros/catalogos';
 import { listaComFiltro } from '../../filtros/listas';
 import { corSettings, corVenceu, inteiroEntre } from '../../online/corrida';
+import { EMP_CPUS, empDePe, empSettings, empVenceu } from '../../online/empurra';
+import { MesaEmpurra } from '../../online/empurra-mesa';
 import { pilSettings, pilVenceu } from '../../online/pilotos';
 import { createRoom, DEFAULT_CONFIG, MAX_NAME, reduce } from '../../online/room';
 import type { Action, OnlineConfig, RoomState, RoomView } from '../../online/types';
@@ -16,7 +19,7 @@ import { app } from '../../state/app';
 import type { Entry } from '../../types';
 import type { Mesa } from './mesa';
 
-export type ModoLocal = 'corrida' | 'pilotos';
+export type ModoLocal = 'corrida' | 'pilotos' | 'empurra';
 /** pessoas na mesma tela (corrida) e adversários do computador (pilotada) */
 export const PESSOAS = { min: 1, max: 8, def: 1 } as const;
 export const RIVAIS = { min: 0, max: 9, def: 5 } as const;
@@ -24,6 +27,7 @@ export interface CfgLocal {
   modo: ModoLocal;
   corrida: OnlineConfig['corrida'];
   pilotos: OnlineConfig['pilotos'];
+  empurra: OnlineConfig['empurra'];
   pessoas: number;
   /** apelido de cada pessoa ('' = "Jogador N") */
   nomes: string[];
@@ -32,13 +36,16 @@ export interface CfgLocal {
 }
 
 const CHAVE = 'pdx-bolinhas';
+/** sem sala, tem que ter contra quem jogar */
+const soComRival = (c: OnlineConfig['empurra']): OnlineConfig['empurra'] => ({ ...c, cpus: Math.max(1, Math.min(EMP_CPUS.max, c.cpus)) });
 function ler(): CfgLocal {
   let c: Partial<CfgLocal> = {};
   try { c = (JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as Partial<CfgLocal> | null) ?? {}; } catch { /* configuração ilegível: a padrão */ }
   return {
-    modo: c.modo === 'pilotos' ? 'pilotos' : 'corrida',
+    modo: c.modo === 'pilotos' || c.modo === 'empurra' ? c.modo : 'corrida',
     corrida: corSettings(c.corrida),
     pilotos: pilSettings(c.pilotos),
+    empurra: soComRival(empSettings(c.empurra ?? { cpus: 5 })),
     pessoas: inteiroEntre(c.pessoas, PESSOAS),
     nomes: Array.isArray(c.nomes) ? c.nomes.slice(0, PESSOAS.max).map(n => (typeof n === 'string' ? n.slice(0, MAX_NAME) : '')) : [],
     rivais: inteiroEntre(c.rivais, RIVAIS),
@@ -110,6 +117,15 @@ function anotarChegadas(agora: number) {
   }
 }
 
+// ---------- Empurra-empurra ----------
+const arena = new MesaEmpurra();
+const emp = () => (sala?.game?.mode === 'empurra' && sala.game.passo === 'jogar' ? sala.game : null);
+/** Leva a rodada até agora; quem caiu entra no estado. */
+function andarEmpurra() {
+  const quedas = arena.avancar(emp(), Date.now());
+  if (quedas) agir(quedas);
+}
+
 // ---------- partida ----------
 const ctx = (now: number) => ({
   rand: Math.random, now, lists: app.lists, catalogos: catalogosProntos(),
@@ -121,6 +137,7 @@ function aplicar(a: Action, now = Date.now()): boolean {
   const nova = reduce(sala, a, ctx(now));
   if (nova === sala) return false;
   sala = nova;
+  arena.acompanhar(sala, now);
   const g = pil();
   if (g) {
     // contra o computador ninguém espera: quem joga termina a corrida no tempo dele (vale só o limite)
@@ -158,6 +175,7 @@ export function comecarLocal() {
     // a vez passa de mão em mão: sem relógio
     corrida: { ...c.corrida, frs: c.corrida.frs.filter(existe), tempoPalpite: 0 },
     pilotos: { ...c.pilotos, frs: c.pilotos.frs.filter(existe) },
+    empurra: soComRival({ ...c.empurra, frs: c.empurra.frs.filter(existe) }),
   };
   const nomes = c.modo === 'corrida' ? nomesDasPessoas(c) : ['Você'];
   sala = createRoom('', { id: 'p1', name: nomes[0]! }, cfg);
@@ -193,6 +211,7 @@ export function sairLocal() {
   relogio = null;
   sala = null;
   rivais = null;
+  arena.limpar();
   minha = null;
   posicoes.clear();
   local.aviso = '';
@@ -203,7 +222,8 @@ function passarTempo() {
   const g = sala?.game, agora = Date.now(), antes = sala;
   moverRivais();
   anotarChegadas(agora);
-  if ((g?.mode === 'corrida' && corVenceu(g, agora)) || (g?.mode === 'pilotos' && pilVenceu(g, agora))) aplicar({ type: 'tempo' });
+  andarEmpurra();
+  if ((g?.mode === 'corrida' && corVenceu(g, agora)) || (g?.mode === 'pilotos' && pilVenceu(g, agora)) || (g?.mode === 'empurra' && empVenceu(g, agora))) aplicar({ type: 'tempo' });
   if (sala !== antes) emit();
 }
 
@@ -221,6 +241,12 @@ export const mesaLocal: Omit<Mesa, 'sozinho'> = {
         emit();
         return;
       }
+      // desistir da rodada (ou pular o que falta): a minha bolinha cai e o computador termina a briga na hora
+      const g = emp();
+      if (g) {
+        const quedas = empDePe(g).length > 1 ? arena.terminar(g, id => id === 'p1') : null;
+        if (quedas) aplicar(quedas);
+      }
       agir({ type: 'skip' });
     },
     next: () => agir({ type: 'next' }),
@@ -233,9 +259,15 @@ export const mesaLocal: Omit<Mesa, 'sozinho'> = {
     // os adversários já têm personagem: escolheu, largou
     pilPronto: (jogo, pronto) => { if (aplicar({ type: 'pilPronto', id: 'p1', jogo, pronto }) && pronto && !pil()) aplicar({ type: 'skip' }); emit(); },
     pilPos: (_jogo, corrida, e) => { if (pil()?.corrida === corrida) minha = e; },
+    empEscolher: (jogo, fr, nome) => agir({ type: 'empEscolher', id: 'p1', jogo, fr, nome }),
+    empPronto: (jogo, pronto) => agir({ type: 'empPronto', id: 'p1', jogo, pronto }),
     pilChegou: (jogo, corrida, ms) => agir({ type: 'pilChegou', id: 'p1', jogo, corrida, ms: Math.round(ms) }),
   },
   lerOutros: () => { moverRivais(); return posicoes; },
+  empurra: {
+    quadro: () => { andarEmpurra(); return arena.quadro(); },
+    comandar: (jogo, rodada, x, z, impulso) => arena.comandar('p1', jogo, rodada, x, z, impulso, Date.now()),
+  },
   palpites: () => {
     const g = sala?.game;
     if (g?.mode !== 'corrida' || !sala || sala.players.length === 1) return [];

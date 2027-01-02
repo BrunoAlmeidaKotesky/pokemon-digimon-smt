@@ -1,5 +1,6 @@
 // Comando da bolinha: teclado (setas ou WASD), dedo ou mouse arrastando na cena, e controle de videogame. Devolve pra
-// onde inclinar: x pra direita, y pra frente, com tamanho até 1.
+// onde inclinar: x pra direita, y pra frente, com tamanho até 1. No Empurra-empurra, também o impulso (espaço, botão A do
+// controle ou o botão na tela, que chama impulsar()).
 export interface Comando { x: number; y: number }
 export interface Manche { ativo: boolean; x0: number; y0: number; x: number; y: number }
 
@@ -15,15 +16,21 @@ export class Controles {
   private dedo = -1;
   private readonly fim = new AbortController();
 
-  constructor(area: HTMLElement) {
+  private pediu = false;
+  private apertado = false;
+
+  /** `impulso`: o espaço é da bolinha (senão, continua rolando a página) */
+  constructor(area: HTMLElement, private readonly impulso = false) {
     const op = { signal: this.fim.signal };
     const digitando = (e: Event) => e.target instanceof HTMLElement && !!e.target.closest('input,textarea,select,[contenteditable]');
     addEventListener('keydown', e => {
+      if (impulso && e.code === 'Space' && !digitando(e)) { e.preventDefault(); if (!e.repeat) this.pediu = true; return; }
       if (!TECLAS[e.code] || digitando(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
       this.apertadas.add(e.code);
     }, op);
-    addEventListener('keyup', e => { this.apertadas.delete(e.code); }, op);
+    // o espaço solto em cima de um botão (tela cheia, céu) não pode clicar nele no meio da briga
+    addEventListener('keyup', e => { if (impulso && e.code === 'Space' && !digitando(e)) e.preventDefault(); this.apertadas.delete(e.code); }, op);
     addEventListener('blur', () => this.apertadas.clear(), op);
     const m = this.manche;
     area.addEventListener('pointerdown', e => {
@@ -60,6 +67,15 @@ export class Controles {
     }
     const q = Math.hypot(x, y);
     return q > 1 ? { x: x / q, y: y / q } : { x, y };
+  }
+  impulsar() { this.pediu = true; }
+  /** Pediram o impulso desde a última pergunta? */
+  lerImpulso(): boolean {
+    let on = false;
+    if (this.impulso) for (const g of navigator.getGamepads?.() ?? []) if (g && [0, 1, 2, 3, 5, 7].some(b => g.buttons[b]?.pressed)) on = true;
+    const r = this.pediu || (on && !this.apertado);
+    this.apertado = on; this.pediu = false;
+    return r;
   }
   encerrar() { this.fim.abort(); }
 }

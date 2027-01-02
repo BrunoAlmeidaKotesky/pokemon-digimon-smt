@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { CorridaView, PilotosView } from '../../online/types';
+import type { CorridaView, EmpurraView, PilotosView } from '../../online/types';
 import { app } from '../../state/app';
 import { comecarLocal, local, mesaLocal, mudarLocal, nomesDasPessoas, sairLocal } from './local';
 
 const lista = (p: string) => Array.from({ length: 12 }, (_, i) => ({ name: `${p}${i}`, img: `${p}${i}.png` }));
 const cor = () => local.view!.game as CorridaView;
 const pil = () => local.view!.game as PilotosView;
+const emp = () => local.view!.game as EmpurraView;
 const { host, player } = mesaLocal;
 
 beforeEach(() => {
@@ -13,7 +14,8 @@ beforeEach(() => {
   app.lists.pokemon = lista('p');
   app.lists.digimon = lista('d');
   const pista = { tamanho: 'curta', dificuldade: 'facil', corridas: 1 } as const;
-  mudarLocal({ modo: 'corrida', pessoas: 1, nomes: [], rivais: 3, nivel: 'normal', corrida: { ...local.cfg.corrida, ...pista, frs: ['pokemon', 'digimon'], x: 2 }, pilotos: { ...local.cfg.pilotos, ...pista, frs: ['pokemon', 'digimon'] } });
+  mudarLocal({ modo: 'corrida', pessoas: 1, nomes: [], rivais: 3, nivel: 'normal', corrida: { ...local.cfg.corrida, ...pista, frs: ['pokemon', 'digimon'], x: 2 }, pilotos: { ...local.cfg.pilotos, ...pista, frs: ['pokemon', 'digimon'] },
+    empurra: { ...local.cfg.empurra, frs: ['pokemon', 'digimon'], rodadas: 2, cpus: 3, nivel: 'normal', ritmo: 'rapido' } });
 });
 afterEach(() => { sairLocal(); vi.useRealTimers(); });
 
@@ -107,4 +109,45 @@ it('pilotada: ver o resultado antes de todos chegarem dá aos adversários o tem
   const r = pil().resultado!;
   expect(r.map(x => x.ms !== null)).toEqual([true, true, true, false]);
   expect(r[3]).toMatchObject({ id: 'p1', pontos: 0, progresso: 25 });
+});
+
+it('Empurra-empurra: escolheu, começa; parado a rodada acaba sozinha, e a próxima tem outra arena', () => {
+  mudarLocal({ modo: 'empurra' });
+  comecarLocal();
+  player.empEscolher(emp().jogo, 'pokemon', 'p1');
+  player.empPronto(emp().jogo, true);
+  expect(emp()).toMatchObject({ passo: 'jogar', rodada: 1, rodadas: 2 });
+  expect(emp().participantes.filter(p => p.cpu)).toHaveLength(3);
+  expect(emp().participantes.find(p => !p.cpu)).toMatchObject({ id: 'p1', nome: 'Você', e: { name: 'p1' } });
+  const { semente } = emp().arena!;
+  vi.advanceTimersByTime(3000);
+  expect(mesaLocal.empurra.quadro()!.x).toHaveLength(4);
+  vi.advanceTimersByTime(80_000);
+  expect(emp().passo).toBe('resultado');
+  const r = emp().resultado!;
+  expect(r.map(p => p.lugar)).toContain(1);
+  expect(r.reduce((t, p) => t + p.pontos, 0)).toBeGreaterThanOrEqual(6);
+  host.next();
+  expect(emp()).toMatchObject({ passo: 'jogar', rodada: 2 });
+  expect(emp().arena!.semente).not.toBe(semente);
+  // desistir: cai agora, e o computador termina a briga na hora
+  vi.advanceTimersByTime(5000);
+  host.skip();
+  expect(emp().passo).toBe('resultado');
+  expect(emp().resultado!.find(p => p.id === 'p1')!.ms).not.toBeNull();
+  expect(emp().resultado!.filter(p => p.ms === null).length).toBeLessThanOrEqual(1);
+  host.next();
+  expect(emp().passo).toBe('fim');
+});
+
+it('Empurra-empurra: o comando move a minha bolinha', () => {
+  mudarLocal({ modo: 'empurra', empurra: { ...local.cfg.empurra, cpus: 1, nivel: 'calmo' } });
+  comecarLocal();
+  host.skip();
+  const i = emp().participantes.findIndex(p => p.id === 'p1'), q = () => mesaLocal.empurra.quadro()!;
+  while (q().k < 0) vi.advanceTimersByTime(50);
+  const x0 = q().x[i]!, z0 = q().z[i]!, para = x0 > 0 ? -1 : 1;
+  for (let t = 0; t < 15; t++) { vi.advanceTimersByTime(33); mesaLocal.empurra.comandar(emp().jogo, 1, para, 0, false); q(); }
+  expect((q().x[i]! - x0) * para).toBeGreaterThan(0.4);
+  expect(Math.abs(q().z[i]! - z0)).toBeLessThan(1);
 });

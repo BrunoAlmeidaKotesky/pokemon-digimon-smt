@@ -1,6 +1,6 @@
-/* Modos de bolinhas (sala online e aba Bolinhas): Corrida de bolinhas e Pilote a bolinha. A cena 3D (.bol-palco) tem o CSS dela em
+/* Modos de bolinhas (sala online e aba Bolinhas): Corrida de bolinhas, Pilote a bolinha e Empurra-empurra. A cena 3D (.bol-palco) tem o CSS dela em
    src/modes/bolinhas; aqui ficam o palpite, os pódios, as listas e a tela durante a corrida. */
-.wrap:has(:is(#online,#bolinhas):not([hidden]) :is(#onCor,#onPil)){max-width:1280px}
+.wrap:has(:is(#online,#bolinhas):not([hidden]) :is(#onCor,#onPil,#onEmp)){max-width:1280px}
 .bol-nota{margin:0;font-size:13px}
 
 /* durante a corrida a cena é a tela: o cabeçalho, as abas e o convite saem (voltam no resultado) */
@@ -61,6 +61,7 @@
 .bol-chegada li.meu{background:color-mix(in srgb,var(--gold) 14%,transparent)}
 .bol-chegada .pos{width:30px;flex:none;font:700 15px var(--display)}
 .bol-chegada .nm{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.bol-chegada .emp-derrubou{white-space:nowrap;color:var(--ok);font-weight:600}
 .bol-chegada .tempo{font-variant-numeric:tabular-nums}
 .bol-palpites li{display:grid;gap:2px;padding:6px 0;border-bottom:1px solid var(--line)}
 .bol-palpites li:last-child{border-bottom:0}

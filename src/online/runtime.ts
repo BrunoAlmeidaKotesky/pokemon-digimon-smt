@@ -29,6 +29,13 @@ import { FRK_GRACA_MS, frkChaveDe, frkImagensPara, frkSettings } from './frank';
 import { tunImagensPara, tunSettings, tunVenceu } from './tunado';
 import { corSettings, corVenceu } from './corrida';
 import { pilSettings, pilVenceu } from './pilotos';
+import { empDePe, empSettings, empVenceu } from './empurra';
+import { MesaEmpurra, PrevisaoDaSala, type FonteEmpurra } from './empurra-mesa';
+import { futSettings } from './futebol';
+import { MesaFutebol, RecepcaoFutebol, type FonteFutebol } from './futebol-mesa';
+import type { ResumoFut } from '../futebol/jogo';
+import type { Time } from '../futebol/tipos';
+import { relogioFirme } from './relogio';
 import { arredondar, chaveCorrida, limparPosicoes, receberPosicoes } from './posicoes';
 import type { EstadoBolinha } from '../bolinhas/tipos';
 import { catalogosProntos, pedirCatalogos } from '../filtros/catalogos';
@@ -147,6 +154,8 @@ function loadCfg(): OnlineConfig {
   cfg.tunado = tunSettings(cfg.tunado);
   cfg.corrida = corSettings(cfg.corrida);
   cfg.pilotos = pilSettings(cfg.pilotos);
+  cfg.empurra = empSettings(cfg.empurra);
+  cfg.futebol = futSettings(cfg.futebol);
   return limparFiltrosDaConfig(semRemovidas(cfg));
 }
 /** Franquias que saíram do site (Monster Hunter, 15/12/2026): somem da configuração salva. Nos modos de slots (Duelo,
@@ -504,8 +513,63 @@ function limparPil() {
   limparPosicoes();
 }
 
+// ---------- Empurra-empurra: a física da rodada roda aqui, e a foto dela vai pra todos ----------
+const mesaEmp = new MesaEmpurra();
+/** o relógio da rodada: existe só enquanto ela está aberta, e continua com a aba do host escondida */
+let pararEmp: (() => void) | null = null;
+let fotoEm = 0;
+const rodadaEmp = () => (room?.game?.mode === 'empurra' && room.game.passo === 'jogar' ? room.game : null);
+/** Leva a rodada até agora; quem caiu entra no estado. */
+function andarEmp() {
+  const quedas = mesaEmp.avancar(rodadaEmp(), Date.now());
+  if (quedas) dispatch(quedas);
+}
+function tocarEmp() {
+  andarEmp();
+  const g = rodadaEmp(), agora = Date.now(), f = g && agora - fotoEm >= POSICOES_MS - 8 ? mesaEmp.foto() : null;
+  if (!g || !f) return;
+  fotoEm = agora;
+  for (const link of links.values()) send(link, { t: 'empFoto', jogo: g.jogo, rodada: g.rodada, ...f });
+}
+/** O estado mudou: abre, acerta ou fecha a rodada. */
+function acompanharEmp() {
+  mesaEmp.acompanhar(room, Date.now());
+  if (mesaEmp.viva) pararEmp ??= relogioFirme(33, tocarEmp);
+  else { pararEmp?.(); pararEmp = null; }
+}
+
+// ---------- Futebol: a partida roda aqui, e um quadro dela vai pra todos de 20 a 30 vezes por segundo ----------
+const mesaFut = new MesaFutebol();
+let pararFut: (() => void) | null = null;
+let quadroEm = 0, lanceMandado = 0;
+/** com pouca gente, mais quadros por segundo; com a sala cheia, menos, pra não pesar no envio do host */
+const quadroMs = () => (links.size <= 5 ? 32 : 49);
+const partidaFut = () => (room?.game?.mode === 'futebol' && room.game.passo === 'jogar' ? room.game : null);
+function acabarFut(resumo: ResumoFut | null) {
+  const g = partidaFut();
+  if (g && resumo) dispatch({ type: 'futFim', jogo: g.jogo, partida: g.partida, resumo });
+}
+function tocarFut() {
+  const agora = performance.now();
+  acabarFut(mesaFut.avancar(agora));
+  const g = partidaFut();
+  if (!g || agora - quadroEm < quadroMs()) return;
+  const f = mesaFut.foto(lanceMandado);
+  if (!f) return;
+  quadroEm = agora; lanceMandado = f.ultimo;
+  for (const link of links.values()) send(link, { t: 'futQuadro', jogo: g.jogo, partida: g.partida, q: f.q });
+}
+/** O estado mudou: abre, acerta ou fecha a partida. */
+function acompanharFut() {
+  mesaFut.acompanhar(room, performance.now());
+  if (mesaFut.viva) pararFut ??= relogioFirme(17, tocarFut);
+  else { pararFut?.(); pararFut = null; lanceMandado = 0; }
+}
+
 function broadcast() {
   if (!room) return;
+  acompanharEmp();
+  acompanharFut();
   marcarRevelacao();
   mandarDesenhos();
   revelarTracos();
@@ -627,6 +691,15 @@ function acceptLink(link: Link) {
     else if (msg.t === 'pilChegou') dispatch({ type: 'pilChegou', id: pid, jogo: msg.jogo, corrida: msg.corrida, ms: msg.ms });
     else if (msg.t === 'pilEscolher') dispatch({ type: 'pilEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome });
     else if (msg.t === 'pilPronto') dispatch({ type: 'pilPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'empCmd') mesaEmp.receber(pid, msg.jogo, msg.rodada, msg.n, msg.x, msg.z, msg.impulso, Date.now());
+    else if (msg.t === 'empEscolher') dispatch({ type: 'empEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome });
+    else if (msg.t === 'empPronto') dispatch({ type: 'empPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'futCmd') mesaFut.comandar(pid, msg.jogo, msg.partida, { x: msg.x, y: msg.y, b: msg.b });
+    else if (msg.t === 'futLado') dispatch({ type: 'futLado', id: pid, jogo: msg.jogo, time: msg.time });
+    else if (msg.t === 'futBase') dispatch({ type: 'futBase', id: pid, jogo: msg.jogo, time: msg.time, base: msg.base });
+    else if (msg.t === 'futEscolher') dispatch({ type: 'futEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome, on: msg.on });
+    else if (msg.t === 'futPronto') dispatch({ type: 'futPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'futTrocar') dispatch({ type: 'futTrocar', id: pid, jogo: msg.jogo, time: msg.time, a: msg.a, b: msg.b });
     else if (msg.t === 'corEscolher') dispatch({ type: 'corEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome, on: msg.on });
     else if (msg.t === 'corPronto') dispatch({ type: 'corPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
     else if (msg.t === 'corPalpite') dispatch({ type: 'corPalpite', id: pid, jogo: msg.jogo, corrida: msg.corrida, palpite: msg.palpite });
@@ -687,7 +760,7 @@ export async function hostRoom(name: string) {
     if (g?.mode === 'times' && g.passo === 'montar' && g.prazo > 0 && Date.now() >= g.prazo) dispatch({ type: 'tempo' });
     if (g?.mode === 'frank' && g.prazo > 0 && ((g.passo === 'montar' && Date.now() >= g.prazo) || (g.passo === 'desenhar' && Date.now() >= g.prazo + FRK_GRACA_MS))) dispatch({ type: 'tempo' });
     if (g?.mode === 'tunado' && tunVenceu(g, Date.now())) dispatch({ type: 'tempo' });
-    if ((g?.mode === 'corrida' && corVenceu(g, Date.now())) || (g?.mode === 'pilotos' && pilVenceu(g, Date.now()))) dispatch({ type: 'tempo' });
+    if ((g?.mode === 'corrida' && corVenceu(g, Date.now())) || (g?.mode === 'pilotos' && pilVenceu(g, Date.now())) || (g?.mode === 'empurra' && empVenceu(g, Date.now()))) dispatch({ type: 'tempo' });
     // Ao vivo, Telefone e Monstro: sozinhos ou dentro do Desenho
     const sub = jogoAtual();
     if (sub?.mode === 'aovivo' && sub.passo !== 'fim' && Date.now() >= sub.prazo) dispatch({ type: 'tempo' });
@@ -749,9 +822,19 @@ export const host = {
   next: () => dispatch({ type: 'next' }),
   /**
    * Draft, Top da galera, Time dos sonhos e Frankenstein: segue sem quem ainda não terminou de escolher (no desenho do
-   * Frankenstein e do Tunado, com uns segundos pra mandar); Tunado e bolinhas: fecha a fase com o que tem (na corrida, vai pro resultado); Adivinha: revela o secreto e fecha a rodada
+   * Frankenstein e do Tunado, com uns segundos pra mandar); Tunado e bolinhas: fecha a fase com o que tem (na corrida e na rodada, vai pro resultado); Adivinha: revela o secreto e fecha a rodada
    */
-  skip: () => dispatch({ type: 'skip' }),
+  skip: () => {
+    // Futebol: encerrar a partida vale o placar de agora
+    if (partidaFut()) { acabarFut(mesaFut.encerrar()); return; }
+    // Empurra-empurra: sem ninguém da sala de pé, o computador termina a briga dele antes; com gente, quem está de pé divide
+    const g = rodadaEmp();
+    if (g && !empDePe(g).some(id => room?.players.some(p => p.id === id && p.online))) {
+      const quedas = mesaEmp.terminar(g, () => false);
+      if (quedas) dispatch(quedas);
+    }
+    dispatch({ type: 'skip' });
+  },
   kick: (pid: string) => {
     const link = links.get(pid);
     if (link) { send(link, { t: 'kicked' }); links.delete(pid); setTimeout(() => link.close(), 300); }
@@ -770,12 +853,20 @@ function endHost() {
   if (advTimer) clearInterval(advTimer);
   if (posTimer) clearInterval(posTimer);
   hostTimer = null; advTimer = null; posTimer = null; endpoint = null; room = null;
+  acompanharEmp();
+  acompanharFut();
 }
 
 // ---------- jogador ----------
 let link: Link | null = null;
 let clientTimer: ReturnType<typeof setInterval> | null = null;
 let lastHostMsg = 0;
+/** Empurra-empurra: o que este aparelho prevê entre uma foto do host e outra */
+const previsao = new PrevisaoDaSala();
+const preverEmp = (v: RoomView | null) => previsao.acompanhar(v?.game?.mode === 'empurra' ? v.game : null, v?.me ?? '', Date.now(), Date.now());
+/** Futebol: os quadros que chegam do host e os comandos que saem daqui */
+const recepcaoFut = new RecepcaoFutebol();
+const receberFut = (v: RoomView | null) => recepcaoFut.acompanhar(v?.game?.mode === 'futebol' ? v.game : null);
 let retrying = false;
 let leaving = false;
 /** a conexão caiu e está voltando: o próximo 'welcome' é de uma volta (a tela manda o quadro de novo) */
@@ -815,7 +906,11 @@ async function connect(code: string): Promise<void> {
       case 'ops': receberTracos(msg.canal, msg.ops, msg.tudo === true); break;
       case 'montado': guardarMontado(msg.chave, msg.data); break;
       case 'pilPosicoes': if (online.view) receberPosicoes(chaveCorrida(msg.jogo, msg.corrida), msg.lista, online.view.me); break;
+      case 'empFoto': previsao.receber(msg.jogo, msg.rodada, { k: msg.k, fim: msg.fim, b: msg.b }, performance.now()); break;
+      case 'futQuadro': recepcaoFut.receber(msg.jogo, msg.partida, msg.q, performance.now()); break;
       case 'state':
+        preverEmp(msg.view);
+        receberFut(msg.view);
         // de volta ao lobby: traços e imagens do jogo que acabou saem (o próximo recomeça o nº da partida e os canais)
         if (!msg.view.game) { limparArtes(); limparTracos(); limparPosicoes(); }
         online.view = msg.view; online.recebido = Date.now(); online.stage = 'jogador'; online.banner = ''; emit(); break;
@@ -843,6 +938,8 @@ function finish(ended: string, error = '') {
   limparArtes();
   limparTracos();
   limparPosicoes();
+  preverEmp(null);
+  receberFut(null);
   setUrlRoom(null);
   emit();
 }
@@ -1105,10 +1202,74 @@ export const player = {
     if (online.stage === 'host' && room) dispatch({ type: 'pilChegou', id: room.hostId, jogo, corrida, ms: inteiro });
     else clientSend({ t: 'pilChegou', jogo, corrida, ms: inteiro });
   },
+  /** Empurra-empurra: o meu personagem ('' = nenhum) */
+  empEscolher: (jogo: number, fr: string, nome: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'empEscolher', id: room.hostId, jogo, fr, nome });
+    else clientSend({ t: 'empEscolher', jogo, fr, nome });
+  },
+  /** Empurra-empurra: terminei de escolher (ou voltei a mexer) */
+  empPronto: (jogo: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'empPronto', id: room.hostId, jogo, pronto });
+    else clientSend({ t: 'empPronto', jogo, pronto });
+  },
+  /** Futebol: em que time eu jogo */
+  futLado: (jogo: number, time: Time) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'futLado', id: room.hostId, jogo, time });
+    else clientSend({ t: 'futLado', jogo, time });
+  },
+  /** Futebol: de onde vêm as vagas do time que ninguém escolher (time pronto ou sorteio) */
+  futBase: (jogo: number, time: Time, base: string) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'futBase', id: room.hostId, jogo, time, base });
+    else clientSend({ t: 'futBase', jogo, time, base });
+  },
+  /** Futebol: marquei (ou desmarquei) um personagem */
+  futEscolher: (jogo: number, fr: string, nome: string, on: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'futEscolher', id: room.hostId, jogo, fr, nome, on });
+    else clientSend({ t: 'futEscolher', jogo, fr, nome, on });
+  },
+  /** Futebol: terminei de escolher (ou voltei a mexer) */
+  futPronto: (jogo: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'futPronto', id: room.hostId, jogo, pronto });
+    else clientSend({ t: 'futPronto', jogo, pronto });
+  },
+  /** Futebol: troca dois do meu time de posição */
+  futTrocar: (jogo: number, time: Time, a: number, b: number) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'futTrocar', id: room.hostId, jogo, time, a, b });
+    else clientSend({ t: 'futTrocar', jogo, time, a, b });
+  },
   /** Batizado: o nome que dei pro bicho */
   nome: (rodada: number, nome: string) => {
     if (online.stage === 'host' && room) dispatch({ type: 'nome', id: room.hostId, rodada, nome });
     else clientSend({ t: 'nome', rodada, nome });
+  },
+};
+
+/** Empurra-empurra: o que a cena desenha e pra onde vai o comando (no host, a rodada de verdade; nos outros, a previsão). */
+export const empurraDaSala: FonteEmpurra = {
+  quadro: () => {
+    if (online.stage !== 'host') return previsao.quadro(performance.now());
+    andarEmp();
+    return mesaEmp.quadro();
+  },
+  comandar: (jogo, rodada, x, z, impulso) => {
+    if (online.stage === 'host') { if (room) mesaEmp.comandar(room.hostId, jogo, rodada, x, z, impulso, Date.now()); return; }
+    const e = previsao.comandar(jogo, rodada, x, z, impulso, performance.now());
+    if (e) clientSend({ t: 'empCmd', jogo, rodada, ...e });
+  },
+};
+
+/** Futebol: o que a cena desenha e pra onde vai o comando (no host, a partida de verdade; nos outros, os quadros que chegam). */
+export const futebolDaSala: FonteFutebol = {
+  quadro: () => {
+    const agora = performance.now();
+    if (online.stage !== 'host') return recepcaoFut.quadro(agora);
+    acabarFut(mesaFut.avancar(agora));
+    return mesaFut.quadro(agora);
+  },
+  comandar: c => {
+    if (online.stage === 'host') { const g = partidaFut(); if (room && g) mesaFut.comandar(room.hostId, g.jogo, g.partida, c); return; }
+    const e = recepcaoFut.comandar(c, performance.now());
+    if (e) clientSend({ t: 'futCmd', ...e });
   },
 };
 
@@ -1165,8 +1326,8 @@ setOnlineKey(e => {
     if (g.passo === 'votar' && g.votacao && n >= 1 && n <= g.votacao.itens.length) player.vote(g.votacao.seq, n - 1);
     return;
   }
-  // Bolinhas: o teclado é da busca e da cena (setas e WASD)
-  if (g?.mode === 'corrida' || g?.mode === 'pilotos') return;
+  // Bolinhas e Futebol: o teclado é da busca e da cena (setas e WASD)
+  if (g?.mode === 'corrida' || g?.mode === 'pilotos' || g?.mode === 'empurra' || g?.mode === 'futebol') return;
   // Batizado: 1 e 2 votam no duelo; R gira a roleta (host, com a roleta ligada). Fora do duelo, o teclado é do campo do nome
   if (g?.mode === 'batizado') {
     const d = g.duelo;

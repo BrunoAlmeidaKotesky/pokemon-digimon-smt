@@ -1,6 +1,11 @@
 // Validação das mensagens que chegam pela rede. Nada aqui lança: o que não tiver o formato esperado vira null.
 import type { ClientMsg, HostMsg, PosicaoRede, RoomView } from './types';
 import type { EstadoBolinha } from '../bolinhas/tipos';
+import { RITMOS, TAMANHOS_ARENA } from '../bolinhas/arena';
+import { NIVEIS_BRIGA } from '../bolinhas/brigoes';
+import { CAMPOS } from '../bolinhas/ringue';
+import type { QuadroRede } from '../futebol/quadro';
+import { POR_TIME, type Time } from '../futebol/tipos';
 import type { CustomOp } from '../customs/types';
 import { CUSTOM_LIMITS } from '../customs/types';
 import { validateCustoms, isCustomKey } from '../customs/model';
@@ -30,6 +35,12 @@ const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
 /** o estado de uma bolinha: sempre 7 números finitos */
 const isEstado = (x: unknown): x is EstadoBolinha =>
   Array.isArray(x) && x.length === 7 && x.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= MAX_POS);
+
+/** um eixo do comando (Empurra-empurra e Futebol): de -1 a 1 */
+const isUnidade = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 1.01;
+const isTime = (x: unknown): x is Time => x === 0 || x === 1;
+/** o estado de uma bolinha do Empurra-empurra na foto do host: só inteiros */
+const isBolaEmp = (x: unknown): x is number[] => Array.isArray(x) && x.length === CAMPOS + 2 && x.every(n => Number.isSafeInteger(n) && Math.abs(n as number) <= 1e9);
 
 /** Roda o validador; se algo lançar (objeto com getter estranho, Proxy...), devolve null. */
 function safe<T>(fn: () => T | null): T | null {
@@ -139,10 +150,29 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
       case 'corPalpite':
         return isNat(x.jogo) && isNat(x.corrida) && Array.isArray(x.palpite) && x.palpite.length === 3 && x.palpite.every(isNat)
           ? { t: 'corPalpite', jogo: x.jogo, corrida: x.corrida, palpite: [...(x.palpite as number[])] } : null;
-      case 'corPronto': case 'pilPronto':
+      case 'corPronto': case 'pilPronto': case 'empPronto': case 'futPronto':
         return isNat(x.jogo) && isBool(x.pronto) ? { t: x.t, jogo: x.jogo, pronto: x.pronto } : null;
       case 'pilEscolher':
         return isNat(x.jogo) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE) ? { t: 'pilEscolher', jogo: x.jogo, fr: x.fr, nome: x.nome } : null;
+      case 'empEscolher':
+        return isNat(x.jogo) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE) ? { t: 'empEscolher', jogo: x.jogo, fr: x.fr, nome: x.nome } : null;
+      // o tamanho do comando quem corta é a física: aqui, só não pode ser absurdo
+      case 'empCmd':
+        return isNat(x.jogo) && isNat(x.rodada) && isNat(x.n) && isUnidade(x.x) && isUnidade(x.z) && isBool(x.impulso)
+          ? { t: 'empCmd', jogo: x.jogo, rodada: x.rodada, n: x.n, x: x.x, z: x.z, impulso: x.impulso } : null;
+      // Futebol (o host confere de novo: passo, time, cota e se o personagem existe na lista dele)
+      case 'futLado':
+        return isNat(x.jogo) && isTime(x.time) ? { t: 'futLado', jogo: x.jogo, time: x.time } : null;
+      case 'futBase':
+        return isNat(x.jogo) && isTime(x.time) && isStr(x.base, MAX_ID) ? { t: 'futBase', jogo: x.jogo, time: x.time, base: x.base } : null;
+      case 'futEscolher':
+        return isNat(x.jogo) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE) && x.nome && isBool(x.on)
+          ? { t: 'futEscolher', jogo: x.jogo, fr: x.fr, nome: x.nome, on: x.on } : null;
+      case 'futTrocar':
+        return isNat(x.jogo) && isTime(x.time) && isNat(x.a) && isNat(x.b) ? { t: 'futTrocar', jogo: x.jogo, time: x.time, a: x.a, b: x.b } : null;
+      case 'futCmd':
+        return isNat(x.jogo) && isNat(x.partida) && isUnidade(x.x) && isUnidade(x.y) && isNat(x.b) && x.b < 65536
+          ? { t: 'futCmd', jogo: x.jogo, partida: x.partida, x: x.x, y: x.y, b: x.b } : null;
       case 'pilPos':
         return isNat(x.jogo) && isNat(x.corrida) && isEstado(x.e) ? { t: 'pilPos', jogo: x.jogo, corrida: x.corrida, e: [...x.e] as unknown as EstadoBolinha } : null;
       case 'pilChegou':
@@ -230,7 +260,13 @@ function isCfg(c: unknown): boolean {
       isNat(c.tunado.tempoTexto) && isNat(c.tunado.tempoEscolher) && isNat(c.tunado.tempoDesenho) && filtrosOk(c.tunado))) &&
     // host de versão anterior aos modos de bolinhas não manda `corrida` nem `pilotos`
     (c.corrida === undefined || (isRec(c.corrida) && pistaCfgOk(c.corrida) && isNat(c.corrida.x) && isNat(c.corrida.tempoPalpite))) &&
-    (c.pilotos === undefined || (isRec(c.pilotos) && pistaCfgOk(c.pilotos) && isBool(c.pilotos.batem)));
+    (c.pilotos === undefined || (isRec(c.pilotos) && pistaCfgOk(c.pilotos) && isBool(c.pilotos.batem))) &&
+    // host de versão anterior ao Empurra-empurra não manda `empurra`
+    (c.empurra === undefined || (isRec(c.empurra) && isArr(c.empurra.frs, isText) && isNat(c.empurra.rodadas) && isNat(c.empurra.cpus) &&
+      (TAMANHOS_ARENA as readonly unknown[]).includes(c.empurra.tamanho) && (RITMOS as readonly unknown[]).includes(c.empurra.ritmo) &&
+      (NIVEIS_BRIGA as readonly unknown[]).includes(c.empurra.nivel) && isText(c.empurra.ceu) && filtrosOk(c.empurra))) &&
+    // host de versão anterior ao Futebol não manda `futebol`
+    (c.futebol === undefined || (isRec(c.futebol) && isArr(c.futebol.frs, isText) && regrasFutOk(c.futebol) && filtrosOk(c.futebol)));
 }
 const TAMANHOS = ['curta', 'media', 'longa'], DIFICULDADES = ['facil', 'media', 'dificil'];
 /** o que os dois modos de bolinhas têm em comum na configuração */
@@ -241,6 +277,13 @@ const pistaCfgOk = (m: Rec): boolean => isArr(m.frs, isText) && isNat(m.corridas
 const isPistaOuNada = (p: unknown): boolean => p === null || (isRec(p) && isNat(p.semente) && TAMANHOS.includes(p.tamanho as string) && DIFICULDADES.includes(p.dificuldade as string));
 const isRecusa = (r: unknown): boolean => r === null || (isRec(r) && isText(r.fr) && isText(r.nome));
 const isPlacar = (p: unknown): boolean => isArr(p, x => isRec(x) && isText(x.id) && isText(x.nome) && isNat(x.pontos));
+const regrasFutOk = (r: Rec): boolean => isNat(r.n) && isNat(r.minutos) && isText(r.nivel) && isBool(r.faltas) && isBool(r.impedimento) && isBool(r.penaltis) && (r.placas === undefined || isArr(r.placas, isText));
+/** um valor pra cada time */
+const isPar = (p: unknown, f: (x: unknown) => boolean): boolean => Array.isArray(p) && p.length === 2 && p.every(f);
+const isResumoFut = (r: unknown): boolean => isRec(r) && isPar(r.placar, isNat) && (r.vence === null || isTime(r.vence)) && (r.disputa === null || isPar(r.disputa, c => isArr(c, isBool))) &&
+  isArr(r.gols, x => isRec(x) && isNat(x.j) && isTime(x.time) && isNum(x.minuto) && isBool(x.contra) && isNum(x.passe)) &&
+  isRec(r.numeros) && NUMEROS_FUT.every(k => isPar((r.numeros as Rec)[k], isNum));
+const NUMEROS_FUT = ['posse', 'chutes', 'noGol', 'passes', 'certos', 'faltas', 'escanteios', 'impedimentos', 'amarelos', 'vermelhos', 'desarmes', 'defesas'];
 /** a ordem de chegada: cada bolinha (0 a n-1) uma vez */
 const isOrdem = (o: unknown, n: number): boolean => isArr(o, i => isNat(i) && i < n) && (o as unknown[]).length === n && new Set(o as number[]).size === n;
 
@@ -529,6 +572,30 @@ function isGame(g: unknown): boolean {
         isArr(g.historico, h => isRec(h) && isNat(h.corrida) && isArr(h.podio, p => isRec(p) && isText(p.nome) && isEntry(p.e) && isNum(p.ms))) &&
         isPlacar(g.placar) && (g.passo !== 'correr' || g.pista !== null) && (!saiu || g.resultado !== null);
     }
+    case 'empurra': {
+      const quem = (p: unknown) => isRec(p) && isText(p.id) && isText(p.nome) && isEntry(p.e) && isText(p.cor) && isBool(p.cpu) && (p.ms === null || isNum(p.ms));
+      const a = g.arena, saiu = g.passo === 'resultado' || g.passo === 'fim';
+      // a arena é gerada na hora a partir disto: `n` grande demais travaria o aparelho
+      const arenaOk = a === null || (isRec(a) && isNat(a.semente) && isNat(a.n) && a.n >= 1 && a.n <= 16 &&
+        (TAMANHOS_ARENA as readonly unknown[]).includes(a.tamanho) && (RITMOS as readonly unknown[]).includes(a.ritmo));
+      return arenaOk && isNat(g.versao) && isNat(g.jogo) && isArr(g.frs, isText) && isNat(g.rodadas) && isNat(g.rodada) &&
+        ['escolher', 'jogar', 'resultado', 'fim'].includes(g.passo as string) && isArr(g.prontos, isText) && isEntryOrNull(g.meu) && isBool(g.sorteado) &&
+        isRecusa(g.recusa) && isArr(g.participantes, p => quem(p) && isRec(p) && (p.por === null || isText(p.por))) && (g.participantes as unknown[]).length <= 16 && isNum(g.decorrido) &&
+        (g.resultado === null || isArr(g.resultado, p => quem(p) && isRec(p) && isNat(p.lugar) && isNat(p.pontos) && isNat(p.derrubou))) &&
+        isArr(g.historico, h => isRec(h) && isNat(h.rodada) && isArr(h.vencedores, p => isRec(p) && isText(p.nome) && isEntry(p.e))) && isPlacar(g.placar) &&
+        (g.passo !== 'jogar' || (isRec(a) && a.n === (g.participantes as unknown[]).length)) && (!saiu || g.resultado !== null);
+    }
+    case 'futebol': {
+      const elenco = (t: unknown) => isArr(t, x => isRec(x) && isEntry(x.e) && isRec(x.at) && Object.values(x.at).every(isNum)) && (t as unknown[]).length <= POR_TIME.max;
+      const tam = (i: number) => (g.elencos as unknown[][])[i]!.length;
+      return isNat(g.versao) && isNat(g.jogo) && isRec(g.regras) && regrasFutOk(g.regras) && ['times', 'escala', 'jogar', 'fim'].includes(g.passo as string) && isNat(g.n) &&
+        isRec(g.lados) && Object.values(g.lados).every(isTime) && isPar(g.bases, isText) && isNat(g.cota) && isArr(g.minhas, m => isRec(m) && isText(m.fr) && isText(m.nome)) &&
+        isArr(g.doTime, p => isRec(p) && isText(p.id) && isArr(p.nomes, isText)) && isNat(g.outros) && isRecusa(g.recusa) && isArr(g.prontos, isText) && isNat(g.partida) &&
+        isPar(g.elencos, elenco) && isEntryOrNull(g.bola) && isNat(g.semente) && isArr(g.jogadores, p => isRec(p) && isText(p.id) && isText(p.nome) && isTime(p.time)) &&
+        (g.resumo === null || isResumoFut(g.resumo)) && isPlacar(g.placar) &&
+        // a tela monta o campo e os times direto daqui
+        (g.passo === 'times' || (tam(0) >= POR_TIME.min && tam(0) === tam(1))) && (g.passo !== 'fim' || g.resumo !== null);
+    }
     case 'partes': {
       const area = (a: unknown) => isRec(a) && isNum(a.x) && isNum(a.y) && isNum(a.w) && isNum(a.h);
       return (g.canal === undefined || isText(g.canal)) && isNat(g.rodadas) && isNat(g.rodada) && ['desenhar', 'revelar', 'fim'].includes(g.passo as string) && isNat(g.tempo) &&
@@ -615,6 +682,14 @@ export function parseHostMsg(x: unknown): HostMsg | null {
         return isNat(x.jogo) && isNat(x.corrida) && Array.isArray(x.lista) && x.lista.length <= 32 &&
           x.lista.every(p => Array.isArray(p) && isStr(p[0], MAX_ID) && isEstado(p.slice(1)))
           ? { t: 'pilPosicoes', jogo: x.jogo, corrida: x.corrida, lista: x.lista as PosicaoRede[] } : null;
+      case 'empFoto':
+        return isNat(x.jogo) && isNat(x.rodada) && Number.isSafeInteger(x.k) && Number.isSafeInteger(x.fim) && Math.abs(x.k as number) < 1e6 && Math.abs(x.fim as number) < 1e6 &&
+          Array.isArray(x.b) && x.b.length <= 16 && x.b.every(isBolaEmp)
+          ? { t: 'empFoto', jogo: x.jogo, rodada: x.rodada, k: x.k as number, fim: x.fim as number, b: x.b as number[][] } : null;
+      // o resto do quadro quem confere é desempacotar (futebol/quadro.ts)
+      case 'futQuadro':
+        return isNat(x.jogo) && isNat(x.partida) && isRec(x.q) && isStr(x.q.b, 600) && Array.isArray(x.q.n) && x.q.n.length <= 80 && Array.isArray(x.q.l) && x.q.l.length <= 32
+          ? { t: 'futQuadro', jogo: x.jogo, partida: x.partida, q: { b: x.q.b, n: x.q.n as number[], l: x.q.l as QuadroRede['l'] } } : null;
       case 'desenhos':
         return isNat(x.partida) && Array.isArray(x.lista) && x.lista.length <= 32 &&
           x.lista.every(d => isRec(d) && isStr(d.chave, 8) && isDataImg(d.data))
