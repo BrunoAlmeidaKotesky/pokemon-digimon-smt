@@ -111,7 +111,7 @@ export function useEscalados(times: readonly [readonly Elenco[], readonly Elenco
  * fica de fora. Com economia de dados ligada, ninguém.
  */
 export function useTorcida(todos: readonly Entry[], semente: number): string[] {
-  return useMemo(() => ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ? [] : sortearTorcida(Object.fromEntries(Object.entries(app.lists).filter(([fr]) => recolorivel(fr))), todos, 44, sorteDe(semente))), [todos, semente]);
+  return useMemo(() => ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ? [] : sortearTorcida(Object.fromEntries(Object.entries(app.lists).filter(([fr]) => recolorivel(fr))), todos, 60, sorteDe(semente))), [todos, semente]);
 }
 export const todosDe = (times: readonly [readonly Elenco[], readonly Elenco[]], bola: Entry | null): Entry[] => [...times[0], ...times[1]].map(x => x.e).concat(bola ? [bola] : []);
 

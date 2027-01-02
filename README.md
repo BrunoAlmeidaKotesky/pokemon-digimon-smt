@@ -465,7 +465,8 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - **Visual:** canvas 2D. `luz.ts` tem a direção da luz de cada cenário, as sombras, a grama e o `Folego`, que tira os
   enfeites sozinho em aparelho lento; `festa.ts`, a festa da torcida (bandeiras, flashes, fumaça e a ola); `destaque.ts`, a faixa com
   quem fez o gol. A imagem para por alguns centésimos de segundo na pancada (`CONGELA`, em `cena.ts`), mas a partida não.
-- **Arquibancada:** personagens sorteados das franquias que não estão em campo (`src/futebol/torcida.ts`). Só entra imagem que dá
+- **Arquibancada:** personagens sorteados das franquias que não estão em campo; se elas forem poucas, colegas de quem joga completam
+  (`src/futebol/torcida.ts`). Só entra imagem que dá
   pra recortar (`espectador`, em `figuras.ts`), mais escura que os jogadores; cada fileira é pintada uma vez só. Enquanto eles
   não chegam, ou com a economia de dados ligada, fica a torcida comum.
 - **Contorno dos jogadores:** branco por dentro e a cor do time por fora, refeito em cada tamanho (`contornar`, em `figuras.ts`).
