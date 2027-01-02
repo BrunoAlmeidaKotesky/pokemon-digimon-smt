@@ -67,8 +67,9 @@ export class Hud {
     if (!d) return;
     const atual = this.letreiro && t < this.letreiro.ate ? LETREIRO[this.letreiro.tipo] : undefined;
     if (atual && atual[2] > d[2] + 12 && t - this.letreiro!.de < atual[1] * 0.7) return;
-    const quem = this.escalado(l.j)?.nome ?? '', outro = this.escalado(l.outro)?.nome;
-    const sub = l.tipo === 'gol' ? quem + (outro ? `, com passe de ${outro}` : '') : ['golcontra', 'amarelo', 'vermelho', 'defesa', 'impedimento', 'perdeu'].includes(l.tipo) ? quem : '';
+    const quem = this.escalado(l.j)?.nome ?? '';
+    // no gol, o nome e o passe saem no quadro do autor (destaque.ts)
+    const sub = ['golcontra', 'amarelo', 'vermelho', 'defesa', 'impedimento', 'perdeu'].includes(l.tipo) ? quem : '';
     const cheio = l.tipo === 'gol' || l.tipo === 'vermelho' || l.tipo === 'penalti';
     const [, md] = tela(4, 4);
     md.font = `700 ${d[2]}px ${FONTE}`;

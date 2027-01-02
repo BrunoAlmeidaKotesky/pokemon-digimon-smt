@@ -4,6 +4,7 @@
 import { placasPadrao } from '../../futebol/placas';
 import type { Campo } from '../../futebol/tipos';
 import type { Camera } from './camera';
+import { ola, type Festa } from './festa';
 import { tela } from './figuras';
 
 /** Sorteio simples e repetível: o mesmo lugar sai igual em todos os aparelhos. */
@@ -29,8 +30,8 @@ const MAX_LARGURA = 8192;
 const FAIXAS = ['RAÇA E CORAÇÃO', 'ATÉ O APITO FINAL', 'AQUI É CASA CHEIA', 'NUNCA PARE DE CANTAR'];
 export const CORES_CHAO = {
   quadra: { fora: '#a9603f', a: '#3f9a6b', b: '#3f9a6b', perto: '#8b4d33', ceu: ['#6fb6ea', '#d8ecf6'] },
-  arena: { fora: '#3f9f55', a: '#47ad60', b: '#3fa056', perto: '#2f7f46', ceu: ['#4f9fe0', '#cfe6f5'] },
-  estadio: { fora: '#37964f', a: '#45b161', b: '#3aa154', perto: '#1f5f3a', ceu: ['#070b1e', '#1c2850'] },
+  arena: { fora: '#3c9a50', a: '#4cb464', b: '#3a9a50', perto: '#2f7f46', ceu: ['#4f9fe0', '#cfe6f5'] },
+  estadio: { fora: '#22733f', a: '#33955a', b: '#237a46', perto: '#103a26', ceu: ['#070b1e', '#1c2850'] },
 } as const;
 
 export class Cenario {
@@ -207,19 +208,31 @@ export class Cenario {
 
   /** onde o chão termina na tela */
   horizonte(cam: Camera) { return Math.ceil(cam.sy(this.campo.P + (this.campo.cenario === 'quadra' ? 8 : 4.6), 0)); }
-  /** Céu, construções e torcida. `animo`: 0 parado, 1 festa de gol. */
-  fundo(g: CanvasRenderingContext2D, cam: Camera, t: number, animo: number) {
+  /** Céu, construções, torcida e, antes das placas, a festa dela. `animo`: 0 parado, 1 festa de gol; `onda`: com a ola. */
+  fundo(g: CanvasRenderingContext2D, cam: Camera, t: number, animo: number, festa: Festa, onda: boolean) {
     const chao = this.horizonte(cam);
     const grad = g.createLinearGradient(0, 0, 0, chao);
     grad.addColorStop(0, this.cores.ceu[0]); grad.addColorStop(1, this.cores.ceu[1]);
     g.fillStyle = grad; g.fillRect(0, 0, cam.W, chao);
     for (const a of this.faixas) {
+      // as placas são sempre a última faixa
+      if (a === this.faixas.at(-1)) festa.desenhar(g, cam, t, animo);
       const k = cam.f / cam.prof(a.y, a.z), w = a.passo * k, h = a.alt * k;
       const pulo = a.pula ? Math.abs(Math.sin(t * (2.2 + animo * 7) + a.fase)) * (0.05 + animo * 0.75) * k : 0;
       const base = cam.sy(a.y, a.z) - pulo;
       if (base < 0 || base - h > cam.H) continue;
       const passo = a.passo * k, x0 = cam.W / 2 + (a.desloca - cam.x) * k;
-      for (let x = x0 - Math.ceil(x0 / passo) * passo; x < cam.W; x += passo) g.drawImage(a.c, Math.round(x), Math.round(base - h), Math.ceil(w) + 1, h);
+      // na festa, cada pedaço da fileira pula na vez dele: a onda corre a arquibancada
+      const n = onda && a.pula && animo > 0.05 ? 6 : 1;
+      for (let x = x0 - Math.ceil(x0 / passo) * passo; x < cam.W; x += passo) {
+        if (n === 1) { g.drawImage(a.c, Math.round(x), Math.round(base - h), Math.ceil(w) + 1, h); continue; }
+        for (let i = 0; i < n; i++) {
+          const px = x + (passo * i) / n;
+          if (px > cam.W || px + passo / n < 0) continue;
+          const y = base - h - ola(cam.x + (px + passo / n / 2 - cam.W / 2) / k, t, this.campo.L) * animo * 1.5 * k;
+          g.drawImage(a.c, (a.c.width * i) / n, 0, a.c.width / n, a.c.height, Math.round(px), Math.round(y), Math.ceil(passo / n) + 1, h);
+        }
+      }
     }
   }
   /** Atrás dos gols: arquibancada (ou alambrado), só quando aparece. */

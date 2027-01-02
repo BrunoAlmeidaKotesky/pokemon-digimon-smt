@@ -4,6 +4,8 @@
 export interface Figura {
   /** a mesma figura em tamanhos cada vez menores: reduzir muito de uma vez só serrilha e custa caro a cada quadro */
   niveis: HTMLCanvasElement[];
+  /** silhueta preta e macia, em pé: a cena deita ela no chão (luz.ts) */
+  sombra: HTMLCanvasElement;
   /** figurinha em pé (retângulo), e não recorte */
   placa: boolean;
   largura: number;
@@ -24,7 +26,24 @@ function comNiveis(c: HTMLCanvasElement, placa: boolean): Figura {
     niveis.push(b);
     a = b;
   }
-  return { niveis, placa, largura: c.width, altura: c.height };
+  return { niveis, sombra: silhueta(c), placa, largura: c.width, altura: c.height };
+}
+/** A forma da figura em preto, com a borda borrada e mais fraca na cabeça (longe do chão, a sombra se desfaz). */
+function silhueta(c: HTMLCanvasElement): HTMLCanvasElement {
+  const h = 110, w = Math.max(8, (c.width / c.height) * h), [a, ga] = tela(w, h);
+  ga.imageSmoothingQuality = 'high';
+  ga.drawImage(c, 0, 0, a.width, a.height);
+  ga.globalCompositeOperation = 'source-in';
+  ga.fillStyle = '#000'; ga.fillRect(0, 0, a.width, a.height);
+  const [b, gb] = tela(a.width, a.height);
+  gb.globalAlpha = 0.17;
+  for (let i = 0; i < 12; i++) { const r = i % 2 ? 1.2 : 2.8; gb.drawImage(a, r * Math.cos(i * 0.524), r * Math.sin(i * 0.524)); }
+  gb.globalAlpha = 1;
+  gb.globalCompositeOperation = 'destination-in';
+  const d = gb.createLinearGradient(0, 0, 0, b.height);
+  d.addColorStop(0, '#0000008c'); d.addColorStop(0.7, '#000000f0'); d.addColorStop(1, '#000');
+  gb.fillStyle = d; gb.fillRect(0, 0, b.width, b.height);
+  return b;
 }
 /** A menor versão que ainda cobre `alt` pixels de altura. */
 export function nivelPara(f: Figura, alt: number): HTMLCanvasElement {
@@ -83,6 +102,20 @@ export function inicial(nome: string, cor: string): Figura {
   g.fillText([...nome.trim()][0]?.toUpperCase() ?? '?', 150, 200);
   return comNiveis(c, true);
 }
+/** Luz pintada na figura: contorno claro do lado de onde a luz vem e pés mais escuros. Só por cima dela, não do branco. */
+function relevo(g: CanvasRenderingContext2D, c: HTMLCanvasElement, x: number, y: number) {
+  const [r, gr] = tela(c.width, c.height), t = Math.max(3, c.height * 0.016);
+  gr.drawImage(c, 0, 0);
+  gr.globalCompositeOperation = 'source-in'; gr.fillStyle = '#fff'; gr.fillRect(0, 0, r.width, r.height);
+  gr.globalCompositeOperation = 'destination-out'; gr.drawImage(c, t, t * 1.1); gr.drawImage(c, t * 0.6, t * 0.5);
+  const [s, gs] = tela(c.width, c.height), d = gs.createLinearGradient(0, c.height * 0.45, 0, c.height);
+  gs.drawImage(c, 0, 0);
+  gs.globalCompositeOperation = 'source-in';
+  d.addColorStop(0, '#0a143000'); d.addColorStop(1, '#0a143066');
+  gs.fillStyle = d; gs.fillRect(0, 0, s.width, s.height);
+  g.drawImage(s, x, y);
+  g.globalAlpha = 0.5; g.drawImage(r, x, y); g.globalAlpha = 1;
+}
 function recorte(c: HTMLCanvasElement, d: Uint8ClampedArray): Figura | null {
   const w = c.width, h = c.height;
   let x0 = w, x1 = -1, y0 = h, y1 = -1;
@@ -97,6 +130,7 @@ function recorte(c: HTMLCanvasElement, d: Uint8ClampedArray): Figura | null {
   const [f, g] = tela(s.width, s.height);
   for (let i = 0; i < 20; i++) g.drawImage(s, 5.5 * Math.cos((i * Math.PI) / 10), 5.5 * Math.sin((i * Math.PI) / 10));
   g.drawImage(c, m - x0, m - y0);
+  relevo(g, c, m - x0, m - y0);
   return comNiveis(f, false);
 }
 

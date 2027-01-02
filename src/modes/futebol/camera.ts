@@ -18,12 +18,16 @@ export class Camera {
   private zoom = 1;
   private livre = 0;
   private tremor = 0;
+  /** posição sem o tranco, e o tranco de uma pancada: passos pro lado e pixels pra baixo */
+  private cx = 0;
+  private ox = 0;
+  private oy = 0;
   private lados = 0;
 
   constructor(private readonly campo: Campo) {
     this.D = campo.P * 0.4 + 2;
     this.alto = campo.P * 0.6;
-    this.x = campo.L / 2;
+    this.x = this.cx = campo.L / 2;
   }
   /** `topo`, `baixo`: faixas da tela (px) que o campo não deve ocupar. `lados`: quanto a câmera passa do fim do campo, pra o
    * gol não ficar embaixo dos botões. */
@@ -56,6 +60,8 @@ export class Camera {
     g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
   }
   tremer(v: number) { this.tremor = Math.max(this.tremor, v); }
+  /** A imagem é jogada pro lado de onde a pancada foi e volta. */
+  tranco(x: number, y: number) { this.ox = Math.max(-1.2, Math.min(1.2, this.ox + x)); this.oy = Math.max(-0.05, Math.min(0.05, this.oy + y)); }
 
   seguir(q: QuadroFut, dt: number, primeira: boolean) {
     const { L, P } = this.campo, b = q.bola, perto = q.fase === 'penalti' || q.fase === 'disputa';
@@ -66,7 +72,10 @@ export class Camera {
     const folga = 6 + this.lados / this.k(P / 2), min = meia - folga, max = L - meia + folga;
     // perto da câmera cabe menos campo na tela: no canto de baixo, a bola manda mais que a borda
     const alcance = this.W / 2 / this.k(b.y) - 3 - this.lados / this.k(b.y) * 0.4, x = min > max ? L / 2 : Math.max(min, Math.min(max, alvo));
-    this.x += (Math.max(b.x - alcance, Math.min(b.x + alcance, x)) - this.x) * s;
+    this.cx += (Math.max(b.x - alcance, Math.min(b.x + alcance, x)) - this.cx) * s;
+    const solta = Math.exp(-dt * 11);
+    this.ox *= solta; this.oy *= solta;
+    this.x = this.cx + this.ox;
     // vertical: a bola fica no meio da tela, sem passar das placas do fundo nem da lateral de perto
     this.dy = 0;
     const fundo = this.sy(P, 0), lateral = this.sy(-2.6, 0), cabe = this.H - this.topo - this.baixo;
@@ -75,6 +84,6 @@ export class Camera {
     const y = perto ? this.topo + cabe * 0.5 - this.sy(P / 2, 1.5) : noPe >= noTopo ? noPe - (noPe - noTopo) * 0.28 : Math.max(noPe, Math.min(noTopo, meio - this.sy(Math.max(0, Math.min(P, b.y)), 0)));
     this.livre += (y - this.livre) * (primeira ? 1 : suave(dt, 2.6));
     this.tremor *= Math.exp(-dt * 7);
-    this.dy = this.livre + (this.tremor > 0.2 ? (Math.random() - 0.5) * this.tremor : 0);
+    this.dy = this.livre + this.oy * this.H + (this.tremor > 0.2 ? (Math.random() - 0.5) * this.tremor : 0);
   }
 }

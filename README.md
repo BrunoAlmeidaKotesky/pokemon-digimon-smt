@@ -423,6 +423,10 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   Mudou a física ou o gerador: some 1 em `VERSAO_BOLINHAS` (`tipos.ts`).
 - A cena (`src/modes/bolinhas/`) usa o Three.js, que só carrega quando um dos modos abre. Personagem cuja imagem não manda
   CORS aparece como `<img>` por cima da cena. Aparelho lento perde resolução e sombra sozinho.
+- Efeitos (`efeitos.ts` faz as contas, `efeitos-cena.ts` desenha): a luz vem de onde o sol está pintado em cada céu, a
+  neblina tem a cor do horizonte, a bolinha amassa na batida, a câmera treme com a força dela e abre com a velocidade, e uma
+  fita de luz segue a sua bolinha e a da frente. Nada disso mexe na física. Com "reduzir movimento" ligado no aparelho, a
+  câmera não treme nem abre.
 - Céu: sete prontos, pintados na hora (`ceus.ts`). No botão "Céu" cada um troca o da própria tela, inclusive por uma
   imagem do aparelho (foto 360 ou comum), guardada só ali (`pdx-ceu`, `pdx-ceu-img`).
 
@@ -454,6 +458,9 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - **Som:** gravações de domínio público em `public/futebol/sons/` (`creditos.txt` diz a origem de cada uma), baixadas só quando
   a partida abre com o som ligado. `src/modes/futebol/som.ts` diz o que toca em cada lance (`receita`) e faz a torcida
   subir com a bola perto do gol. Som novo: arquivo na pasta, linha no `creditos.txt` e entrada no `BANCO` (um teste confere).
+- **Visual:** canvas 2D. `luz.ts` tem a direção da luz de cada cenário, as sombras, a grama e o `Folego`, que tira os
+  enfeites sozinho em aparelho lento; `festa.ts`, a torcida (bandeiras, flashes, fumaça e a ola); `destaque.ts`, a faixa com
+  quem fez o gol. A imagem para por alguns centésimos de segundo na pancada (`CONGELA`, em `cena.ts`), mas a partida não.
 - A bola é um Bakugan dentro de uma esfera transparente.
 - **Na sala,** a partida roda no aparelho do host (60 passos por segundo), fora do estado da sala: os outros mandam os
   comandos e recebem de 20 a 30 quadros por segundo, mostrados com um pequeno atraso. Quem cai é substituído pelo

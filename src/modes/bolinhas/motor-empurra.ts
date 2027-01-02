@@ -10,6 +10,7 @@ import type { Ceu, Corredor } from '../../bolinhas/tipos';
 import type { FonteEmpurra } from '../../online/empurra-mesa';
 import { Cena } from './cena';
 import { Controles } from './controles';
+import { Batidas } from './efeitos';
 import { Mapinha, Setas } from './radar';
 import { girar, mira, naVista, noMundo, rumoPara } from './rumo';
 import type { MotorTela, Painel } from './motor-tela';
@@ -52,6 +53,7 @@ export function ligarEmpurra(en: EntradaEmpurra): MotorTela {
   let rumo = rumoPara(-vaga.x, -vaga.z), ix = 0, iy = 0;
   let dist = arena.raio * 2, primeira = true, parar = false, ultimo = performance.now(), painelEm = 0, festaEm = 0;
   const faisca = new Float64Array(n), impulso = new Uint8Array(n), caiu = new Uint8Array(n);
+  const impulsa = new Uint8Array(n), batidas = new Batidas(n), amassou = new Float64Array(n);
   let caiEm = 0, joguei = false;
 
   const quadro = (agora: number) => {
@@ -63,8 +65,8 @@ export function ligarEmpurra(en: EntradaEmpurra): MotorTela {
     const c = controles?.ler() ?? { x: 0, y: 0 };
     ix += (c.x - ix) * suave(dt, 9); iy += (c.y - iy) * suave(dt, 9);
     if (controles) {
-      const impulsa = controles.lerImpulso(), d = impulsa ? mira(rumo, c) : noMundo(rumo, c);
-      en.fonte.comandar(en.jogo, en.rodada, d.x, d.z, impulsa);
+      const quer = controles.lerImpulso(), d = quer ? mira(rumo, c) : noMundo(rumo, c);
+      en.fonte.comandar(en.jogo, en.rodada, d.x, d.z, quer);
     }
     const k = q?.k ?? -4 * PASSOS_S, chao = q?.kChao ?? k, m = q?.m;
     let vivos = 0;
@@ -78,6 +80,12 @@ export function ligarEmpurra(en: EntradaEmpurra): MotorTela {
       if (!m.fora[i]) { vivos++; meio.x += x; meio.z += z; }
       // faíscas: batida forte, rastro do impulso e a queda. A previsão repete passos: no máximo uma a cada pouco
       if ((m.batida[i] as number) > 4.5 && agora - (faisca[i] as number) > 220) { faisca[i] = agora; cena.soltar(x, y, z, 10, ['#ffffff', '#ffe9a0', cor], 3.2); }
+      const vx = m.vx[i] as number, vy = m.vy[i] as number, vz = m.vz[i] as number, bateu = batidas.ler(i, vx, vy, vz, !!m.fora[i]);
+      // saiu no impulso: estica pra onde vai; o resto é batida
+      const saiu = (m.imp[i] as number) > 0 && !impulsa[i];
+      impulsa[i] = (m.imp[i] as number) > 0 ? 1 : 0;
+      if (saiu) { cena.amassar(i, -0.55, vx, vy, vz); amassou[i] = agora; }
+      else if (bateu && agora - (amassou[i] as number) > 140) { amassou[i] = agora; cena.amassar(i, bateu, batidas.nx, batidas.ny, batidas.nz); if (i === meu) cena.tremer(bateu * 1.3); }
       if ((m.imp[i] as number) > IMPULSO_PASSOS * 0.35) { if (++impulso[i]! % 2) cena.soltar(x, y - 0.2, z, 2, ['#ffffff', cor], 1.1); } else impulso[i] = 0;
       if (m.fora[i] && !caiu[i]) {
         caiu[i] = 1;
@@ -157,6 +165,10 @@ export function ligarEmpurra(en: EntradaEmpurra): MotorTela {
     const outro = (i: number) => i !== meu && dePe(i);
     if (jogo && k > -CHEGA * PASSOS_S && !acabou) setas.mostrar(cam, rumo, minha, cena.bolas, outro); else setas.esconder();
     mapa?.desenhar(agora, rumo, chao, cena.bolas, dePe, jogo ? meu : -1);
+    // fita em mim e em quem está no impulso; no meu, a vista também é puxada
+    const quais = m && k > 0 ? [jogo ? meu : -1, ...impulsa.keys()].filter((i, p, l) => i >= 0 && (i === meu || impulsa[i]) && dePe(i) && l.indexOf(i) === p) : [];
+    cena.rastrear(quais.slice(0, 4));
+    cena.puxar(jogo && m.imp[meu]! > 0 ? 1 : 0);
     cena.desenhar(dt, alvo, desce >= 1 ? 24 : dist * 1.15);
 
     if (agora - painelEm > 90) {
