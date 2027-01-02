@@ -2021,6 +2021,7 @@ export type ClientMsg =
   | { t: 'futBase'; jogo: number; time: Time; base: string }
   | { t: 'futEscolher'; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
   | { t: 'futPronto'; jogo: number; pronto: boolean }
+  | { t: 'futBandeira'; jogo: number; partida: number; pronto: boolean }
   | { t: 'futTrocar'; jogo: number; time: Time; a: number; b: number }
   | { t: 'futCmd'; jogo: number; partida: number; x: number; y: number; b: number }
   | { t: 'leave' }
@@ -2053,6 +2054,8 @@ export type HostMsg =
   | ({ t: 'empFoto'; jogo: number; rodada: number } & Foto)
   /** Futebol: um quadro da partida que roda no host, de 20 a 30 vezes por segundo */
   | { t: 'futQuadro'; jogo: number; partida: number; q: QuadroRede }
+  /** Futebol: a bandeira que um time desenhou ('' = nenhuma) */
+  | { t: 'futPano'; jogo: number; time: Time; img: string }
   | { t: 'ping' };
 export type PosicaoRede = [string, ...EstadoBolinha];
 

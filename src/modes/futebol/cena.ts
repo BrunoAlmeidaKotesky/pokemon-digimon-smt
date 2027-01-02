@@ -1,10 +1,15 @@
 // O desenho da partida: canvas 2D com câmera alta e inclinada, personagens em pé sobre uma base da cor do time. Não sabe
 // regra nenhuma: recebe um QuadroFut pronto e desenha. Medidas em passos (src/futebol/tipos.ts).
-import { ALTURA, CORES_TIME, type Campo, type Escalado, type JogadorQ, type QuadroFut } from '../../futebol/tipos';
+import { ALTURA, CORES_TIME, type Campo, type Escalado, type JogadorQ, type Lance, type QuadroFut, type TipoLance } from '../../futebol/tipos';
 import { Camera } from './camera';
-import { Cenario } from './cenario';
-import { inicial, miolo, nivelPara, prepararFigura, tela, type Figura } from './figuras';
+import { Cenario, TORCEDORES } from './cenario';
+import { Destaque } from './destaque';
+import { Festa } from './festa';
+import { espectador, inicial, miolo, nivelPara, prepararFigura, tela, type Figura, type Niveis } from './figuras';
 import { corPessoa, FONTE, Hud, medida, noLance, reservas, type Medida } from './hud';
+import { Chao, deitar, Folego, LUZES } from './luz';
+import { carregarPano } from './pano';
+import type { Bandeiras } from '../../futebol/bandeira';
 
 export interface ConfigCena {
   campo: Campo;
@@ -33,9 +38,16 @@ const MAX_PX = 2.2e6;
 const lim = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** sobe e desce uma vez */
 const arco = (p: number) => Math.sin(Math.PI * lim(p, 0, 1));
+/**
+ * Segundos que a imagem congela na pancada (a partida não para: só o desenho). É o que dá peso ao chute, como nos jogos de
+ * luta.
+ */
+const CONGELA: Partial<Record<TipoLance, number>> = { gol: 0.09, golcontra: 0.09, trave: 0.07, bicicleta: 0.07, voleio: 0.05, defesa: 0.045, falta: 0.05 };
 const solta = (p: number) => 1 - (1 - lim(p, 0, 1)) ** 3;
 
 interface Grao { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; vida: number; r: number; cor: string; cai: number }
+/** anel que abre no chão onde a bola apanhou */
+interface Anel { x: number; y: number; z: number; t: number; r: number }
 interface Fala { x: number; y: number; c: HTMLCanvasElement; t: number }
 /** pose da figura em pé: giro no meio do corpo, deslocamento em passos e esticada */
 interface Pose { rot: number; dx: number; z: number; sx: number; sy: number; fantasma: number }
@@ -55,6 +67,16 @@ export class CenaFutebol {
   private readonly rastro: { x: number; y: number; z: number }[] = [];
   private readonly graos: Grao[] = [];
   private readonly falas: Fala[] = [];
+  private readonly aneis: Anel[] = [];
+  private readonly plateia: Niveis[] = [];
+  /** as figuras de quem joga já chegaram */
+  private readonly prontos: Promise<unknown>;
+  private readonly gramado: Chao;
+  private readonly festa: Festa;
+  private readonly destaque = new Destaque();
+  private readonly folego = new Folego();
+  /** segundos de imagem parada que faltam */
+  private gelo = 0;
   private readonly etiquetas = new Map<string, HTMLCanvasElement>();
   private ultimoLance = -1;
   private t = 0;
@@ -70,20 +92,50 @@ export class CenaFutebol {
     this.g = canvas.getContext('2d', { alpha: false })!;
     this.cam = new Camera(c.campo);
     this.hud = new Hud(c.campo, c.times);
+    this.gramado = new Chao(c.campo, c.semente);
+    this.festa = new Festa(c.campo, c.semente);
     this.n0 = c.times[0].length;
+    const chegando: Promise<unknown>[] = [];
     this.corpos = c.times.flatMap((t, k) => t.map((e, i) => {
       const corpo: Corpo = { ...this.medidas(inicial(e.nome, k ? '#2b5fb8' : '#b8392f')), passo: i * 1.7 + k, antes: 'livre' };
-      void prepararFigura(e.img).then(f => { if (f && this.vivo) Object.assign(corpo, this.medidas(f)); }).catch(() => undefined);
+      chegando.push(prepararFigura(e.img, CORES_TIME[k]!).then(f => { if (f && this.vivo) Object.assign(corpo, this.medidas(f)); }).catch(() => undefined));
       return corpo;
     }));
-    void prepararFigura(c.bola.img).then(f => { if (this.vivo) this.recheio = miolo(f ?? inicial(c.bola.nome, '#c2571a')); }).catch(() => undefined);
+    this.prontos = Promise.all(chegando);
+    void prepararFigura(c.bola.img, '#fff').then(f => { if (this.vivo) this.recheio = miolo(f ?? inicial(c.bola.nome, '#c2571a')); }).catch(() => undefined);
     this.redimensionar();
   }
   private medidas(fig: Figura) {
-    let h = ALTURA, w = (h * fig.largura) / fig.altura;
-    const max = fig.placa ? 2.6 : 4;
+    // a sobra do contorno não conta como altura do personagem
+    let h = ALTURA * 1.12, w = (h * fig.largura) / fig.altura;
+    const max = fig.placa ? 2.8 : 4.3;
     if (w > max) { h *= max / w; w = max; }
     return { fig, w, h };
+  }
+
+  /** Personagens pra arquibancada, poucos por vez e depois de quem joga: a partida não espera por eles. */
+  async torcida(urls: readonly string[]) {
+    await this.prontos;
+    const fila = [...urls], chegou: Niveis[] = [];
+    const buscar = async () => {
+      for (let u = fila.shift(); u && this.vivo && chegou.length < TORCEDORES; u = fila.shift()) {
+        const c = await espectador(u).catch(() => null);
+        if (c) chegou.push(c);
+      }
+    };
+    await Promise.all([buscar(), buscar(), buscar(), buscar()]);
+    if (!this.vivo) return;
+    // entram todos de uma vez: trocar a arquibancada aos poucos ficaria piscando
+    this.plateia.push(...chegou.slice(0, TORCEDORES));
+    this.cenario?.vestir(this.cam);
+  }
+  /** As bandeiras que os times desenharam; podem chegar (ou mudar) com a partida andando. */
+  bandeiras(urls: Bandeiras) {
+    for (const t of [0, 1] as const) void carregarPano(urls[t], 384).then(async p => {
+      // na torcida ela aparece pequena: reduzida antes, não serrilha
+      const longe = p && await carregarPano(urls[t], 96);
+      if (this.vivo) { this.destaque.panos[t] = p; this.festa.panos[t] = longe; }
+    });
   }
 
   /** Acerta a resolução ao tamanho do elemento na página. */
@@ -98,7 +150,8 @@ export class CenaFutebol {
     this.m = medida(w, h, dpr, toque);
     const r = reservas(this.m);
     this.cam.medir(this.canvas.width, this.canvas.height, r.topo * dpr, r.baixo * dpr, r.lados * dpr);
-    this.cenario = new Cenario(this.c.campo, this.cam, dpr, this.c.semente, this.c.placas);
+    this.cenario = new Cenario(this.c.campo, this.cam, dpr, this.c.semente, this.c.placas, this.plateia);
+    this.gramado.medir(this.cam);
     this.etiquetas.clear();
     this.bolha = this.pintarBolha();
     this.primeira = true;
@@ -107,8 +160,10 @@ export class CenaFutebol {
 
   desenhar(q: QuadroFut, op: OpcoesQuadro) {
     if (!this.vivo) return;
+    this.folego.medir(op.dt);
+    if (this.gelo > 0) { this.gelo -= op.dt; return; }
     this.ajustar(op.toque);
-    const { g, cam } = this, dt = lim(op.dt, 0, 0.1);
+    const { g, cam } = this, dt = lim(op.dt, 0, 0.1), nivel = this.folego.nivel;
     this.t += dt;
     this.lances(q);
     this.animo += ((q.fase === 'gol' ? 1 : 0) - this.animo) * (1 - Math.exp(-dt * 3));
@@ -118,7 +173,8 @@ export class CenaFutebol {
     g.globalAlpha = 1;
     // o piso vem antes do fundo: na quadra tem gente em pé nele
     this.piso();
-    this.cenario!.fundo(g, cam, this.t, animo);
+    if (!this.calmo) this.festa.passar(dt, cam);
+    this.cenario!.fundo(g, cam, this.t, animo, this.festa, nivel > 1);
     this.chao();
     this.cenario!.lados(g, cam, this.t, animo);
     this.gol(0, false); this.gol(1, false);
@@ -127,7 +183,9 @@ export class CenaFutebol {
     // primeiro tudo o que fica no chão (bases, setas e nomes), depois os corpos: nome nenhum tapa ninguém
     const donos = new Map<number, number[]>();
     q.sel.forEach((j, p) => { if (j >= 0) donos.set(j, [...(donos.get(j) ?? []), p]); });
+    this.sombras(q, nivel);
     this.sombraBola(q);
+    this.desenharAneis(dt);
     q.j.forEach((j, i) => { if (!j.expulso) this.base(q, j, i, donos.get(i)); });
     donos.forEach((ps, i) => { const j = q.j[i]; if (j && !j.expulso) this.etiqueta(q, j, i, ps, op); });
     const ordem: [number, () => void][] = [];
@@ -139,7 +197,9 @@ export class CenaFutebol {
     ordem.sort((a, b) => b[0] - a[0]);
     for (const [, f] of ordem) f();
     this.desenharGraos();
+    this.gramado.fechar(g, cam, nivel);
     this.desenharFalas(dt);
+    this.destaque.desenhar(g, this.m, dt, this.calmo);
     this.hud.desenhar(g, q, this.m, this.t, dt, op.meu, op.nomes, (x, y) => cam.p(x, y));
   }
 
@@ -162,6 +222,7 @@ export class CenaFutebol {
       const n = Math.max(10, Math.round(L / 5 / 2) * 2), l = L / n;
       for (let i = -3; i < n + 3; i++) { g.fillStyle = i & 1 ? c.b : c.a; cam.pol(g, [[i * l, -3.2, 0], [(i + 1) * l + 0.05, -3.2, 0], [(i + 1) * l + 0.05, P + 4, 0], [i * l, P + 4, 0]]); }
     }
+    this.gramado.pintar(g, cam, this.calmo ? 0 : this.t, this.folego.nivel);
     if (yArea < cam.H) { g.fillStyle = c.perto; g.fillRect(0, yArea, cam.W, cam.H - yArea); g.fillStyle = '#ffffff30'; g.fillRect(0, yArea, cam.W, Math.max(1, (yPe - yArea) * 0.08)); }
     g.strokeStyle = '#ffffffe0'; g.lineWidth = Math.max(1.2, 0.14 * cam.k(P / 2)); g.lineJoin = 'round';
     g.beginPath();
@@ -225,9 +286,9 @@ export class CenaFutebol {
   private base(q: QuadroFut, j: JogadorQ, i: number, pessoas: number[] | undefined) {
     const { g, cam } = this, p = cam.p(j.x, j.y), k = p.k;
     if (p.x < -3 * k || p.x > cam.W + 3 * k) return;
-    const alto = j.z + this.pose(j, i).z, s = 1 - lim(alto, 0, 4) * 0.12;
-    g.fillStyle = '#00000050';
-    g.beginPath(); g.ellipse(p.x + 0.4 * k, p.y + 0.1 * k, 1.25 * k * s, 0.64 * k * s, 0, 0, TAU); g.fill();
+    // contato com o chão; a sombra do corpo é outra (sombras)
+    g.fillStyle = '#00000038';
+    g.beginPath(); g.ellipse(p.x + 0.12 * k, p.y + 0.12 * k, 1.16 * k, 0.72 * k, 0, 0, TAU); g.fill();
     const meu = pessoas ? corPessoa(pessoas[0]!) : '';
     g.fillStyle = CORES_TIME[i < this.n0 ? 0 : 1]; g.strokeStyle = meu || '#fff'; g.lineWidth = (meu ? 0.22 : 0.12) * k;
     g.beginPath(); g.ellipse(p.x, p.y, 1.05 * k, 0.62 * k, 0, 0, TAU); g.fill(); g.stroke();
@@ -241,6 +302,33 @@ export class CenaFutebol {
       g.strokeStyle = '#fff'; g.lineWidth = 0.1 * k; g.setLineDash([0.5 * k, 0.35 * k]); g.lineDashOffset = -this.t * 2 * k;
       g.beginPath(); g.ellipse(p.x, p.y, 1.75 * k, 1.05 * k, 0, 0, TAU); g.stroke(); g.setLineDash([]);
     }
+  }
+  /** Cada figura deitada no chão do lado contrário ao da luz, na mesma pose do corpo. E a sombra das traves. */
+  private sombras(q: QuadroFut, nivel: number) {
+    const { g, cam } = this, luzes = LUZES[this.c.campo.cenario].sombras, { L, P, golL, golA } = this.c.campo;
+    for (const luz of nivel > 1 ? luzes : luzes.slice(0, 1)) {
+      g.globalAlpha = luz[2];
+      q.j.forEach((j, i) => {
+        if (j.expulso) return;
+        const c = this.corpos[i]!, p = cam.p(j.x, j.y), k = p.k;
+        if (p.x < -7 * k || p.x > cam.W + 7 * k) return;
+        const o = this.pose(j, i), w = c.w * k, h = c.h * k, deitado = Math.abs(Math.sin(o.rot)) * (Math.abs(o.rot) > 0.9 ? 1 : 0);
+        g.setTransform(...deitar(cam, j.x, j.y, luz, c.h));
+        g.translate(o.dx * k, 0.12 * k - (o.z + j.z) * k - (h * 0.5 - deitado * (h * 0.5 - Math.min(w, h) * 0.42)));
+        g.rotate(o.rot); g.scale(o.sx, o.sy);
+        g.drawImage(c.fig.sombra, -w / 2, -h / 2, w, h);
+      });
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      // traves e travessão
+      g.globalAlpha = luz[2] * 0.9; g.strokeStyle = '#000'; g.lineJoin = 'round';
+      for (const X of [0, L]) {
+        const k = cam.k(P / 2), dx = luz[0] * golA, dy = luz[1] * golA;
+        g.lineWidth = 0.24 * k; g.beginPath();
+        this.linha([[X, P / 2 - golL / 2], [X + dx, P / 2 - golL / 2 + dy], [X + dx, P / 2 + golL / 2 + dy], [X, P / 2 + golL / 2]]);
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
   }
   /** Nome pintado no chão, embaixo da base; força do chute e fôlego junto, só nos deste aparelho. */
   private etiqueta(q: QuadroFut, j: JogadorQ, i: number, pessoas: readonly number[], op: OpcoesQuadro) {
@@ -325,7 +413,7 @@ export class CenaFutebol {
     const deitado = Math.abs(Math.sin(o.rot)) * (Math.abs(o.rot) > 0.9 ? 1 : 0), eixo = h * 0.5 - deitado * (h * 0.5 - Math.min(w, h) * 0.42);
     const carimbo = (x: number, y: number) => {
       const co = Math.cos(o.rot), si = Math.sin(o.rot);
-      g.setTransform(co * o.sx, si * o.sx, -si * o.sy, co * o.sy, x + o.dx * k, y + 0.14 * k - (o.z + j.z) * k - eixo);
+      g.setTransform(co * o.sx, si * o.sx, -si * o.sy, co * o.sy, x + o.dx * k, y + 0.32 * k - (o.z + j.z) * k - eixo);
       g.drawImage(im, -w / 2, -h / 2, w, h);
     };
     if (o.fantasma && !this.calmo) for (let f = o.fantasma; f > 0; f--) { g.globalAlpha = 0.34 / f; const a = cam.p(j.x - j.vx * 0.055 * f, j.y - j.vy * 0.055 * f); carimbo(a.x, a.y); }
@@ -386,12 +474,15 @@ export class CenaFutebol {
     }
     this.giroBola += ((b.vx || (b.vy > 0 ? 1 : -1) * Math.abs(b.vy) * 0.6) / RAIO_BOLA) * dt * 0.55;
     const p = cam.p(x, y, z + RAIO_BOLA), r = RAIO_BOLA * p.k * 1.06;
-    g.fillStyle = '#eaf6ffb8'; g.beginPath(); g.arc(p.x, p.y, r * 0.93, 0, TAU); g.fill();
-    if (this.recheio) {
-      const c = Math.cos(this.giroBola), s = Math.sin(this.giroBola), e = r * 0.9;
-      g.setTransform(c, s, -s, c, p.x, p.y); g.drawImage(this.recheio, -e, -e, e * 2, e * 2); g.setTransform(1, 0, 0, 1, 0, 0);
-    }
-    g.drawImage(this.bolha!, p.x - r * 1.05, p.y - r * 1.05, r * 2.1, r * 2.1);
+    // rápida, estica na direção em que vai
+    const puxa = this.calmo || naMao ? 0 : lim((v - 16) / 70, 0, 0.34), na = cam.p(x + b.vx * 0.02, y + b.vy * 0.02, z + RAIO_BOLA + b.vz * 0.02), dir = Math.atan2(na.y - p.y, na.x - p.x);
+    const cd = Math.cos(dir), sd = Math.sin(dir), ex = 1 + puxa, ey = 1 - puxa * 0.45;
+    const forma = (giro: number) => { g.setTransform(cd * ex, sd * ex, -sd * ey, cd * ey, p.x, p.y); g.rotate(giro - dir); };
+    forma(0);
+    g.fillStyle = '#eaf6ffb8'; g.beginPath(); g.arc(0, 0, r * 0.93, 0, TAU); g.fill();
+    if (this.recheio) { const e = r * 0.9; forma(this.giroBola); g.drawImage(this.recheio, -e, -e, e * 2, e * 2); forma(0); }
+    g.drawImage(this.bolha!, -r * 1.05, -r * 1.05, r * 2.1, r * 2.1);
+    g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   // ---------- efeitos ----------
@@ -408,18 +499,49 @@ export class CenaFutebol {
       if (l.n <= this.ultimoLance) continue;
       this.ultimoLance = l.n;
       this.hud.anunciar(l, this.t, this.m.S);
+      this.pancada(q, l);
       const fala = noLance(l.tipo);
       if (fala) this.falar(fala, l.x, l.y);
       if (l.tipo === 'gol' || l.tipo === 'golcontra') {
         const { L } = this.c.campo;
         this.rede = { lado: q.bola.x > L / 2 ? 1 : 0, y: q.bola.y, z: q.bola.z, v: 1.5 };
-        if (!this.calmo) this.cam.tremer(9 * this.m.S);
+        const autor = l.tipo === 'gol' ? this.corpos[l.j] : undefined, quem = this.escalado(l.j), de = this.escalado(l.outro);
+        if (autor && quem) this.destaque.mostrar(() => autor.fig, quem.nome, de ? `Passe de ${de.nome}` : '', l.time);
+        if (!this.calmo) { this.cam.tremer(9 * this.m.S); this.festa.fumar(l.time, q.bola.x > L / 2); this.festa.flash(34); }
         const cores = [CORES_TIME[l.time], '#ffffff', '#ffd34d'], cx = q.bola.x > L / 2 ? L - 5 : 5;
         this.soltar(90, () => ({ x: cx + (Math.random() - 0.5) * 22, y: Math.random() * this.c.campo.P, z: 9 + Math.random() * 9, vz: Math.random() * 2, vida: 2.6 + Math.random(), r: 0.18, cor: cores[Math.floor(Math.random() * 3)]!, cai: 2.6 }));
       }
       if (l.tipo === 'trave' && !this.calmo) this.cam.tremer(6 * this.m.S);
       if (l.tipo === 'falta' || l.tipo === 'desarme') this.soltar(10, () => ({ x: l.x, y: l.y, cor: '#e9dcc0', r: 0.22 }));
     }
+  }
+  private escalado(i: number): Escalado | undefined { return i < 0 ? undefined : i < this.n0 ? this.c.times[0][i] : this.c.times[1][i - this.n0]; }
+  /** O peso de cada batida: imagem parada um instante, câmera jogada na direção da bola e um anel no chão. */
+  private pancada(q: QuadroFut, l: Lance) {
+    if (l.tipo === 'inicio') this.destaque.esconder();
+    if (this.calmo) return;
+    const b = q.bola, v = Math.hypot(b.vx, b.vy), f = lim((v - 18) / 24, 0, 1);
+    this.gelo = Math.max(this.gelo, CONGELA[l.tipo] ?? 0);
+    if (l.tipo === 'chute' && f > 0) {
+      this.aneis.push({ x: l.x, y: l.y, z: b.z, t: 0, r: 1.4 + f * 1.8 });
+      this.cam.tranco((b.vx / v) * (0.25 + f * 0.5), (-b.vy / v) * 0.008 * f);
+      this.soltar(4 + Math.round(f * 6), () => ({ x: l.x, y: l.y, vx: b.vx * 0.12 + (Math.random() - 0.5) * 4, vy: b.vy * 0.12 + (Math.random() - 0.5) * 3, cor: this.c.campo.cenario === 'quadra' ? '#d8cdbb' : '#bfe88e', r: 0.14 }));
+      if (f > 0.4) this.festa.flash(5);
+    } else if (l.tipo === 'gol' || l.tipo === 'golcontra') this.cam.tranco(b.x > this.c.campo.L / 2 ? 1 : -1, 0);
+    else if (l.tipo === 'trave' || l.tipo === 'defesa') { this.aneis.push({ x: l.x, y: l.y, z: b.z, t: 0, r: 2.4 }); this.cam.tranco(b.x > this.c.campo.L / 2 ? 0.6 : -0.6, 0); this.festa.flash(9); }
+    else if (l.tipo === 'penalti') this.festa.flash(12);
+    if (this.aneis.length > 8) this.aneis.shift();
+  }
+  private desenharAneis(dt: number) {
+    const { g, cam } = this;
+    for (let i = this.aneis.length - 1; i >= 0; i--) {
+      const a = this.aneis[i]!, u = (a.t += dt) / 0.34;
+      if (u >= 1) { this.aneis.splice(i, 1); continue; }
+      const p = cam.p(a.x, a.y, a.z), r = a.r * (0.35 + 0.65 * solta(u)) * p.k;
+      g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, 0.24 * (1 - u) * p.k);
+      g.beginPath(); g.ellipse(p.x, p.y, r, r * 0.6, 0, 0, TAU); g.stroke();
+    }
+    g.globalAlpha = 1;
   }
   private falar(s: string, x: number, y: number) {
     const S = this.m.S, t = this.m.compacto ? 17 : 24, [, md] = tela(2, 2);

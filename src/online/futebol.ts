@@ -1,6 +1,8 @@
 // Futebol (online): cada um entra num dos dois times e controla um jogador por vez; o computador joga com os outros. Passos:
 // - times: cada um escolhe o lado e os personagens da sua cota; o time diz de onde vêm as vagas que sobram (time pronto
 //   ou sorteio). Todos prontos: fecha os times.
+// - bandeira (se o host deixou ligado): cada time desenha a sua, todos ao mesmo tempo no mesmo quadro. Os traços passam
+//   pelo host fora deste estado (runtime.ts), só pra quem é do time; aqui fica quem já terminou.
 // - escala: os dois times com os atributos sorteados pra esta partida; o time troca as posições e o host apita.
 // - jogar: a partida roda no aparelho do host (futebol-mesa.ts), fora deste estado; aqui só chega o resumo do fim.
 // - fim: placar e números; o host volta pros times e dá pra jogar de novo.
@@ -8,6 +10,7 @@
 // Tudo puro: sorteio só com ctx.rand.
 import { limparFiltros, type Filtros } from '../filtros/facetas';
 import { listasComFiltro, problemaDoFiltro } from '../filtros/listas';
+import { canalBandeira } from '../futebol/bandeira';
 import { cotas, montarTimes, SORTEIO, type Base } from '../futebol/elenco';
 import { comAtributos, porTimeCom, validarRegras, VERSAO_FUTEBOL, type Elenco, type RegrasFut, type ResumoFut } from '../futebol/jogo';
 import { timePronto } from '../futebol/times';
@@ -16,9 +19,9 @@ import type { Entry, FranchiseKey } from '../types';
 import type { CorIO } from './corrida';
 import type { Ctx, RoomState } from './types';
 
-export type FutebolCfg = RegrasFut & { frs: FranchiseKey[]; filtros?: Filtros };
+export type FutebolCfg = RegrasFut & { /** os times desenham a bandeira antes da partida */ bandeira: boolean; frs: FranchiseKey[]; filtros?: Filtros };
 export const FUT_PADRAO: FutebolCfg = {
-  ...validarRegras(null), frs: ['pokemon', 'digimon', 'smt', 'persona', 'lol', 'mario', 'dk', 'zelda', 'minecraft', 'megaman', 'overwatch', 'marvel', 'dc'],
+  ...validarRegras(null), bandeira: true, frs: ['pokemon', 'digimon', 'smt', 'persona', 'lol', 'mario', 'dk', 'zelda', 'minecraft', 'megaman', 'overwatch', 'marvel', 'dc'],
 };
 /** pessoas de um lado: o goleiro é sempre do computador */
 export const FUT_LADO_MAX = POR_TIME.max - 1;
@@ -26,7 +29,7 @@ export const FUT_LADO_MAX = POR_TIME.max - 1;
 export function futSettings(c: Partial<FutebolCfg> | null | undefined): FutebolCfg {
   const filtros = limparFiltros(c?.filtros);
   return {
-    ...validarRegras(c), frs: Array.isArray(c?.frs) ? [...new Set(c.frs.filter((k): k is string => typeof k === 'string'))] : [...FUT_PADRAO.frs],
+    ...validarRegras(c), bandeira: c?.bandeira !== false, frs: Array.isArray(c?.frs) ? [...new Set(c.frs.filter((k): k is string => typeof k === 'string'))] : [...FUT_PADRAO.frs],
     ...(Object.keys(filtros).length ? { filtros } : {}),
   };
 }
@@ -37,7 +40,8 @@ export interface FutebolGame {
   regras: RegrasFut;
   frs: FranchiseKey[];
   filtros: Filtros;
-  passo: 'times' | 'escala' | 'jogar' | 'fim';
+  bandeira: boolean;
+  passo: 'times' | 'bandeira' | 'escala' | 'jogar' | 'fim';
   lados: Record<string, Time>;
   bases: [Base, Base];
   escolhas: Record<string, Entry[]>;
@@ -60,6 +64,8 @@ export type FutebolAction =
   | { type: 'futBase'; id: string; jogo: number; time: Time; base: Base }
   | { type: 'futEscolher'; id: string; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
   | { type: 'futPronto'; id: string; jogo: number; pronto: boolean }
+  /** terminei a minha parte da bandeira (ou voltei a desenhar) */
+  | { type: 'futBandeira'; id: string; jogo: number; partida: number; pronto: boolean }
   /** na escalação: troca dois do meu time de lugar */
   | { type: 'futTrocar'; id: string; jogo: number; time: Time; a: number; b: number }
   /** só do runtime do host, que roda a partida */
@@ -85,9 +91,9 @@ export function startFutebol(s: RoomState, ctx: Ctx, io: CorIO): boolean {
   if (falta !== undefined) return aviso(`Lista de ${io.label(falta)} ainda não carregou.`);
   const filtro = problemaDoFiltro(cfg.frs, ctx.lists, cfg.filtros, ctx.catalogos ?? {}, io.label);
   if (filtro) return aviso(filtro);
-  const { frs, filtros = {}, ...regras } = cfg;
+  const { frs, filtros = {}, bandeira, ...regras } = cfg;
   const g: FutebolGame = {
-    mode: 'futebol', jogo: s.nextSeq++, regras, frs, filtros, passo: 'times', lados: {}, bases: [SORTEIO, SORTEIO], escolhas: {}, prontos: [], recusas: {},
+    mode: 'futebol', jogo: s.nextSeq++, regras, frs, filtros, bandeira, passo: 'times', lados: {}, bases: [SORTEIO, SORTEIO], escolhas: {}, prontos: [], recusas: {},
     partida: 0, elencos: [[], []], bola: null, semente: 0, jogadores: [], resumo: null, placar: {}, apelidos: {},
   };
   s.game = g;
@@ -119,12 +125,17 @@ export function futAcao(s: RoomState, a: FutebolAction, ctx: Ctx): boolean {
   }
   const eu = s.players.find(p => p.id === a.id);
   if (!eu) return false;
-  // o host também mexe no time em que não há ninguém
-  const manda = (t: Time) => g.lados[a.id] === t || (eu.host && !doLado(s, g, t).length);
+  const manda = (t: Time) => futManda(s, g, a.id, t);
   if (a.type === 'futTrocar') {
     const l = g.elencos[a.time];
     if (g.passo !== 'escala' || !manda(a.time) || a.a === a.b || !l[a.a] || !l[a.b]) return false;
     [l[a.a], l[a.b]] = [l[a.b]!, l[a.a]!];
+    return true;
+  }
+  if (a.type === 'futBandeira') {
+    if (g.passo !== 'bandeira' || a.partida !== g.partida || g.prontos.includes(a.id) === a.pronto) return false;
+    marcar(g, a.id, a.pronto);
+    conferir(s, g, ctx);
     return true;
   }
   if (g.passo !== 'times') return false;
@@ -152,14 +163,27 @@ export function futAcao(s: RoomState, a: FutebolAction, ctx: Ctx): boolean {
     }
     case 'futPronto':
       if (g.prontos.includes(a.id) === a.pronto) return false;
-      g.prontos = a.pronto ? [...g.prontos, a.id] : g.prontos.filter(x => x !== a.id);
+      marcar(g, a.id, a.pronto);
       s.notice = '';
       conferir(s, g, ctx);
       return true;
   }
 }
+const marcar = (g: FutebolGame, id: string, pronto: boolean) => { g.prontos = pronto ? [...g.prontos, id] : g.prontos.filter(x => x !== id); };
 function conferir(s: RoomState, g: FutebolGame, ctx: Ctx) {
-  if (g.passo === 'times' && g.prontos.length && noAr(s).every(id => g.prontos.includes(id))) escalar(s, g, ctx);
+  if (!g.prontos.length || !noAr(s).every(id => g.prontos.includes(id))) return;
+  if (g.passo === 'times') escalar(s, g, ctx);
+  else if (g.passo === 'bandeira') g.passo = 'escala';
+}
+/** Quem decide pelo time: quem é dele e, no time em que não há ninguém, o host. */
+const futManda = (s: RoomState, g: FutebolGame, id: string, t: Time) => g.lados[id] === t || (!!s.players.find(p => p.id === id)?.host && !doLado(s, g, t).length);
+/** Pro runtime: os quadros de bandeira abertos pra esta pessoa agora. */
+export const futCanais = (s: RoomState, g: FutebolGame, id: string): string[] =>
+  (g.passo === 'bandeira' ? ([0, 1] as const).filter(t => futManda(s, g, id, t)).map(t => canalBandeira(g.jogo, t)) : []);
+/** Pro runtime: pode mandar traços pra este quadro agora? `atrasado`: o desenho acabou de fechar e o último traço ainda chega. */
+export function futPodeDesenhar(s: RoomState, id: string, canal: string, atrasado = false): boolean {
+  const g = jogo(s);
+  return !!g && (g.passo === 'bandeira' || (atrasado && g.passo === 'escala')) && ([0, 1] as const).some(t => canal === canalBandeira(g.jogo, t) && futManda(s, g, id, t));
 }
 /** Fecha os times e sorteia os atributos. */
 function escalar(s: RoomState, g: FutebolGame, ctx: Ctx): void {
@@ -181,7 +205,7 @@ function escalar(s: RoomState, g: FutebolGame, ctx: Ctx): void {
   g.bola = b ?? null;
   g.semente = Math.floor(ctx.rand() * 2 ** 31);
   g.partida++;
-  g.passo = 'escala'; g.resumo = null; g.recusas = {};
+  g.passo = g.bandeira ? 'bandeira' : 'escala'; g.prontos = []; g.resumo = null; g.recusas = {};
   s.notice = '';
 }
 /** O host segue: da escalação pro jogo, do fim pros times de novo. */
@@ -199,6 +223,7 @@ export function futNext(s: RoomState): boolean {
 export function futPular(s: RoomState, ctx: Ctx): boolean {
   const g = jogo(s);
   if (g?.passo === 'times') escalar(s, g, ctx);
+  else if (g?.passo === 'bandeira') g.passo = 'escala';
   else if (g?.passo === 'escala') { g.passo = 'times'; g.prontos = []; } else return false;
   return true;
 }
@@ -210,7 +235,8 @@ export function futMudou(s: RoomState, ctx: Ctx): void {
   for (const id of Object.keys(g.lados)) if (!aqui(id)) { delete g.lados[id]; delete g.escolhas[id]; delete g.recusas[id]; }
   acolher(s, g);
   g.prontos = g.prontos.filter(aqui);
-  if (g.passo === 'times') { aparar(s, g); conferir(s, g, ctx); }
+  if (g.passo === 'times') aparar(s, g);
+  conferir(s, g, ctx);
 }
 
 // ---------- visão ----------

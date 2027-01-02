@@ -1,7 +1,7 @@
 // O chão do Empurra-empurra na cena: ladrilhos de seis lados que tremem e piscam antes de cair, os pinos e a barra que
 // gira. Só desenha: a hora de cada queda vem da arena (src/bolinhas/arena.ts) e o instante, de quem chama mover().
 import {
-  BoxGeometry, CanvasTexture, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
   Quaternion, SphereGeometry, SRGBColorSpace, Vector3,
 } from 'three';
 import { CANTO, ESPESSURA, type Arena, type Ladrilho } from '../../bolinhas/arena';
@@ -26,6 +26,26 @@ function tampo(): CanvasTexture {
   return t;
 }
 
+/** O ladrilho de seis lados com a quina de cima chanfrada: ela pega a luz e separa um do outro. Grupos: lado, tampo. */
+function ladrilho(): BufferGeometry {
+  const p: number[] = [], uv: number[] = [], g = new BufferGeometry(), C = 0.085, t = ESPESSURA / 2;
+  // de baixo pra cima: raio, altura e o raio no desenho do tampo
+  const aneis = [[CANTO * 0.9, -t, 0.5], [CANTO * 0.985, t - C, 0.45], [CANTO * 0.985 - C, t, 0.43], [0, t, 0]] as const;
+  for (const [de, ate] of [[0, 1], [1, 3]] as const) {
+    const ini = p.length / 3;
+    for (let a = de; a < ate; a++) for (let i = 0; i < 6; i++) {
+      const v = (k: number, j: number) => { const [r, y, u] = aneis[k]!, s = Math.sin((j * Math.PI) / 3), c = Math.cos((j * Math.PI) / 3); p.push(r * s, y, r * c); uv.push(0.5 + c * u, 0.5 + s * u); };
+      v(a, i); v(a, i + 1); v(a + 1, i + 1);
+      if (a < 2) { v(a, i); v(a + 1, i + 1); v(a + 1, i); }
+    }
+    g.addGroup(ini, p.length / 3 - ini, de ? 1 : 0);
+  }
+  g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 export class ChaoArena {
   private readonly pisos: InstancedMesh;
   private readonly pedras: InstancedMesh;
@@ -41,9 +61,10 @@ export class ChaoArena {
   constructor(private readonly a: Arena, tema: Tema, mundo: Group, fica: Fica) {
     const n = a.ladrilhos.length, r = sorteador(a.cfg.semente ^ 0x77aa);
     const lado = fica(new MeshStandardMaterial({ color: '#9a9aa6', roughness: 0.7 })), cima = fica(new MeshStandardMaterial({ map: fica(tampo()), roughness: 0.45, metalness: 0.03 }));
-    this.pisos = new InstancedMesh(fica(new CylinderGeometry(CANTO * 0.985, CANTO * 0.9, ESPESSURA, 6)), [lado, cima, lado], n);
+    this.pisos = new InstancedMesh(fica(ladrilho()), [lado, cima], n);
     this.pedras = new InstancedMesh(fica(new ConeGeometry(CANTO * 0.88, 1, 6)), fica(new MeshStandardMaterial({ color: tema.saia, roughness: 0.85, flatShading: true })), n);
-    this.pisos.castShadow = this.pisos.receiveShadow = true;
+    // um ladrilho não faz sombra no outro: no vão entre eles ela saía riscada
+    this.pisos.receiveShadow = true;
     this.pisos.frustumCulled = this.pedras.frustumCulled = false;
     const tons = tema.piso.slice(0, 3).map(c => new Color(c));
     // três tons que nunca encostam em outro igual

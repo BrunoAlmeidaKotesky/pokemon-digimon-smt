@@ -7,6 +7,7 @@ import { gerarPista, noDe, type No, type Pista } from '../../bolinhas/pista';
 import type { Ceu, Corredor, EstadoBolinha, PistaCfg } from '../../bolinhas/tipos';
 import { Cena } from './cena';
 import { Controles } from './controles';
+import { Batidas, rampa } from './efeitos';
 
 export type Camera = 'geral' | 'pista' | 'seguir';
 export interface Painel {
@@ -98,6 +99,7 @@ export function ligar(en: Entrada): MotorTela {
     a.copy(meio).addScaledVector(olha, d);
     b.copy(meio);
     chegar(dt, 3);
+    cena.puxar(0);
   }
 
   // ---------- prévia ----------
@@ -127,6 +129,7 @@ export function ligar(en: Entrada): MotorTela {
     const ant = { x: Float64Array.from(m.px), y: Float64Array.from(m.py), z: Float64Array.from(m.pz) };
     const centro = new Vector3(m.px[0], m.py[0], m.pz[0]), rumo = new Vector3(0, 0, 1);
     let dist = 18, resto = 0;
+    const batidas = new Batidas(c.n);
     return dt => {
       const t = contagem() / 1000;
       const quer = Math.min(Math.max(0, t) * PASSOS_S, 260 * PASSOS_S);
@@ -144,6 +147,8 @@ export function ligar(en: Entrada): MotorTela {
         const salto = Math.abs((m.px[i] as number) - (ant.x[i] as number)) > 1;
         const f = salto ? 1 : resto || 1;
         cena.por(i, mix(ant.x[i], m.px[i], f), mix(ant.y[i], m.py[i], f), mix(ant.z[i], m.pz[i], f), !m.parada[i]);
+        const bateu = batidas.ler(i, m.vx[i] as number, m.vy[i] as number, m.vz[i] as number, salto || !!m.parada[i]);
+        if (bateu) { cena.amassar(i, bateu, batidas.nx, batidas.ny, batidas.nz); if (i === seguido && modo === 'seguir') cena.tremer(bateu * 0.5); }
         if ((m.batida[i] as number) > 7) { cena.soltar(m.px[i] as number, m.py[i] as number, m.pz[i] as number, 5, ['#fff', '#ffe9a0'], 2.5); m.batida[i] = 0; }
       }
       const nomes = new Map<number, string>();
@@ -151,6 +156,8 @@ export function ligar(en: Entrada): MotorTela {
       for (const i of fixos) if (i >= 0 && !nomes.has(i)) nomes.set(i, en.corredores[i]!.nome);
       if (seguido >= 0 && modo === 'seguir' && !nomes.has(seguido)) nomes.set(seguido, en.corredores[seguido]!.nome);
       cena.nomear(nomes);
+      // a fita vai em quem está na frente e nas bolinhas que as pessoas escolheram
+      cena.rastrear(t > 0 ? [...new Set([ordem.find(i => !c.chegada.includes(i)) ?? -1, ...(modo === 'seguir' ? [seguido] : []), ...fixos])].filter(i => i >= 0).slice(0, 3) : []);
 
       let foco: number;
       if (modo === 'pista') { pistaToda(Math.max(0, t), dt); centro.copy(b); foco = 70; }
@@ -158,6 +165,7 @@ export function ligar(en: Entrada): MotorTela {
         const n = noDe(pista, c.rastros[seguido]!.no + 2);
         atras(cena.bolas[seguido]!.pos, n.fx, n.fz, 7, 3.6, dt, 4);
         centro.copy(alvo); foco = 22;
+        cena.puxar(0.6 * rampa(Math.hypot(m.vx[seguido] as number, m.vz[seguido] as number), 11, 24));
       } else {
         // geral: enquadra o pelotão da frente (os que ainda correm; no fim, a chegada), de cima e de trás
         const correndo = ordem.slice(c.chegada.length);
@@ -177,6 +185,7 @@ export function ligar(en: Entrada): MotorTela {
         a.set(centro.x - rumo.x / q * dist * 0.78 * k, centro.y + dist * 0.66 * k, centro.z - rumo.z / q * dist * 0.78 * k);
         b.set(centro.x + rumo.x / q * 3, centro.y, centro.z + rumo.z / q * 3);
         chegar(dt, 5, centro);
+        cena.puxar(0);
         foco = dist * 1.05;
       }
       cena.moverObstaculos(m.t + resto * H);
@@ -217,6 +226,7 @@ export function ligar(en: Entrada): MotorTela {
     const outros = en.corredores.map(() => ({ p: new Vector3(NaN), e: null as EstadoBolinha | null }));
     m.k = Math.max(0, Math.floor(contagem() / 1000 * PASSOS_S));
     let fimEm = 0, assisto = -1;
+    const batidas = new Batidas(en.corredores.length);
     return (dt, agora) => {
       const ms = contagem(), t = ms / 1000;
       const quer = Math.max(0, t) * PASSOS_S;
@@ -235,6 +245,8 @@ export function ligar(en: Entrada): MotorTela {
           o.e = x.e;
         }
         cena.por(i, o.p.x, o.p.y, o.p.z);
+        const bateu = o.e ? batidas.ler(i, o.e[3], o.e[4], o.e[5]) : 0;
+        if (bateu) cena.amassar(i, bateu, batidas.nx, batidas.ny, batidas.nz);
       });
       const c = controles?.ler() ?? { x: 0, y: 0 };
       ix += (c.x - ix) * suave(dt, 9); iy += (c.y - iy) * suave(dt, 9);
@@ -262,6 +274,10 @@ export function ligar(en: Entrada): MotorTela {
       minha.set(m.px[0] as number, m.py[0] as number, m.pz[0] as number);
       if (ant.distanceTo(minha) < 1) minha.lerpVectors(ant, minha, f);
       if (meu >= 0) cena.por(meu, minha.x, minha.y, minha.z, !m.parada[0] || Math.floor(agora / 110) % 2 === 0);
+      if (meu >= 0) {
+        const bateu = batidas.ler(meu, m.vx[0] as number, m.vy[0] as number, m.vz[0] as number, !!m.parada[0]);
+        if (bateu) { cena.amassar(meu, bateu, batidas.nx, batidas.ny, batidas.nz); cena.tremer(bateu); }
+      }
 
       const estado: EstadoBolinha = [minha.x, minha.y, minha.z, m.parada[0] ? 0 : m.vx[0] as number, m.parada[0] ? 0 : m.vy[0] as number, m.parada[0] ? 0 : m.vz[0] as number, r.s];
       if (meu >= 0 && agora - mandou > 66) { mandou = agora; d.aoMover(estado); }
@@ -273,6 +289,8 @@ export function ligar(en: Entrada): MotorTela {
       const nomes = new Map<number, string>();
       en.corredores.forEach((k, i) => { if (i !== meu) nomes.set(i, k.nome); });
       cena.nomear(nomes);
+      const lider = ordem.find(i => (prog[i] as number) < pista.chegada && (i === meu || outros[i]!.e)) ?? -1;
+      cena.rastrear(t > 0 ? [meu, lider].filter((i, k, l) => i >= 0 && l.indexOf(i) === k) : []);
 
       // quem chegou (ou só assiste) segue o melhor que ainda corre
       const livre = ordem.find(i => i !== meu && outros[i]!.e && (prog[i] as number) < pista.chegada);
@@ -281,6 +299,7 @@ export function ligar(en: Entrada): MotorTela {
         const o = outros[assisto]!, n = noDe(pista, Math.max(0, pista.nos.findIndex(k => k.s >= (o.e?.[6] ?? 0))) + 2);
         atras(o.p, n.fx, n.fz, 7, 3.4, dt, 4);
         cena.moverObstaculos(m.t);
+        cena.puxar(0);
         cena.desenhar(dt, o.p, 24);
       } else {
         const vx = m.vx[0] as number, vz = m.vz[0] as number, v = Math.hypot(vx, vz);
@@ -306,6 +325,7 @@ export function ligar(en: Entrada): MotorTela {
           cam.lookAt(alvo);
         }
         cena.moverObstaculos(m.t);
+        cena.puxar(chegou || m.parada[0] ? 0 : rampa(v, 11, 23));
         cena.desenhar(dt, minha, 26);
       }
       minimapa?.desenhar(ordem.map(i => ({ x: i === meu ? minha.x : outros[i]!.p.x, z: i === meu ? minha.z : outros[i]!.p.z, cor: en.corredores[i]!.cor })), [ordem.indexOf(meu)]);
@@ -338,7 +358,7 @@ export function ligar(en: Entrada): MotorTela {
   pedido = requestAnimationFrame(quadro);
 
   return {
-    camera(c, i = -1) { modo = c; seguido = i; cena.escalaMax = c === 'pista' ? 5 : 1.65; },
+    camera(c, i = -1) { modo = c; seguido = i; cena.escalaMax = c === 'pista' ? 5 : 1.65; cena.deLonge(c === 'pista'); },
     ceu: (c, im) => cena.trocarCeu(c, im),
     get controles() { return controles; },
     encerrar() { parar = true; cancelAnimationFrame(pedido); controles?.encerrar(); cena.encerrar(); },

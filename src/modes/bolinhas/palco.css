@@ -7,6 +7,9 @@
 .bol-tela{position:absolute;inset:0;width:100%;height:100%;display:block}
 .bol-camada{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .bol-camada>*{position:absolute;left:0;top:0;will-change:transform}
+/* cantos um pouco mais escuros: o olho fica no meio da pista */
+.bol-camada::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 52%,transparent 55%,rgb(12 14 60/.2) 118%)}
+.bol-riscos{width:100%;height:100%;opacity:0}
 .bol-img{object-fit:contain;border-radius:50%}
 .bol-nome{font:600 12px/1.2 var(--display);white-space:nowrap;padding:2px 7px;border-radius:999px;background:rgb(15 17 26/.78);border:1px solid var(--c);max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .bol-carrega,.bol-erro{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:24px;font:600 16px var(--display)}

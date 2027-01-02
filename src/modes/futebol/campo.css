@@ -31,10 +31,15 @@
 .fut-ajuda .fut-comandos{width:100%}
 .fut-comandos p{margin:0}
 .fut-marcas{display:flex;flex-wrap:wrap;gap:6px}
+.fut-troca{align-items:center}
 .fut-rola{overflow-x:auto}
 .fut-comandos table{width:100%;border-collapse:collapse;font-size:14px}
 .fut-comandos th{font:600 12px var(--display);text-align:left;color:var(--mute);padding:4px 10px 4px 0;white-space:nowrap}
 .fut-comandos td{padding:7px 10px 7px 0;border-top:1px solid var(--line);vertical-align:top}
+.fut-comandos h3{margin:0;font:600 15px var(--display)}
+.fut-listas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 28px;align-items:start}
+.fut-comandos caption{font:600 12px var(--display);text-align:left;color:var(--mute);padding:4px 0}
+.fut-listas th{font:inherit;color:inherit;padding:7px 12px 7px 0;border-top:1px solid var(--line);vertical-align:top;width:34%;white-space:normal}
 .fut-comandos kbd{display:inline-block;min-width:26px;padding:1px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg);font:600 13px var(--display);text-align:center;white-space:nowrap}
 /* em pé: botões e manche na faixa escura de baixo */
 @media (max-width:640px) and (orientation:portrait){

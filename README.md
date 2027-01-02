@@ -423,12 +423,16 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   Mudou a física ou o gerador: some 1 em `VERSAO_BOLINHAS` (`tipos.ts`).
 - A cena (`src/modes/bolinhas/`) usa o Three.js, que só carrega quando um dos modos abre. Personagem cuja imagem não manda
   CORS aparece como `<img>` por cima da cena. Aparelho lento perde resolução e sombra sozinho.
+- Efeitos (`efeitos.ts` faz as contas, `efeitos-cena.ts` desenha): a luz vem de onde o sol está pintado em cada céu, a
+  neblina tem a cor do horizonte, a bolinha amassa na batida, a câmera treme com a força dela e abre com a velocidade, e uma
+  fita de luz segue a sua bolinha e a da frente. Nada disso mexe na física. Com "reduzir movimento" ligado no aparelho, a
+  câmera não treme nem abre.
 - Céu: sete prontos, pintados na hora (`ceus.ts`). No botão "Céu" cada um troca o da própria tela, inclusive por uma
   imagem do aparelho (foto 360 ou comum), guardada só ali (`pdx-ceu`, `pdx-ceu-img`).
 
 ### Futebol
 
-- Aba **Futebol** (link direto `?aba=futebol`): 1 ou 2 pessoas neste aparelho, sem sala. Aba Online, modo Futebol: cada
+- Aba **Futebol** (link direto `?aba=futebol`): de 1 a 4 pessoas neste aparelho, sem sala. Aba Online, modo Futebol: cada
   pessoa no seu aparelho, até 10 de cada lado. Visão de cima com câmera inclinada, desenhada em 2D (canvas).
 - **Times:** de 2 a 11 por lado, contando o goleiro, que é do computador. O campo, a câmera e o cenário crescem com o
   número de jogadores (quadra, arena, estádio; as medidas saem de `src/futebol/campo.ts`). Cada um entra num time, escolhe
@@ -437,6 +441,10 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   pra esse sorteio). Com 3 pessoas, uma joga sozinha.
 - **Placas em volta do campo:** quem cria a sala (ou joga sem sala) escreve as mensagens, de 1 a 12, com até 28
   caracteres cada (`src/futebol/placas.ts`). No estádio, as faixas da torcida usam as mesmas mensagens.
+- **Bandeira do time:** antes da partida, cada time desenha a sua, e quem é do mesmo time desenha junto, na mesma folha, ao
+  mesmo tempo. Ela balança na torcida e entra na comemoração do gol; time que não desenhou fica com a bandeira lisa. Na sala
+  é um passo entre os times e a escalação (o host pode desligar): os traços só vão pra quem é do time, e o host manda a
+  todos a imagem pronta (`futPano`). Sem sala, fica em `pdx-futebol-bandeiras`.
 - **Atributos** (velocidade, chute, passe, drible, defesa, força): sorteados a cada partida. A franquia só puxa a
   distribuição pra um lado (`TENDENCIAS`, em `atributos.ts`), sem dar pontos a mais.
 - **Jogo:** cada pessoa controla um jogador por vez e troca quando quer; os outros são do computador (três níveis). Passe,
@@ -445,8 +453,23 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - **Regras:** lateral, tiro de meta, escanteio, impedimento (a partir de 5 por time), falta com vantagem e barreira, cartões
   e expulsão, pênalti, acréscimos, intervalo com troca de lado e decisão por pênaltis. Faltas, impedimento e decisão por
   pênaltis podem ser desligados.
-- **Comandos:** teclado, botões na tela e controle de videogame (API Gamepad), com os botões trocáveis em "Ver os comandos".
-  Ficam em `pdx-futebol-controles`; a configuração sem sala, em `pdx-futebol`; o som, em `pdx-futebol-som`.
+- **Comandos:** teclado, botões na tela e controle de videogame (API Gamepad), todos em "Ver os comandos". Teclado e tela têm
+  um botão pra cada jogada (`BOTOES`, em `tipos.ts`); o controle tem poucos botões que se combinam (`PAD`; `pessoas.ts`
+  resolve as combinações): chute no gatilho direito, passe no botão da esquerda, o gatilho esquerdo protege a bola ou
+  cerca, o ombro direito leva o passe pelo alto, e o botão de baixo empurra a bola, dribla (com o gatilho esquerdo) ou dá
+  chapéu (com o ombro). Os botões do controle são trocáveis e ficam em `pdx-futebol-controles`; a configuração sem sala,
+  em `pdx-futebol`; o som ligado ou não, em `pdx-futebol-som`.
+- **Som:** gravações de domínio público em `public/futebol/sons/` (`creditos.txt` diz a origem de cada uma), baixadas só quando
+  a partida abre com o som ligado. `src/modes/futebol/som.ts` diz o que toca em cada lance (`receita`) e faz a torcida
+  subir com a bola perto do gol. Som novo: arquivo na pasta, linha no `creditos.txt` e entrada no `BANCO` (um teste confere).
+- **Visual:** canvas 2D. `luz.ts` tem a direção da luz de cada cenário, as sombras, a grama e o `Folego`, que tira os
+  enfeites sozinho em aparelho lento; `festa.ts`, a festa da torcida (bandeiras, flashes, fumaça e a ola); `destaque.ts`, a faixa com
+  quem fez o gol. A imagem para por alguns centésimos de segundo na pancada (`CONGELA`, em `cena.ts`), mas a partida não.
+- **Arquibancada:** personagens sorteados das franquias que não estão em campo; se elas forem poucas, colegas de quem joga completam
+  (`src/futebol/torcida.ts`). Só entra imagem que dá
+  pra recortar (`espectador`, em `figuras.ts`), mais escura que os jogadores; cada fileira é pintada uma vez só. Enquanto eles
+  não chegam, ou com a economia de dados ligada, fica a torcida comum.
+- **Contorno dos jogadores:** branco por dentro e a cor do time por fora, refeito em cada tamanho (`contornar`, em `figuras.ts`).
 - A bola é um Bakugan dentro de uma esfera transparente.
 - **Na sala,** a partida roda no aparelho do host (60 passos por segundo), fora do estado da sala: os outros mandam os
   comandos e recebem de 20 a 30 quadros por segundo, mostrados com um pequeno atraso. Quem cai é substituído pelo
@@ -671,7 +694,7 @@ node node_modules/@playwright/test/cli.js test
 - `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, partes e recoloração, nota, partida,
   recordes); a tela fica em `src/modes/paleta/`.
 - `src/customs/`: franquias personalizadas.
-- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`, `marvel/`, `dc/`).
+- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`, `marvel/`, `dc/`) e os sons do futebol (`futebol/sons/`).
 
 ## Testes
 

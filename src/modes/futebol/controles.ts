@@ -2,7 +2,7 @@
 // Comando do futebol. O botão de trocar vira efeito quando a pessoa está com a bola (gamepad.ts explica).
 import { useSyncExternalStore } from 'react';
 import { BOTOES, PARADO, type Botao, type Comando } from '../../futebol/tipos';
-import { lerPad, marcaDe, NOME_MARCA, resolverDuplo, validarMapa, type Duplo, type Mapa, type Marca } from './gamepad';
+import { dobrarCorrida, lerPad, marcaDe, NOME_MARCA, resolverDuplo, validarMapa, type Duplo, type Mapa, type Marca, type Toques } from './gamepad';
 
 /** 'tudo': uma pessoa só no aparelho, que pode pegar qualquer coisa (teclado, toque e todos os controles livres). */
 export type Fonte = 'tudo' | 'teclado' | 'toque' | `controle:${number}`;
@@ -69,6 +69,7 @@ export class Controles {
   private dedoManche = -1;
   private readonly duplos = new Map<Fonte, Duplo>();
   private readonly empurroes = new Map<number, { dentro: boolean; ate: number; x: number; y: number }>();
+  private readonly corridas = new Map<number, Toques>();
   private readonly pausados = new Set<number>();
   private readonly fim = new AbortController();
 
@@ -162,7 +163,9 @@ export class Controles {
   }
   private somarControle(c: Comando, g: Gamepad, agora: number) {
     const l = lerPad(g, mapa);
-    c.x += l.x; c.y += l.y; c.b |= l.b;
+    let t = this.corridas.get(g.index);
+    if (!t) this.corridas.set(g.index, t = { on: false, desde: -1e9, dobro: false });
+    c.x += l.x; c.y += l.y; c.b |= dobrarCorrida(l.b, t, agora);
     if (l.pausa !== this.pausados.has(g.index)) {
       if (l.pausa) { this.pausados.add(g.index); this.op.aoPausar?.(); } else this.pausados.delete(g.index);
     }

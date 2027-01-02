@@ -108,7 +108,7 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       pilotos: { frs: ['pokemon', 'digimon'], corridas: 3, tamanho: 'media', dificuldade: 'media', ceu: 'sorteado', batem: true },
       empurra: { frs: ['pokemon', 'digimon'], rodadas: 5, tamanho: 'media', ritmo: 'normal', ceu: 'sorteado', cpus: 3, nivel: 'normal' },
       futebol: {
-        n: 5, minutos: 2, nivel: 'normal', faltas: true, impedimento: true, penaltis: true, placas: ['JOGO LIMPO', 'VAI, TIME!', 'CRAQUE É CRAQUE', 'OLÊ, OLÊ', 'BOLA NO CHÃO', 'HOJE TEM GOL'],
+        n: 5, minutos: 2, nivel: 'normal', faltas: true, impedimento: true, penaltis: true, bandeira: true, placas: ['JOGO LIMPO', 'VAI, TIME!', 'CRAQUE É CRAQUE', 'OLÊ, OLÊ', 'BOLA NO CHÃO', 'HOJE TEM GOL'],
         frs: ['pokemon', 'digimon', 'smt', 'persona', 'lol', 'mario', 'dk', 'zelda', 'minecraft', 'megaman', 'overwatch', 'marvel', 'dc'],
       },
     });

@@ -4,9 +4,9 @@
 // Personagem: vira textura num cartaz que sempre olha pra câmera. Imagem de site que não manda CORS (JoJo, Yu-Gi-Oh!...)
 // o WebGL recusa: essa aparece como <img> comum por cima da cena, no lugar certo.
 import {
-  ACESFilmicToneMapping, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CylinderGeometry, DirectionalLight,
-  DoubleSide, DynamicDrawUsage, EquirectangularReflectionMapping, FrontSide, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
-  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Quaternion, RingGeometry,
+  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CylinderGeometry, DirectionalLight,
+  DoubleSide, EquirectangularReflectionMapping, Fog, FrontSide, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
+  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RingGeometry,
   Raycaster, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, Color, type Material, type Texture, type WebGLRenderTarget,
 } from 'three';
 import { bordas, poseDe, RAIO, type Pose } from '../../bolinhas/fisica';
@@ -15,7 +15,9 @@ import type { No, Obstaculo, Pista } from '../../bolinhas/pista';
 import type { Arena } from '../../bolinhas/arena';
 import type { Ceu, Corredor } from '../../bolinhas/tipos';
 import { ChaoArena } from './cena-arena';
-import { pintarCeu, TEMAS, type Tema } from './ceus';
+import { lerCeuDeImagem, pintarCeu, rumoDoSol, TEMAS, type Tema } from './ceus';
+import { Mola, Tremor } from './efeitos';
+import { acenderBeirada, Fita, Flutuantes, Particulas, pontoMacio, Riscos } from './efeitos-cena';
 
 const ESP = 0.5;
 const CIMA = new Vector3(0, 1, 0);
@@ -32,6 +34,10 @@ interface Bola {
   antes: Vector3;
   visivel: boolean;
   tapada: boolean;
+  cor: string;
+  /** o quanto está amassada ou esticada, e em que direção */
+  mola: Mola;
+  eixo: Vector3;
 }
 
 function canvas(l: number, a = l): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -92,6 +98,22 @@ function vidraca(cor: string, frente: boolean): CanvasTexture {
   return textura(c);
 }
 
+/** Curva e ladeira sem triângulo marcado pela luz: no mesmo ponto, as faces quase no mesmo plano dividem a direção. */
+function alisar(g: BufferGeometry, p: readonly number[]) {
+  const n = g.getAttribute('normal').array as Float32Array, antes = n.slice(), juntos = new Map<string, number[]>();
+  for (let i = 0; i < p.length; i += 3) {
+    const k = [0, 1, 2].map(a => Math.round((p[i + a] as number) * 100)).join();
+    const l = juntos.get(k);
+    if (l) l.push(i); else juntos.set(k, [i]);
+  }
+  const v = (i: number) => antes[i] as number;
+  for (const l of juntos.values()) for (const i of l) {
+    let x = 0, y = 0, z = 0;
+    for (const j of l) if (v(i) * v(j) + v(i + 1) * v(j + 1) + v(i + 2) * v(j + 2) > 0.8) { x += v(j); y += v(j + 1); z += v(j + 2); }
+    const q = Math.hypot(x, y, z) || 1;
+    n.set([x / q, y / q, z / q], i);
+  }
+}
 /** Junta quadriláteros numa geometria só, com cor por vértice. */
 class Construtor {
   private p: number[] = []; private uv: number[] = []; private c: number[] = [];
@@ -106,6 +128,7 @@ class Construtor {
     g.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.c), 3));
     g.computeVertexNormals();
+    alisar(g, this.p);
     return g;
   }
 }
@@ -142,18 +165,30 @@ export class Cena {
   private readonly raio = new Raycaster();
   private quadros = 0;
   private readonly olho = new ResizeObserver(() => this.medir());
-  // confetes e faíscas: um punhado de pontos reaproveitados
-  private readonly pontos: { p: Float32Array; c: Float32Array; v: Float32Array; vida: Float32Array; i: number; malha: Points } ;
+  private readonly guardar = <T extends { dispose(): void }>(x: T): T => { this.lixo.push(x); return x; };
+  private readonly pontos = new Particulas(420, this.guardar);
+  private readonly fitas = [0, 1, 2, 3].map(() => new Fita(this.guardar));
+  private flutuantes: Flutuantes | null = null;
+  private readonly riscos: Riscos;
+  private readonly neblina = new Fog('#fff', 1, 2);
+  private readonly tremor = new Tremor();
+  /** quem pediu menos movimento no aparelho fica sem tremor, sem ângulo abrindo e sem riscos */
+  private readonly calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  private fovBase = 62;
+  private impetoQuer = 0; private impeto = 0;
+  /** aparelho lento, sem sombra de verdade: uma mancha macia embaixo de cada bolinha */
+  private manchas: InstancedMesh | null = null;
   private readonly pose: Pose = { x: 0, y: 0, z: 0, ang: 0 };
-  /** direção de onde vem o sol */
-  private readonly rumoSol = new Vector3(0.45, 1, -0.35).normalize();
+  /** direção de onde vem o sol pintado no céu */
+  private readonly rumoSol = new Vector3(0, 1, 0);
 
   constructor(private readonly caixa: HTMLElement, private readonly camada: HTMLElement, chao: Pista | Arena, corredores: readonly Corredor[], ceu: Ceu) {
     this.pista = 'nos' in chao ? chao : null;
     this.arena = 'nos' in chao ? null : chao;
     this.gl = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.gl.toneMapping = ACESFilmicToneMapping;
-    this.gl.toneMappingExposure = 1.05;
+    // o neutro mantém a cor pintada; o de cinema escurecia e puxava tudo pro laranja
+    this.gl.toneMapping = NeutralToneMapping;
+    this.gl.toneMappingExposure = 1.25;
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = PCFShadowMap;
     this.gl.domElement.className = 'bol-tela';
@@ -164,23 +199,14 @@ export class Cena {
     s.shadow.camera.near = 1; s.shadow.camera.far = 160;
     s.shadow.bias = -0.0012; s.shadow.normalBias = 0.07;
     this.cena.add(this.mundo, s, s.target, this.hemi);
-    const N = 420;
-    const p = new Float32Array(N * 3).fill(-9999), c = new Float32Array(N * 3);
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(p, 3).setUsage(DynamicDrawUsage));
-    g.setAttribute('color', new BufferAttribute(c, 3).setUsage(DynamicDrawUsage));
-    const malha = new Points(g, new PointsMaterial({ size: 0.14, vertexColors: true }));
-    malha.frustumCulled = false;
-    this.lixo.push(g, malha.material as Material);
-    this.cena.add(malha);
-    this.pontos = { p, c, v: new Float32Array(N * 3), vida: new Float32Array(N), i: 0, malha };
+    this.cena.fog = this.neblina;
+    this.cena.add(this.pontos.malha, ...this.fitas.map(f => f.malha));
+    this.riscos = new Riscos(camada);
     corredores.forEach(k => this.bolas.push(this.criarBola(k)));
     this.trocarCeu(ceu, null);
     this.olho.observe(caixa);
     this.medir();
   }
-
-  private guardar<T extends { dispose(): void }>(x: T): T { this.lixo.push(x); return x; }
 
   // ---------- céu ----------
   /** Troca o céu; `imagem` = panorama do usuário no lugar do pronto (as cores da pista ficam as do tema). */
@@ -199,7 +225,24 @@ export class Cena {
     this.cena.environmentIntensity = 0.45;
     this.sol.color.set(tema.sol); this.sol.intensity = tema.solForca;
     this.hemi.color.set(tema.ceuLuz); this.hemi.groundColor.set(tema.chaoLuz); this.hemi.intensity = tema.ambiente;
-    this.montarPista(tema);
+    // a luz vem de onde o sol está pintado; numa imagem do usuário, do ponto mais claro dela
+    const lido = imagem && lerCeuDeImagem(imagem);
+    this.rumoSol.set(...rumoDoSol(...(lido ? lido.sol : tema.solEm)));
+    this.neblina.color.set(lido ? lido.neblina : tema.neblina);
+    this.poeiraCor = [tema.borda];
+    this.tema = tema;
+    this.montarPista(imagem ? { ...tema, flutua: null } : tema);
+    this.deLonge(this.longe);
+  }
+  private tema: Tema = TEMAS.dia;
+  private poeiraCor: string[] = [];
+  private longe = false;
+  /** Vista da pista inteira: sem neblina nem nuvens, que cobririam o desenho dela. */
+  deLonge(sim: boolean) {
+    this.longe = sim;
+    // afastada em vez de desligada: tirar a neblina da cena refaz todos os materiais
+    this.neblina.near = sim ? 1e5 : this.tema.neblinaDe; this.neblina.far = sim ? 2e5 : this.tema.neblinaAte;
+    this.flutuantes?.mostrar(!sim && this.nivel < 2);
   }
 
   // ---------- pista ----------
@@ -385,6 +428,15 @@ export class Cena {
       meus.forEach((p, i) => { const e = 0.6 + r() * 2.4; m.setMatrixAt(i, new Matrix4().compose(p, q.setFromAxisAngle(t.set(r(), r(), r()).normalize(), r() * 6), new Vector3(e, e * (0.6 + r() * 0.9), e))); });
       this.mundo.add(m);
     });
+    this.flutuantes = null;
+    if (!tema.flutua) return;
+    const bolha = tema.flutua.t === 'bolha', nuvens: { x: number; y: number; z: number; t: number }[] = [];
+    for (let i = 0; i < 600 && nuvens.length < (bolha ? 34 : 24); i++) {
+      const p = { x: faixa(xs, 80), y: faixa(ys, 26), z: faixa(zs, 80), t: bolha ? 0.5 + r() * 1.8 : 15 + r() * 20 };
+      // longe dos lados ou bem embaixo: nunca entre a câmera e a pista
+      if (nos.every(n => { const d = Math.hypot(n.x - p.x, n.z - p.z); return bolha ? d > 9 : n.y - p.y > 9 + p.t * 0.3 || d > 55 + p.t; })) nuvens.push(p);
+    }
+    this.flutuantes = new Flutuantes(tema.flutua, nuvens, this.mundo, fica);
   }
 
   moverObstaculos(t: number) {
@@ -412,6 +464,7 @@ export class Cena {
     vidro.castShadow = true; vidro.renderOrder = 1;
     // na frente, a mesma faixa bem fraca: dá pra ver a bolinha rolar sem tapar o rosto
     const brilho = new Mesh(this.esfera, this.guardar(new MeshStandardMaterial({ map: (vidro.material as MeshStandardMaterial).map, transparent: true, depthWrite: false, opacity: 0.24, roughness: 0.05, side: FrontSide })));
+    acenderBeirada(brilho.material, c.cor);
     brilho.renderOrder = 4;
     vidro.add(brilho);
     const aro = (frente: boolean, ordem: number) => {
@@ -434,7 +487,8 @@ export class Cena {
     nome.style.setProperty('--c', c.cor);
     nome.hidden = true;
     this.camada.append(nome);
-    const b: Bola = { grupo, casca: vidro, deFrente, cartaz, img: null, nome, pos: new Vector3(), antes: new Vector3(NaN), visivel: true, tapada: false };
+    const b: Bola = { grupo, casca: vidro, deFrente, cartaz, img: null, nome, pos: new Vector3(), antes: new Vector3(NaN), visivel: true, tapada: false, cor: c.cor, mola: new Mola(), eixo: new Vector3(0, 1, 0) };
+    grupo.matrixAutoUpdate = false;
     this.vestir(b, c);
     return b;
   }
@@ -537,31 +591,46 @@ export class Cena {
   private aro: Mesh | null = null;
 
   // ---------- efeitos ----------
-  soltar(x: number, y: number, z: number, n: number, cores: readonly string[], forca = 5) {
-    const f = this.pontos, c = new Color();
-    for (let k = 0; k < n; k++) {
-      const i = (f.i = (f.i + 1) % f.vida.length);
-      f.p.set([x, y, z], i * 3);
-      f.v.set([(Math.random() - 0.5) * forca * 2, Math.random() * forca * 1.5, (Math.random() - 0.5) * forca * 2], i * 3);
-      c.set(cores[k % cores.length] as string);
-      f.c.set([c.r, c.g, c.b], i * 3);
-      f.vida[i] = 0.5 + Math.random() * 0.9;
-    }
-    (f.malha.geometry.getAttribute('color') as BufferAttribute).needsUpdate = true;
+  soltar(x: number, y: number, z: number, n: number, cores: readonly string[], forca = 5) { this.pontos.soltar(x, y, z, n, cores, forca); }
+  /**
+   * A bolinha `i` bateu (ou caiu) com `forca` de 0 a 1, na direção (x, y, z): amassa nessa direção e volta. Queda levanta
+   * poeira. Força negativa estica em vez de amassar.
+   */
+  amassar(i: number, forca: number, x: number, y: number, z: number) {
+    const b = this.bolas[i];
+    if (!b || !forca) return;
+    b.eixo.set(x, y, z).normalize();
+    b.mola.bater(-forca);
+    if (forca > 0.12 && b.eixo.y > 0.75) this.pontos.soltar(b.pos.x, b.pos.y - RAIO + 0.1, b.pos.z, Math.round(4 + forca * 8), this.poeiraCor, 2 + forca * 4, true);
   }
-  private voar(dt: number) {
-    const f = this.pontos;
-    for (let i = 0; i < f.vida.length; i++) {
-      const v = f.vida[i] as number;
-      if (v <= 0) continue;
-      f.vida[i] = v - dt;
-      const k = i * 3;
-      if (v - dt <= 0) { f.p[k + 1] = -9999; continue; }
-      f.v[k + 1] = (f.v[k + 1] as number) - 12 * dt;
-      for (let a = 0; a < 3; a++) f.p[k + a] = (f.p[k + a] as number) + (f.v[k + a] as number) * dt;
+  /** Balança a câmera por um instante (0 a 1). */
+  tremer(forca: number) { if (!this.calmo.matches) this.tremor.bater(forca); }
+  /** O quanto a velocidade puxa a vista, de 0 a 1: abre o ângulo da câmera e acende os riscos nas beiradas. */
+  puxar(quanto: number) { this.impetoQuer = this.calmo.matches ? 0 : quanto; }
+  /** As bolinhas que deixam uma fita de luz no chão. */
+  rastrear(quais: readonly number[]) {
+    for (const f of this.fitas) f.ativa = quais.includes(f.de);
+    for (const i of quais) {
+      const b = this.bolas[i];
+      if (!b || this.fitas.some(f => f.ativa && f.de === i)) continue;
+      const f = this.fitas.find(x => x.livre) ?? this.fitas.find(x => !x.ativa);
+      f?.seguir(i, b.cor);
     }
-    (f.malha.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
   }
+  private manchar() {
+    if (!this.manchas) {
+      const m = this.guardar(new MeshBasicMaterial({ map: this.guardar(pontoMacio(0.3, '#10131c')), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+      this.manchas = this.guardar(new InstancedMesh(this.guardar(new PlaneGeometry(RAIO * 2.9, RAIO * 2.9).rotateX(-Math.PI / 2)), m, this.bolas.length));
+      this.manchas.frustumCulled = false;
+      this.cena.add(this.manchas);
+    }
+    this.bolas.forEach((b, i) => {
+      const e = b.visivel && (this.pista || b.pos.y > RAIO - 0.2) ? this.escala(b) : 0;
+      this.manchas!.setMatrixAt(i, this.m4.makeScale(e, e, e).setPosition(b.pos.x, this.pista ? b.pos.y - RAIO + 0.05 : 0.04, b.pos.z));
+    });
+    this.manchas.instanceMatrix.needsUpdate = true;
+  }
+  private readonly m4 = new Matrix4();
 
   /** Traz a câmera (`ate`) pra mais perto de `de` se um trecho da pista passar no meio. */
   livrar(de: Vector3, ate: Vector3) {
@@ -578,12 +647,14 @@ export class Cena {
   /** `foco`: onde a sombra precisa estar; `raio`: metros em volta dele. */
   desenhar(dt: number, foco: Vector3, raio: number) {
     this.quadros++;
-    // mais de 26 ms por quadro quase sempre: menos pontos na tela e, por fim, sem sombra
+    // mais de 26 ms por quadro quase sempre: menos pontos na tela, sem nuvens e, por fim, sem sombra
     if (this.quadros > 40 && this.nivel < 3) {
       this.lentos = Math.max(0, this.lentos + (dt > 0.026 ? 1 : -1.5));
-      if (this.lentos > 45) { this.nivel++; this.lentos = 0; if (this.nivel === 3) this.sol.castShadow = false; this.medir(); }
+      if (this.lentos > 45) { this.nivel++; this.lentos = 0; if (this.nivel === 3) this.sol.castShadow = false; this.deLonge(this.longe); this.medir(); }
     }
-    this.voar(dt);
+    this.pontos.andar(dt);
+    this.flutuantes?.andar(dt);
+    this.olhar(dt);
     const s = this.sol, c = s.shadow.camera, r = Math.min(70, Math.max(14, raio));
     if (Math.abs(c.right - r) > r * 0.15) { c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.updateProjectionMatrix(); }
     // anda aos saltos do tamanho de um ponto da sombra, senão a borda treme
@@ -593,12 +664,35 @@ export class Cena {
     for (const b of this.bolas) {
       b.deFrente.quaternion.copy(this.camera.quaternion);
       // longe da câmera, a bolinha aparece maior que na física (e mais alta, pra não entrar no piso)
-      const e = this.escala(b);
-      b.grupo.scale.setScalar(e);
-      b.grupo.position.y = b.pos.y + (e - 1) * RAIO;
+      this.moldar(b, this.escala(b), b.mola.andar(dt));
     }
+    for (const f of this.fitas) { const b = this.bolas[f.de]; if (b) f.andar(dt, b.pos, this.escala(b), b.visivel); }
+    if (this.nivel === 3) this.manchar();
     this.gl.render(this.cena, this.camera);
     this.etiquetas();
+  }
+  /** Tamanho `e` e, na direção do eixo, `x` a mais (ou a menos); o que tira de um lado sobra nos outros, e ela não sai do chão. */
+  private moldar(b: Bola, e: number, x: number) {
+    const s = e * (1 + x), p = e / Math.sqrt(1 + x), k = s - p, { x: nx, y: ny, z: nz } = b.eixo;
+    const alto = x ? Math.hypot(s * ny, p * Math.sqrt(Math.max(0, 1 - ny * ny))) : e;
+    b.grupo.matrix.set(
+      p + k * nx * nx, k * nx * ny, k * nx * nz, b.pos.x,
+      k * nx * ny, p + k * ny * ny, k * ny * nz, b.pos.y + (alto - 1) * RAIO,
+      k * nx * nz, k * ny * nz, p + k * nz * nz, b.pos.z,
+      0, 0, 0, 1);
+    b.grupo.matrixWorldNeedsUpdate = true;
+  }
+  /** O ângulo que abre com a velocidade e o tremor das batidas, por cima da câmera que o motor já pôs no lugar. */
+  private olhar(dt: number) {
+    const cam = this.camera, quer = this.impetoQuer;
+    this.impeto += (quer - this.impeto) * (1 - Math.exp(-dt * (quer > this.impeto ? 9 : 4)));
+    if (!quer && this.impeto < 0.004) this.impeto = 0;
+    const fov = this.fovBase + 10 * this.impeto;
+    if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    this.riscos.andar(dt, this.impeto);
+    const t = this.tremor.andar(dt);
+    if (t) { cam.translateX(t.x * 0.13); cam.translateY(t.y * 0.13); cam.rotateZ(t.gira * 0.03); }
+    cam.updateMatrixWorld();
   }
   private escala(b: Bola): number { return Math.min(this.escalaMax, Math.max(1, b.pos.distanceTo(this.camera.position) / 10)); }
   private etiquetas() {
@@ -621,6 +715,8 @@ export class Cena {
         const t = px * 1.8;
         b.img.style.width = b.img.style.height = `${t.toFixed(1)}px`;
         b.img.style.transform = `translate(${(x - t / 2).toFixed(1)}px,${(y - t / 2 - (px - px / this.escala(b))).toFixed(1)}px)`;
+        const a = b.mola.x;
+        if (a && Math.abs(b.eixo.y) > 0.7) b.img.style.transform += ` scale(${(1 / Math.sqrt(1 + a)).toFixed(3)},${(1 + a).toFixed(3)})`;
       }
       b.nome.hidden = some || !b.nome.dataset.on;
       if (!b.nome.hidden) b.nome.style.transform = `translate(${x.toFixed(1)}px,${topo.toFixed(1)}px) translate(-50%,-100%)`;
@@ -634,7 +730,8 @@ export class Cena {
     this.gl.setSize(l, a, false);
     this.camera.aspect = l / a;
     // em pé (celular), abre mais o ângulo pra caber a pista de lado
-    this.camera.fov = l < a ? 74 : 62;
+    this.fovBase = l < a ? 74 : 62;
+    this.camera.fov = this.fovBase + 10 * this.impeto;
     this.camera.updateProjectionMatrix();
   }
 

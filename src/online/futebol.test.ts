@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../types';
 import type { ResumoFut } from '../futebol/jogo';
-import { FUT_PADRAO, futSettings, futView, type FutebolCfg, type FutebolGame } from './futebol';
+import { LADO } from '../components/desenho/pincel';
+import { AREA_BANDEIRA, canalBandeira } from '../futebol/bandeira';
+import { LIMITE_BOTOES } from '../futebol/tipos';
+import { FUT_PADRAO, futCanais, futPodeDesenhar, futSettings, futView, type FutebolCfg, type FutebolGame } from './futebol';
 import { MesaFutebol } from './futebol-mesa';
+import { soMinhasOps } from './partes';
 import { parseClientMsg, parseHostMsg } from './protocol';
 import { ctxComFiltro } from './filtros';
 import { createRoom, DEFAULT_CONFIG, reduce } from './room';
@@ -19,7 +23,7 @@ const resumo: ResumoFut = {
 };
 
 function sala(ids = ['a', 'b', 'c'], cfg: Partial<FutebolCfg> = {}) {
-  let s: RoomState = createRoom('X', { id: ids[0]!, name: ids[0]! }, { ...DEFAULT_CONFIG, mode: 'futebol', futebol: futSettings({ ...FUT_PADRAO, frs: ['pokemon', 'lol'], ...cfg }) });
+  let s: RoomState = createRoom('X', { id: ids[0]!, name: ids[0]! }, { ...DEFAULT_CONFIG, mode: 'futebol', futebol: futSettings({ ...FUT_PADRAO, bandeira: false, frs: ['pokemon', 'lol'], ...cfg }) });
   for (const id of ids.slice(1)) s = reduce(s, { type: 'join', id, name: id }, ctx);
   s = reduce(s, { type: 'start' }, ctx);
   const t = {
@@ -29,6 +33,7 @@ function sala(ids = ['a', 'b', 'c'], cfg: Partial<FutebolCfg> = {}) {
     lado: (id: string, time: 0 | 1) => t.faz({ type: 'futLado', id, jogo: t.g.jogo, time }),
     escolhe: (id: string, nome: string, fr = 'pokemon', on = true) => t.faz({ type: 'futEscolher', id, jogo: t.g.jogo, fr, nome, on }),
     pronto: (...quem: string[]) => { for (const id of quem) t.faz({ type: 'futPronto', id, jogo: t.g.jogo, pronto: true }); return t; },
+    bandeira: (id: string, pronto = true, partida?: number) => t.faz({ type: 'futBandeira', id, jogo: t.g.jogo, partida: partida ?? t.g.partida, pronto }),
     ve: (id: string) => futView(s, t.g, id),
   };
   return t;
@@ -118,6 +123,41 @@ describe('escalação, partida e fim', () => {
   });
 });
 
+describe('bandeira', () => {
+  const desenhando = (ids?: string[]) => { const t = sala(ids, { bandeira: true }); return t.pronto(...t.s.players.map(p => p.id)); };
+  it('vem ligada, e entra entre os times e a escalação; anda quando todos terminam ou o host segue', () => {
+    expect(futSettings(null).bandeira).toBe(true);
+    const t = desenhando();
+    expect([t.g.passo, t.g.prontos]).toEqual(['bandeira', []]);
+    t.bandeira('a').bandeira('b').bandeira('b', false).bandeira('c');
+    expect([t.g.passo, t.g.prontos]).toEqual(['bandeira', ['a', 'c']]);
+    // pronto de outra partida e troca de posição não valem aqui
+    t.bandeira('b', true, 9).faz({ type: 'futTrocar', id: 'b', jogo: t.g.jogo, time: 1, a: 0, b: 2 }).faz({ type: 'next' });
+    expect(t.g.passo).toBe('bandeira');
+    expect(t.bandeira('b').g.passo).toBe('escala');
+    expect(desenhando().faz({ type: 'skip' }).g.passo).toBe('escala');
+  });
+  it('quem cai não segura o desenho', () => {
+    expect(desenhando().bandeira('a').bandeira('b').faz({ type: 'online', id: 'c', online: false }).g.passo).toBe('escala');
+  });
+  it('cada um só abre o quadro do próprio time; o do time sem ninguém é do host', () => {
+    const t = desenhando(), q = ([0, 1] as const).map(x => canalBandeira(t.g.jogo, x)), abre = (id: string) => futCanais(t.s, t.g, id);
+    expect([abre('a'), abre('b'), abre('c')]).toEqual([[q[0]], [q[1]], [q[0]]]);
+    expect([futPodeDesenhar(t.s, 'a', q[0]!), futPodeDesenhar(t.s, 'a', q[1]!), futPodeDesenhar(t.s, 'b', q[1]!), futPodeDesenhar(t.s, 'x', q[0]!)]).toEqual([true, false, true, false]);
+    const so = desenhando(['a']), r = ([0, 1] as const).map(x => canalBandeira(so.g.jogo, x));
+    expect(futCanais(so.s, so.g, 'a')).toEqual(r);
+    // fechou: só o último traço, que já vinha a caminho
+    t.faz({ type: 'skip' });
+    expect(abre('a')).toEqual([]);
+    expect([futPodeDesenhar(t.s, 'a', q[0]!), futPodeDesenhar(t.s, 'a', q[0]!, true), futPodeDesenhar(t.s, 'a', q[1]!, true)]).toEqual([false, true, false]);
+  });
+  it('num quadro de vários, ninguém apaga nem muda o que é do outro', () => {
+    const recorte = { x: 0, y: AREA_BANDEIRA.y * LADO, w: LADO, h: AREA_BANDEIRA.h * LADO }, obj = { type: 'TracoQuadro', recorte };
+    const meu = { t: 'add' as const, id: 'a:1', obj };
+    expect(soMinhasOps(AREA_BANDEIRA, 'a', [meu, { t: 'mod', id: 'c:1', obj }, { t: 'limpar' }, { t: 'del', ids: ['a:1', 'c:1'] }, { t: 'add', id: 'a:2', obj: { type: 'TracoQuadro' } }])).toEqual([meu, { t: 'del', ids: ['a:1'] }]);
+  });
+});
+
 it('sem franquia ou com lista faltando, avisa e fica no lobby', () => {
   expect(sala(['a'], { frs: [] }).s.notice).toContain('franquia');
   expect(sala(['a'], { frs: ['dk'] }).s.notice).toContain('ainda não carregou');
@@ -127,9 +167,10 @@ it('a visão passa pela sala', () => { expect(viewFor(sala().s, 'b', 0).game).to
 describe('pela rede', () => {
   const vai = (s: RoomState, id = 'b') => parseHostMsg(JSON.parse(JSON.stringify({ t: 'state', view: viewFor(s, id, 0) })));
   it('a visão de cada passo passa na conferência; a torta, não', () => {
-    const t = sala().escolhe('b', 'lol3', 'lol').escolhe('b', 'nada');
+    const t = sala(undefined, { bandeira: true }).escolhe('b', 'lol3', 'lol').escolhe('b', 'nada');
     expect(vai(t.s)).toMatchObject({ view: { game: { passo: 'times' } } });
-    t.pronto('a', 'b', 'c'); expect(vai(t.s)).not.toBeNull();
+    t.pronto('a', 'b', 'c'); expect(vai(t.s)).toMatchObject({ view: { game: { passo: 'bandeira' } } });
+    t.faz({ type: 'skip' }); expect(vai(t.s)).toMatchObject({ view: { game: { passo: 'escala' } } });
     t.faz({ type: 'next' }); expect(vai(t.s)).not.toBeNull();
     t.faz({ type: 'futFim', jogo: t.g.jogo, partida: 1, resumo: { ...resumo, vence: 1, disputa: [[true, false], [true, true]], gols: [{ j: 2, time: 1, minuto: 12.5, contra: false, passe: -1 }] } });
     expect(vai(t.s)).toMatchObject({ view: { game: { passo: 'fim' } } });
@@ -150,9 +191,15 @@ describe('pela rede', () => {
     const boas = [
       { t: 'futLado', jogo: 1, time: 1 }, { t: 'futBase', jogo: 1, time: 0, base: 'gelo' }, { t: 'futEscolher', jogo: 1, fr: 'lol', nome: 'Jinx', on: true },
       { t: 'futPronto', jogo: 1, pronto: true }, { t: 'futTrocar', jogo: 1, time: 1, a: 0, b: 3 }, { t: 'futCmd', jogo: 1, partida: 2, x: -1, y: 0.5, b: 3 },
+      { t: 'futBandeira', jogo: 1, partida: 2, pronto: true },
     ];
     for (const m of boas) expect(parseClientMsg({ ...m, lixo: 1 })).toEqual(m);
-    for (const m of [{ ...boas[0], time: 2 }, { ...boas[1], base: 7 }, { ...boas[4], a: -1 }, { ...boas[5], x: 9 }, { ...boas[5], x: NaN }, { ...boas[5], b: 1e9 }]) expect(parseClientMsg(m)).toBeNull();
+    for (const m of [{ ...boas[0], time: 2 }, { ...boas[1], base: 7 }, { ...boas[4], a: -1 }, { ...boas[5], x: 9 }, { ...boas[5], x: NaN }, { ...boas[5], b: 1e9 }, { ...boas[5], b: LIMITE_BOTOES }, { ...boas[6], partida: 'x' }]) expect(parseClientMsg(m)).toBeNull();
+    // todos os botões do controle juntos ainda passam
+    expect(parseClientMsg({ ...boas[5], b: LIMITE_BOTOES - 1 })).not.toBeNull();
+    const pano = { t: 'futPano', jogo: 1, time: 1, img: 'data:image/webp;base64,AAAA' };
+    for (const img of [pano.img, '']) expect(parseHostMsg({ ...pano, img })).toEqual({ ...pano, img });
+    for (const r of [{ img: 'https://x/a.png' }, { img: 'data:image/svg+xml;base64,AAAA' }, { time: 3 }]) expect(parseHostMsg({ ...pano, ...r })).toBeNull();
     const q = { t: 'futQuadro', jogo: 1, partida: 1, q: { b: 'AAAA', n: [1], l: [] } };
     expect(parseHostMsg(q)).toEqual(q);
     for (const r of [null, { ...q.q, b: 'x'.repeat(601) }, { ...q.q, n: Array(81).fill(0) }, { ...q.q, l: 3 }]) expect(parseHostMsg({ ...q, q: r })).toBeNull();

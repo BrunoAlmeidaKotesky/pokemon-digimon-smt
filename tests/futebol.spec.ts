@@ -1,6 +1,7 @@
 // Aba Futebol: a partida neste aparelho, sem criar sala. As regras têm os testes delas (src/futebol); aqui, a tela.
 import { test, expect, type Page } from '@playwright/test';
 import { mockApis, seedRandom } from './helpers';
+import { rabiscar, tinta } from './online-quadro';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -65,6 +66,35 @@ test('time pronto e personagem escolhido aparecem na escalação, e a escolha fi
   await expect(page.locator('.fut-time[data-time="1"] .nm b')).toContainText(['Jack Frost']);
 });
 
+test('bandeira do time: desenha na escalação, fica guardada, dá pra mexer de novo e tirar', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#futEscalar').click();
+  const bandeiras = page.locator('.fut-bandeira');
+  await expect(bandeiras).toHaveCount(0);
+  await page.locator('#futDesenhar1').click();
+  await expect(page.locator('#futBandeira h3')).toHaveText('Bandeira do Azul');
+  await expect(page.locator('#futJogar')).toBeDisabled();
+  await rabiscar(page, '#futBandeiraQuadro');
+  await page.locator('#futBandeiraPronta').click();
+  await expect(page.locator('.fut-time[data-time="1"] .fut-bandeira')).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  await expect(bandeiras).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('#status')).not.toContainText('carregando', { timeout: 15000 });
+  await page.locator('#futEscalar').click();
+  await expect(bandeiras).toHaveCount(1);
+  // os traços voltam pro quadro
+  await page.locator('#futDesenhar1').click();
+  await expect.poll(() => tinta(page, '#futBandeiraQuadro')).toBeGreaterThan(60);
+  await page.locator('#futBandeiraDesistir').click();
+  await page.locator('#futJogar').click();
+  await expect.poll(() => cores(page)).toBeGreaterThan(12);
+  await page.keyboard.press('KeyP');
+  await page.locator('#futSair').click();
+  await page.locator('#futEscalar').click();
+  await page.locator('#futLisa1').click();
+  await expect(bandeiras).toHaveCount(0);
+});
+
 test('placas do campo: escreve, tira, põe, guarda e volta ao padrão', async ({ page }) => {
   await abrir(page);
   const placas = page.locator('#futPlacas input');
@@ -105,6 +135,60 @@ test('duas pessoas na mesma tela, a segunda no controle de videogame', async ({ 
   // Start no controle pausa
   await page.evaluate(() => { const b = (window as unknown as { pad: { buttons: { pressed: boolean; value: number }[] } }).pad.buttons[9]!; b.pressed = true; b.value = 1; });
   await expect(page.locator('#futPausa')).toBeVisible();
+});
+
+test('controle de videogame: a ajuda mostra as combinações, e trocar um botão fica guardado', async ({ page }) => {
+  await page.addInitScript(() => {
+    const botoes = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+    Object.assign(window, { apertar: (n: number, on: boolean) => { botoes[n]!.pressed = on; botoes[n]!.value = on ? 1 : 0; } });
+    navigator.getGamepads = () => [{ index: 0, id: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: botoes, timestamp: 0 } as unknown as Gamepad];
+  });
+  const apertar = (n: number, on: boolean) => page.evaluate(([b, o]) => (window as unknown as { apertar: (n: number, on: boolean) => void }).apertar(b, o), [n, on] as const);
+  await abrir(page);
+  await page.evaluate(() => dispatchEvent(new Event('gamepadconnected')));
+  await page.locator('#futAjuda').click();
+  const ajuda = page.getByRole('region', { name: 'No controle de videogame' }), linha = (t: string) => ajuda.getByRole('row').filter({ hasText: t }).getByRole('rowheader');
+  await expect(linha('Chute (segure')).toHaveText('ZR');
+  await expect(linha('Chute colocado')).toHaveText('ZL + ZR');
+  await expect(linha('Lançamento')).toHaveText('R + Y');
+  await ajuda.locator('[data-funcao="chutar"]').click();
+  await expect(ajuda.locator('[data-funcao="chutar"]')).toContainText('aperte um botão');
+  await apertar(2, true);
+  await expect(ajuda.locator('[data-funcao="chutar"]')).toHaveText('Chute: Y');
+  await apertar(2, false);
+  await expect(linha('Passe rasteiro')).toHaveText('ZR');
+  await page.reload();
+  await page.evaluate(() => dispatchEvent(new Event('gamepadconnected')));
+  await page.locator('#futAjuda').click();
+  await expect(linha('Chute (segure')).toHaveText('Y');
+  await ajuda.getByRole('button', { name: 'Voltar aos botões de fábrica' }).click();
+  await expect(linha('Chute (segure')).toHaveText('ZR');
+});
+
+test('som: a torcida toca durante a partida e para ao sair; no mudo nada é baixado', async ({ page }) => {
+  const pedidos: string[] = [];
+  page.on('request', r => { if (r.url().includes('futebol/sons/')) pedidos.push(r.url()); });
+  await page.addInitScript(() => {
+    const w = window as unknown as { lacos: number }, comecar = AudioBufferSourceNode.prototype.start, parar = AudioBufferSourceNode.prototype.stop;
+    w.lacos = 0;
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.loop) w.lacos++; comecar.apply(this, a); };
+    AudioBufferSourceNode.prototype.stop = function (...a) { if (this.loop) w.lacos--; parar.apply(this, a); };
+    localStorage.setItem('pdx-futebol-som', localStorage.getItem('pdx-futebol-som') ?? 'mudo');
+  });
+  const lacos = () => page.evaluate(() => (window as unknown as { lacos: number }).lacos);
+  await abrir(page);
+  await page.locator('#futEscalar').click();
+  await page.locator('#futJogar').click();
+  await expect.poll(() => cores(page)).toBeGreaterThan(12);
+  expect(pedidos).toEqual([]);
+  await page.getByRole('button', { name: 'Ligar o som' }).click();
+  await expect(page.getByRole('button', { name: 'Desligar o som' })).toBeVisible();
+  await expect.poll(lacos).toBe(2);
+  expect(pedidos.some(u => u.endsWith('/gol-arena.mp3')) && !pedidos.some(u => u.endsWith('/gol-estadio.mp3'))).toBe(true);
+  await page.locator('[data-acao="pausa"]').click();
+  await page.locator('#futSair').click();
+  await expect(page.locator('#futConfig')).toBeVisible();
+  expect(await lacos()).toBe(0);
 });
 
 test('partida até o apito final: resumo, revanche', async ({ page }) => {

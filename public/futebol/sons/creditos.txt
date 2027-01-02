@@ -1,0 +1,26 @@
+Sons do futebol
+===============
+Gravações de domínio público (CC0), recortadas, emendadas e niveladas. Nenhuma é sintetizada.
+
+Acervos de efeitos sonoros da USC no Internet Archive (https://archive.org/details/<item>):
+
+chute1 chute2 chute3     Red_Library_Fights            R24-08-Single Thumps or Whacks
+passe1 passe2 passe3     SSE_Library_SPORTS            MISC/SPRTMisc_Bouncing a big red rubber ball
+quique1 quique2 quique3  SSE_Library_SPORTS            MISC/SPRTMisc_Bouncing a big red rubber ball
+defesa1 defesa2 defesa3  Red_Library_Fights            R15-20-Padded Hits
+trave1 trave2            Red_Library_Metal             R15-07-Metal Clangs and Hollow Hits
+rede                     SSE_Library_FOLEY             PROP/FOLYProp-BED_Man jumps into firemen's net or onto bed
+carrinho                 Red_Library_Fights            R09-79-Fall on Gravel
+torcida                  Red_Library_Crowds_Sports     R08-38-Cheering Crowd at Sporting Event
+tensao, gol-estadio      SSE_Library_CROWDS            SPORT/CRWDSprt_Football cheers; huge excited crowd responds
+gol-quadra               SSE_Library_CROWDS            CHEERING/CRWDCheer_Outdoor crowd reactions; cheering; very happy
+gol-arena                Red_Library_Crowds_Sports     R07-10-Sparse Cheers and Burst
+quase                    Red_Library_Crowds_Indoor_2   R07-42-Waves of Cheers
+perdeu                   SSE_Library_CROWDS            SPORT/CRWDSprt_Unhappy baseball crowd
+vaia                     GOLD_TAPE_28_29_30_Crowds     G28-35-Crowd Booing
+ole1 ole2 ole3           SSE_Library_CROWDS            CHEERING/CRWDCheer_Bull fighting cheers
+palmas                   Red_Library_Sports            R19-34-Golf Crowd Applauds
+
+Wikimedia Commons, por SpliceSound:
+
+apito, apito-longo       218318 splicesound referee-whistle-blow-gymnasium.wav

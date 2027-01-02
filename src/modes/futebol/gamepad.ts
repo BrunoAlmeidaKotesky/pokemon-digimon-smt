@@ -1,7 +1,7 @@
 // Controle de videogame, parte pura: do estado que o navegador informa (mapeamento padrão) pro comando do futebol, com
 // zona morta, botões trocáveis e o nome de cada botão conforme a marca do controle. Sem DOM: controles.ts liga isto ao
 // navegador.
-import { BOTOES, type Botao, type Comando } from '../../futebol/tipos';
+import { BOTOES, PAD, type Comando } from '../../futebol/tipos';
 
 /** O pedaço de `Gamepad` que interessa. */
 export interface EstadoPad {
@@ -9,11 +9,17 @@ export interface EstadoPad {
   axes: readonly number[];
   buttons: readonly { pressed: boolean; value: number }[];
 }
-/** número do botão no controle pra cada comando */
-export type Mapa = Record<Botao, number>;
+/** O que cada botão do controle faz; o sentido muda com a bola, sem ela e em combinação (src/futebol/pessoas.ts). */
+const BIT = {
+  chutar: PAD.chutar, tocar: PAD.tocar, adiantar: PAD.adiantar, alto: PAD.alto, postura: PAD.postura, correr: BOTOES.correr,
+  roubar: PAD.roubar, mergulhar: PAD.mergulhar, trocar: BOTOES.trocar,
+} as const;
+export type Funcao = keyof typeof BIT;
+/** número do botão no controle pra cada função */
+export type Mapa = Record<Funcao, number>;
 
-export const MAPA_PADRAO: Mapa = { passe: 0, chute: 1, lancar: 2, enfiada: 3, trocar: 4, drible: 5, chapeu: 6, correr: 7, efeito: 10 };
-export const ORDEM_BOTOES = Object.keys(BOTOES) as Botao[];
+export const MAPA_PADRAO: Mapa = { chutar: 7, tocar: 2, adiantar: 0, alto: 5, postura: 6, correr: 4, roubar: 1, mergulhar: 3, trocar: 11 };
+export const FUNCOES = Object.keys(BIT) as Funcao[];
 /** pausa (Start, Options, +): não dá pra trocar */
 export const BOTAO_PAUSA = 9;
 const DIRECIONAL = [12, 13, 14, 15];
@@ -24,7 +30,7 @@ export const trocavel = (n: number) => Number.isInteger(n) && n >= 0 && n <= 11 
 export function validarMapa(m: unknown): Mapa {
   if (!m || typeof m !== 'object') return { ...MAPA_PADRAO };
   const o = m as Record<string, unknown>, out = {} as Mapa, usados = new Set<number>();
-  for (const b of ORDEM_BOTOES) {
+  for (const b of FUNCOES) {
     const n = o[b];
     if (typeof n !== 'number' || !trocavel(n) || usados.has(n)) return { ...MAPA_PADRAO };
     usados.add(n);
@@ -32,10 +38,10 @@ export function validarMapa(m: unknown): Mapa {
   }
   return out;
 }
-/** Põe o comando `b` no botão `n`; se outro comando já usava `n`, os dois trocam de lugar. */
-export function remapear(m: Mapa, b: Botao, n: number): Mapa {
+/** Põe a função `b` no botão `n`; se outra já usava `n`, as duas trocam de lugar. */
+export function remapear(m: Mapa, b: Funcao, n: number): Mapa {
   if (!trocavel(n)) return m;
-  const out = { ...m, [b]: n }, outro = ORDEM_BOTOES.find(x => x !== b && m[x] === n);
+  const out = { ...m, [b]: n }, outro = FUNCOES.find(x => x !== b && m[x] === n);
   if (outro) out[outro] = m[b];
   return out;
 }
@@ -66,7 +72,7 @@ export function lerPad(p: EstadoPad, m: Mapa): LeituraPad {
   const q = Math.hypot(x, y);
   if (q > 1) { x /= q; y /= q; }
   let b = 0;
-  for (const nome of ORDEM_BOTOES) if (apertado(p, m[nome])) b |= BOTOES[nome];
+  for (const f of FUNCOES) if (apertado(p, m[f])) b |= BIT[f];
   const dx = p.axes[2] ?? 0, dy = -(p.axes[3] ?? 0), d = Math.hypot(dx, dy);
   return { x: x || 0, y: y || 0, b, direito: d > 0.6 ? [dx / d, dy / d] : null, pausa: apertado(p, BOTAO_PAUSA) };
 }
@@ -76,6 +82,16 @@ export function botaoApertado(p: EstadoPad): number {
 }
 /** Qualquer botão ou direção (pra saber quem está com o controle na mão). */
 export const mexeu = (p: EstadoPad) => p.buttons.some((_, n) => apertado(p, n));
+
+/** Correr apertado de novo logo depois de soltar: arranque, enquanto segurar. */
+export interface Toques { on: boolean; desde: number; dobro: boolean }
+export const TOQUE_DUPLO_MS = 320;
+export function dobrarCorrida(b: number, t: Toques, agora: number): number {
+  const on = (b & BOTOES.correr) !== 0;
+  if (on && !t.on) { t.dobro = agora - t.desde < TOQUE_DUPLO_MS; t.desde = t.dobro ? -1e9 : agora; }
+  t.on = on;
+  return on && t.dobro ? b | PAD.arrancar : b;
+}
 
 /**
  * Trocar e efeito dividem o mesmo botão: com a bola não há quem trocar, então ele vira efeito. O sentido é decidido na

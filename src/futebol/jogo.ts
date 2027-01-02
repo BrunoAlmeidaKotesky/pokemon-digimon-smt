@@ -8,7 +8,7 @@ import type { Sorte } from './sorte';
 import { POR_TIME, type Atributos, type Time } from './tipos';
 
 /** Versão do que viaja na rede (quadros e campo): aparelho com outra veria outra coisa. Mudou algo aqui, some 1. */
-export const VERSAO_FUTEBOL = 1;
+export const VERSAO_FUTEBOL = 3;
 export const MINUTOS = [1, 2, 3, 5] as const;
 /** com menos gente que isto por time, impedimento não faz sentido */
 export const IMPEDIMENTO_DE = 5;
