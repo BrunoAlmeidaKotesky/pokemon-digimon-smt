@@ -42,3 +42,8 @@ Só entra o que não tem lugar próprio na tabela "Onde mora cada tipo".
   Wikimedia Commons → escolher pela forma de onda e pelo espectro, e avisar que ninguém ouviu (2027-01-02)
 - Laço de torcida em MP3 dá um soluço a cada volta → o MP3 põe silêncio nas pontas → gravar 0,25 s a mais de cada lado,
   repetindo o próprio laço, e usar `loopStart`/`loopEnd` no Web Audio (2027-01-02)
+- Medir canvas 2D com `getImageData` a cada quadro deu 10 a 80 ms → o Chromium passa o canvas pro processador → medir com
+  várias chamadas de desenho por `requestAnimationFrame`, sem ler pixels: o mesmo quadro custa de 1 a 4 ms (2027-01-02).
+- Torcida do futebol serrilhada e cheia de repetidos → figura de 104 px encolhida direto no `drawImage` e sorteio só nas
+  franquias fora de campo, que com times prontos são poucas → usar `metades`/`nivelPara` e conferir na aba de verdade, não só
+  no script de foto com um elenco montado à mão (2027-01-02).

@@ -45,6 +45,8 @@ for i in $(seq 1 12); do id=$(gh run list --branch react --limit 3 --json databa
 r="?"; until [ "${r%% *}" = "completed" ]; do sleep 15; r=$(gh run view "$id" --json status,conclusion -q '.status+" "+.conclusion' 2>/dev/null || echo "?"); done; echo "$r"
 ```
 
+Run `pending` é fila: o CI roda um por vez. Se o que está na frente é de um commit seu já superado, `gh run cancel <id>`.
+
 (Se o shell bloquear `sleep`, troque por `node -e "setTimeout(()=>{},15000)"`.) Só siga com `completed success`.
 
 ## 4. Merge na `main`
