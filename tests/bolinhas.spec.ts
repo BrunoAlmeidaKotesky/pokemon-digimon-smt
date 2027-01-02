@@ -1,4 +1,4 @@
-// Aba Bolinhas: a Corrida de bolinhas e o Pilote a bolinha neste aparelho, sem criar sala.
+// Aba Bolinhas: a Corrida de bolinhas, o Pilote a bolinha e o Empurra-empurra neste aparelho, sem criar sala.
 import { test, expect, type Page } from '@playwright/test';
 import { mockApis, seedRandom } from './helpers';
 
@@ -83,4 +83,31 @@ test('pilotada contra o computador: escolher, desistir e o resultado', async ({ 
   await expect(page.locator('#bolDeNovo')).toBeVisible();
   await page.locator('#bolSair').click();
   await expect(page.locator('#bolConfig')).toBeVisible();
+});
+
+test('Empurra-empurra contra o computador: escolher, desistir e o resultado', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#bolConfig [data-modo="empurra"]').click();
+  await page.locator('#onEmpRodadas').fill('1');
+  await page.locator('#onEmpCpus').fill('4');
+  await page.locator('#onEmpNivel [data-n="bravo"]').click();
+  await page.locator('#bolComecar').click();
+  const meu = (await page.locator('#onEmpGrade [data-nome]').first().getAttribute('data-nome'))!;
+  await page.locator('#onEmpGrade [data-nome]').first().click();
+  await page.locator('#onEmpPronto').click();
+  await expect(page.locator('#onEmp')).toHaveAttribute('data-passo', 'jogar');
+  await expect(page.locator('#onEmpDePe')).toHaveText('5 de 5 de pé');
+  await expect(page.locator('#onEmpEncerrar')).toHaveText('Desistir da rodada');
+  await page.locator('#onEmpEncerrar').click();
+  await expect(page.locator('#onEmpOrdem li')).toHaveCount(5);
+  await expect(page.locator('#onEmpOrdem li.meu')).toContainText(`Você ${meu}`);
+  await page.locator('#onEmpSeguir').click();
+  await expect(page.locator('#onFxPlacar li')).toHaveCount(5);
+  await page.locator('#bolDeNovo').click();
+  await expect(page.locator('#onEmpJanela')).toBeVisible();
+  await page.locator('#onEmpFechar').click();
+  await page.locator('#bolSair').click();
+  await page.reload();
+  await expect(page.locator('#bolConfig [data-modo="empurra"]')).toHaveClass(/on/);
+  await expect(page.locator('#onEmpCpus')).toHaveValue('4');
 });

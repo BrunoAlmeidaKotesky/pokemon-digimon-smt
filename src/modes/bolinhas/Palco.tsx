@@ -1,10 +1,12 @@
 // Telas 3D dos modos de bolinhas. O Three.js só carrega quando uma delas aparece (import() dinâmico em cada uma).
 // Por cima da cena: contagem, colocação, botões da câmera, o céu e a tela cheia.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import './palco.css';
 import { CEUS, NOME_CEU, type Ceu, type Corredor, type EstadoBolinha, type PistaCfg } from '../../bolinhas/tipos';
 import { useMesa } from './mesa';
 import { escolherCeu, usarImagem, useMeuCeu, type MeuCeu } from './escolha-ceu';
+import type { ArenaCfg } from '../../bolinhas/arena';
+import type { EntradaEmpurra } from './motor-empurra';
 import type { Camera, Entrada, MotorTela, Painel } from './motor-tela';
 
 /** Tempo de corrida: 1:07,4 */
@@ -13,9 +15,13 @@ export function tempoTexto(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')},${d % 10}`;
 }
 
-type Extra = Pick<Entrada, 'tipo' | 'auto' | 'pilotada'>;
+type Extra = Pick<Entrada, 'auto' | 'pilotada'> & {
+  tipo: Entrada['tipo'] | 'empurra';
+  empurra?: Pick<EntradaEmpurra, 'eu' | 'gente' | 'jogo' | 'rodada' | 'fonte'>;
+};
 interface PalcoProps {
-  pista: PistaCfg;
+  /** a pista da corrida ou a arena do Empurra-empurra */
+  pista: PistaCfg | ArenaCfg;
   ceu: Ceu;
   corredores: readonly Corredor[];
   inicio: number;
@@ -26,7 +32,7 @@ interface PalcoProps {
 }
 const VAZIO: readonly Corredor[] = [];
 
-function Palco({ pista, ceu, corredores, inicio, extra, rotulo, children, mapa = true }: PalcoProps) {
+export function Palco({ pista: deFora, ceu, corredores, inicio, extra, rotulo, children, mapa = true }: PalcoProps) {
   const caixa = useRef<HTMLDivElement>(null), camada = useRef<HTMLDivElement>(null), mini = useRef<HTMLCanvasElement>(null);
   const [painel, setPainel] = useState<Painel | null>(null);
   const [motor, setMotor] = useState<MotorTela | null>(null);
@@ -39,29 +45,37 @@ function Palco({ pista, ceu, corredores, inicio, extra, rotulo, children, mapa =
   const vivo = useRef({ extra, daTela });
   useEffect(() => { vivo.current = { extra, daTela }; });
 
-  const { semente, tamanho, dificuldade } = pista;
+  // a cena só recomeça quando a pista (ou a arena) muda de verdade, e não a cada visão que chega
+  const chave = JSON.stringify(deFora), pista = useMemo(() => JSON.parse(chave) as PistaCfg | ArenaCfg, [chave]);
   const { tipo } = extra, sementeCorrida = extra.auto?.semente;
   useEffect(() => {
     let vale = true, m: MotorTela | null = null;
-    import('./motor-tela').then(({ ligar }) => {
-      if (!vale || !caixa.current || !camada.current) return;
-      const x = vivo.current.extra;
-      const p = x.pilotada;
-      m = ligar({
-        tipo, caixa: caixa.current, camada: camada.current, mapa: mini.current, pista: { semente, tamanho, dificuldade }, ceu: vivo.current.daTela, corredores, inicio, aoPainel: setPainel,
-        ...(x.auto ? { auto: x.auto } : {}),
-        // as funções podem trocar entre uma visão e outra: chama sempre a de agora
-        ...(p ? { pilotada: { eu: p.eu, batem: p.batem, cheguei: p.cheguei,
-          aoMover: e => vivo.current.extra.pilotada?.aoMover(e), aoChegar: ms => vivo.current.extra.pilotada?.aoChegar(ms),
-          lerOutros: () => vivo.current.extra.pilotada?.lerOutros() ?? new Map() } } : {}),
+    const montar = tipo === 'empurra'
+      ? import('./motor-empurra').then(({ ligarEmpurra }) => () => {
+        const e = vivo.current.extra.empurra!;
+        return ligarEmpurra({ caixa: caixa.current!, camada: camada.current!, mapa: mini.current, arena: pista as ArenaCfg, ceu: vivo.current.daTela, corredores, aoPainel: setPainel, ...e });
+      })
+      : import('./motor-tela').then(({ ligar }) => () => {
+        const x = vivo.current.extra, p = x.pilotada;
+        return ligar({
+          tipo, caixa: caixa.current!, camada: camada.current!, mapa: mini.current, pista: pista as PistaCfg, ceu: vivo.current.daTela, corredores, inicio, aoPainel: setPainel,
+          ...(x.auto ? { auto: x.auto } : {}),
+          // as funções podem trocar entre uma visão e outra: chama sempre a de agora
+          ...(p ? { pilotada: { eu: p.eu, batem: p.batem, cheguei: p.cheguei,
+            aoMover: e => vivo.current.extra.pilotada?.aoMover(e), aoChegar: ms => vivo.current.extra.pilotada?.aoChegar(ms),
+            lerOutros: () => vivo.current.extra.pilotada?.lerOutros() ?? new Map() } } : {}),
+        });
       });
+    montar.then(criar => {
+      if (!vale || !caixa.current || !camada.current) return;
+      m = criar();
       setMotor(m);
     }).catch((e: unknown) => {
       console.error(e);
       if (vale) setErro('Não consegui abrir a cena 3D. Este navegador pode estar sem WebGL (aceleração de vídeo desligada). Recarregue a página ou tente outro navegador.');
     });
     return () => { vale = false; m?.encerrar(); setMotor(null); setPainel(null); };
-  }, [semente, tamanho, dificuldade, tipo, sementeCorrida, corredores, inicio]);
+  }, [pista, tipo, sementeCorrida, corredores, inicio]);
 
   useEffect(() => {
     if (!motor) return;
@@ -85,14 +99,14 @@ function Palco({ pista, ceu, corredores, inicio, extra, rotulo, children, mapa =
   return (
     <div ref={caixa} className={'bol-palco' + (cheia ? ' cheia' : '')} data-palco={tipo} data-pronto={motor ? '' : undefined} role="group" aria-label={rotulo}>
       <div ref={camada} className="bol-camada" aria-hidden="true" />
-      {erro ? <p className="bol-erro" role="alert">{erro}</p> : !motor && <p className="bol-carrega" role="status">Montando a pista…</p>}
+      {erro ? <p className="bol-erro" role="alert">{erro}</p> : !motor && <p className="bol-carrega" role="status">{tipo === 'empurra' ? 'Montando a arena…' : 'Montando a pista…'}</p>}
       {motor && tipo !== 'previa' && painel && painel.t < 900 && painel.t > -10000 && (
         <p className="bol-contagem" key={falta} aria-live="assertive">{falta > 3 ? 'Preparar…' : falta > 0 ? falta : 'Vai!'}</p>
       )}
       {children?.(painel, motor)}
-      <canvas ref={mini} className="bol-mapa" hidden={!mapa} aria-label="Mapa da pista" />
+      <canvas ref={mini} className="bol-mapa" hidden={!mapa} aria-label={tipo === 'empurra' ? 'Mapa da arena' : 'Mapa da pista'} />
       <div className="bol-canto">
-        <MenuCeu />
+        <MenuCeu daqui={tipo === 'empurra' ? 'O da arena' : 'O da corrida'} />
         <button type="button" className="bol-b" data-acao="tela" onClick={() => setCheia(!cheia)} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'} title={cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={cheia ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} /></svg>
         </button>
@@ -102,7 +116,7 @@ function Palco({ pista, ceu, corredores, inicio, extra, rotulo, children, mapa =
 }
 
 /** O céu deste aparelho: o da sala, um pronto ou uma imagem minha. */
-function MenuCeu() {
+function MenuCeu({ daqui }: { daqui: string }) {
   const { atual, imagem } = useMeuCeu(), { local } = useMesa();
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState('');
@@ -117,7 +131,7 @@ function MenuCeu() {
       {aberto && (
         <div className="bol-menu">
           {!local && <p>Só muda na sua tela.</p>}
-          {op('sala', local ? 'O da corrida' : 'O da sala')}
+          {op('sala', local ? daqui : 'O da sala')}
           {CEUS.map(c => op(c, NOME_CEU[c]))}
           {imagem && op('imagem', 'Minha imagem')}
           <label className="bol-arquivo">{imagem ? 'Trocar a imagem…' : 'Usar uma imagem…'}
@@ -229,7 +243,7 @@ export function CorridaPilotada({ pista, ceu, corredores, eu, inicio, batem, che
 }
 
 /** O manche na tela, onde o dedo encostou. */
-function Manche({ motor }: { motor: MotorTela }) {
+export function Manche({ motor }: { motor: MotorTela }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let id = 0;

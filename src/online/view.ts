@@ -23,6 +23,8 @@ import { frkView } from './frank';
 import { tunView } from './tunado';
 import { corView } from './corrida';
 import { pilView } from './pilotos';
+import { empView } from './empurra';
+import { futView } from './futebol';
 import { isBye } from './draft';
 import type { AdivinhaGame, AdivinhaView, DraftGame, DraftView, GameView, RankGame, RankView, RoomState, RoomView, Vote, VoteView } from './types';
 
@@ -75,6 +77,8 @@ function gameView(s: RoomState, pid: string, now: number): GameView | null {
   if (g.mode === 'tunado') return tunView(s, g, pid, now);
   if (g.mode === 'corrida') return corView(s, g, pid, now);
   if (g.mode === 'pilotos') return pilView(s, g, pid, now);
+  if (g.mode === 'empurra') return empView(s, g, pid, now);
+  if (g.mode === 'futebol') return futView(s, g, pid);
   return { mode: g.mode, frs: [...g.frs], streak: [...g.streak] };
 }
 

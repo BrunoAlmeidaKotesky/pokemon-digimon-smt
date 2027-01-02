@@ -1,5 +1,5 @@
 // Filtro por franquia na sala online (gerações do Pokémon, partes do JoJo...): Campeonato, Draft, Ranking, Desenho,
-// Camiseta (nas ideias), Top da galera, Time dos sonhos (quem dá pra escolher), Frankenstein (as ofertas), Tunado, Corrida de bolinhas e Pilote a bolinha (quem dá pra escolher) guardam o filtro na configuração do modo (`filtros`, opcional: configuração antiga não tem). O
+// Camiseta (nas ideias), Top da galera, Time dos sonhos (quem dá pra escolher), Frankenstein (as ofertas), Tunado, Corrida de bolinhas, Pilote a bolinha e Empurra-empurra (quem dá pra escolher) e Futebol (só o sorteio das vagas que sobram) guardam o filtro na configuração do modo (`filtros`, opcional: configuração antiga não tem). O
 // host aplica o filtro em todo sorteio do modo trocando as listas do ctx pelas filtradas (inclusive nas partidas de Ao
 // vivo, Telefone sem fio e Monstro em partes do Desenho, que sorteiam com a configuração do Desenho). Lógica pura.
 import { limparFiltros, type Filtros } from '../filtros/facetas';
@@ -7,7 +7,7 @@ import { listasComFiltro, problemaDoFiltro } from '../filtros/listas';
 import type { Ctx, OnlineConfig, OnlineMode } from './types';
 
 /** Modos da sala que têm filtro por franquia. */
-export const MODOS_COM_FILTRO = ['cup', 'draft', 'rank', 'desenho', 'camiseta', 'galera', 'times', 'frank', 'tunado', 'corrida', 'pilotos'] as const;
+export const MODOS_COM_FILTRO = ['cup', 'draft', 'rank', 'desenho', 'camiseta', 'galera', 'times', 'frank', 'tunado', 'corrida', 'pilotos', 'empurra', 'futebol'] as const;
 type ModoComFiltro = (typeof MODOS_COM_FILTRO)[number];
 const temFiltro = (m: OnlineMode): m is ModoComFiltro => (MODOS_COM_FILTRO as readonly string[]).includes(m);
 
@@ -22,6 +22,8 @@ export function filtroDaSala(cfg: OnlineConfig): { frs: string[]; filtros: Filtr
 /** O ctx com as listas filtradas pelo modo da sala (sem filtro, o próprio ctx). */
 export function ctxComFiltro(ctx: Ctx, cfg: OnlineConfig): Ctx {
   const { filtros } = filtroDaSala(cfg);
+  // no Futebol o filtro vale só pro sorteio, que o aplica sozinho: quem escolhe pode pegar qualquer um
+  if (cfg.mode === 'futebol') return ctx;
   if (!Object.keys(filtros).length) return ctx;
   return { ...ctx, lists: listasComFiltro(ctx.lists, filtros, ctx.catalogos ?? {}) };
 }

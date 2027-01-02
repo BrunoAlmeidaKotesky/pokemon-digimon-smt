@@ -50,3 +50,21 @@
   .bol-assiste,.bol-ajuda{bottom:112px}
 }
 @media (prefers-reduced-motion:reduce){.bol-contagem{animation:none}}
+/* Empurra-empurra */
+.bol-palco[data-palco=empurra] .bol-mapa{top:56px;bottom:auto;width:124px;height:124px;border-radius:50%;border:2px solid rgb(255 255 255/.35);background:rgb(15 17 26/.6)}
+.emp-seta{width:34px;height:34px;margin:-17px 0 0 -17px;color:var(--c);filter:drop-shadow(0 1px 3px rgb(0 0 0/.6))}
+.emp-seta svg{width:100%;height:100%;display:block;fill:currentColor;stroke:#fff;stroke-width:2;stroke-linejoin:round}
+.bol-palco[data-palco=empurra]{touch-action:none}
+.emp-placar{max-width:min(300px,56%)}
+.emp-quedas{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px;justify-items:start;font-size:13px}
+.emp-quedas li{max-width:100%;padding:1px 8px;border-radius:6px;background:rgb(15 17 26/.62);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.emp-quedas li.minha{background:#ffd34d;color:#15171c;text-shadow:none}
+.emp-ajuda{white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 24px);text-wrap:balance;border-radius:16px}
+.emp-parado{font-size:24px}
+.emp-perigo{position:absolute;left:50%;top:20%;transform:translateX(-50%);margin:0;padding:4px 16px;border-radius:999px;background:#e0243a;font:700 20px var(--display);white-space:nowrap;pointer-events:none}
+.emp-impulso{position:absolute;right:18px;bottom:18px;width:92px;height:92px;display:grid;place-content:center;justify-items:center;gap:0;border:0;border-radius:50%;color:#fff;font:700 13px var(--display);cursor:pointer;touch-action:none;
+  background:radial-gradient(closest-side,rgb(15 17 26/.86) 84%,transparent 86%),conic-gradient(#ffd34d var(--carga),rgb(255 255 255/.28) 0)}
+.emp-impulso svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.emp-impulso:not(.pronto){color:rgb(255 255 255/.6)}
+.emp-impulso.pronto{background:radial-gradient(closest-side,#ffd34d 84%,transparent 86%),#fff;color:#15171c}
+@media (max-width:640px){.bol-palco[data-palco=empurra] .bol-mapa{width:96px;height:96px}.emp-assiste{bottom:18px}.emp-ajuda{bottom:122px}.emp-impulso{right:14px;bottom:14px}.emp-quedas li:nth-child(n+4){display:none}.emp-quedas{font-size:12px}}

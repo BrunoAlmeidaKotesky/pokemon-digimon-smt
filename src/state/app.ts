@@ -15,7 +15,7 @@ import { RANK_SIZE, rankSize, startRank, rankTop, rankPlace as placeInRank, rank
 import type { Filtros } from '../filtros/facetas';
 import { listasSolo } from '../filtros/catalogos';
 
-export type Mode = 'duel' | 'trio' | 'quartet' | 'cup' | 'rank' | 'stats' | 'customs' | 'catalog' | 'autobatalha' | 'adivinha' | 'paleta' | 'bolinhas' | 'online';
+export type Mode = 'duel' | 'trio' | 'quartet' | 'cup' | 'rank' | 'stats' | 'customs' | 'catalog' | 'autobatalha' | 'adivinha' | 'paleta' | 'bolinhas' | 'futebol' | 'online';
 export type Row = 'duel' | 'trio' | 'quartet' | 'cup';
 /** Trio e Quarteto: rei do morro com 3 ou 4 lados. */
 export type Multi = 'trio' | 'quartet';
@@ -331,8 +331,8 @@ export function onKey(e: KeyboardEvent) {
   if (app.mode === 'online') { onlineKey?.(e); return; }
   if (app.mode === 'rank') { rankKey(e); return; }
   // a Autobatalha tem os próprios atalhos (src/modes/autobatalha); no Adivinha o teclado é do campo de chute e na
-  // Paleta, do seletor de cor; nas Bolinhas, da busca e da cena (setas e WASD)
-  if (app.mode === 'autobatalha' || app.mode === 'adivinha' || app.mode === 'paleta' || app.mode === 'bolinhas') return;
+  // Paleta, do seletor de cor; nas Bolinhas e no Futebol, da busca e da cena (setas e WASD)
+  if (app.mode === 'autobatalha' || app.mode === 'adivinha' || app.mode === 'paleta' || app.mode === 'bolinhas' || app.mode === 'futebol') return;
   const n = +e.key;
   if (app.spinning) return;
   if (n >= 1 && n <= app.current.length && app.onChoose) app.onChoose(app.current[n - 1]!);
@@ -402,10 +402,11 @@ export function init() {
   const busca = new URLSearchParams(location.search);
   // link direto pra Autobatalha: ?aba=autobatalha; link da sala online dela: ?autobatalha=ABCD (a aba entra sozinha)
   if (busca.get('aba') === 'autobatalha' || busca.has('autobatalha')) app.mode = 'autobatalha';
-  // link direto pro Adivinha (?aba=adivinha), pra Paleta (?aba=paleta) e pras Bolinhas (?aba=bolinhas)
+  // link direto pro Adivinha (?aba=adivinha), pra Paleta (?aba=paleta) pras Bolinhas (?aba=bolinhas) e pro Futebol (?aba=futebol)
   if (busca.get('aba') === 'adivinha') app.mode = 'adivinha';
   if (busca.get('aba') === 'paleta') app.mode = 'paleta';
   if (busca.get('aba') === 'bolinhas') app.mode = 'bolinhas';
+  if (busca.get('aba') === 'futebol') app.mode = 'futebol';
   if (busca.has('sala')) app.mode = 'online';
   renderDuel();
   document.addEventListener('keydown', e => { onKey(e); emit(); });

@@ -1,0 +1,65 @@
+/* Futebol fora da partida: configuração, escalação e resumo. --t é a cor do time. */
+.fut-cab{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.fut-cab h2{margin:0}
+.fut-nota{margin:0;font-size:14px}
+.fut-placas{gap:8px;margin-top:4px}
+.fut-placas h4{margin:0}
+.fut-erro{color:var(--bad);font-weight:600}
+.fut-pessoas{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fut-pessoas li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:10px;border-left:4px solid var(--t)}
+.fut-pessoas input{flex:1 1 130px;min-width:0;max-width:260px}
+.fut-lados,.fut-dois{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;align-items:start}
+.fut-lado{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-top:4px solid var(--t);border-radius:10px;min-width:0}
+.fut-lado h4,.fut-time h3{margin:0;display:flex;align-items:center;gap:8px;font:700 17px var(--display)}
+.fut-lado h4 i,.fut-time h3 i{width:12px;height:12px;border-radius:50%;background:var(--t);flex:none}
+.fut-lado h4 small,.fut-time h3 small{font-weight:400;margin-left:auto}
+.fut-base{display:grid;gap:4px}
+.fut-topo{margin:0;align-items:center}
+.fut-topo>b{margin-right:auto;font:700 20px var(--display)}
+.fut-time{border-top:4px solid var(--t);min-width:0}
+.fut-escala{list-style:none;margin:0;padding:0;display:grid}
+.fut-escala li{border-top:1px solid var(--line)}
+.fut-escala li>*{display:grid;grid-template-columns:34px 44px minmax(0,1fr) 34px auto;gap:10px;align-items:center;width:100%;padding:6px 4px;text-align:left;background:none;border:0;border-radius:8px;color:inherit;font:inherit}
+.fut-escala button{cursor:pointer}
+.fut-escala button.on{outline:2px solid var(--t);outline-offset:-2px;background:color-mix(in srgb,var(--t) 14%,transparent)}
+@media (hover:hover){.fut-escala button:hover{background:color-mix(in srgb,var(--t) 9%,transparent)}}
+.fut-escala .vaga{font:700 13px var(--display);color:var(--mute);text-align:center}
+.fut-escala .bol-bola{width:44px;height:44px}
+.fut-escala .nm{display:grid;min-width:0;line-height:1.2}
+.fut-escala .nm b{overflow-wrap:anywhere}
+.fut-escala .geral{font:700 20px var(--display);text-align:center;font-variant-numeric:tabular-nums}
+.fut-notas{display:flex;gap:9px;margin:0;font-variant-numeric:tabular-nums}
+.fut-notas div{display:grid;justify-items:center;min-width:24px}
+.fut-notas dt{font:600 10px var(--display);color:var(--mute)}
+.fut-notas dd{margin:0;font-weight:600;font-size:14px}
+.fut-notas [data-nota=alto]{color:var(--good,#17813a)}
+.fut-notas [data-nota=baixo]{color:var(--bad)}
+@media (max-width:560px){.fut-escala li>*{grid-template-columns:30px 40px minmax(0,1fr) 30px;row-gap:2px}.fut-notas{grid-column:3/-1;justify-content:space-between}}
+.fut-vence{margin:0;text-align:center;font:700 24px var(--display)}
+.fut-placar{margin:0;display:flex;justify-content:center;align-items:center;gap:14px;font:700 64px/1 var(--display);font-variant-numeric:tabular-nums}
+.fut-placar span{min-width:84px;padding:10px 16px;border-radius:12px;background:var(--t);color:#fff;text-align:center}
+.fut-placar i{font-size:28px;font-style:normal;color:var(--mute)}
+.fut-placar small{font-size:24px}
+.fut-gols{list-style:none;margin:0 auto;padding:0;display:grid;gap:4px}
+.fut-gols li{padding-left:10px;border-left:4px solid var(--t)}
+.fut-numeros{width:100%;max-width:560px;margin:0 auto;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.fut-numeros td,.fut-numeros th{padding:6px 4px;border-top:1px solid var(--line);text-align:center}
+.fut-numeros thead th{border:0;font:600 13px var(--display)}
+.fut-numeros tbody th{font-weight:400;color:var(--mute)}
+.fut-numeros td{font-weight:700;width:30%}
+.fut-pausa{position:absolute;inset:0;z-index:4;display:grid;gap:12px;align-content:center;justify-items:center;padding:20px;overflow-y:auto;background:color-mix(in srgb,var(--panel) 93%,transparent);color:var(--fg)}
+.fut-pausa h2{margin:0;font-size:34px}
+.fut-pausa .bar{margin:0;justify-content:center}
+.fut-pausa .fut-comandos{width:min(100%,760px)}
+/* jogando: a página some e o campo toma a tela */
+.wrap:has(:is(#online,#futebol):not([hidden]) .fut-jogando){max-width:1500px;padding-top:8px;padding-bottom:8px}
+.wrap:has(:is(#online,#futebol):not([hidden]) .fut-jogando)>:is(header,nav,footer){display:none}
+#futebol .fut-jogando .fut-palco:not(.cheia){height:calc(100dvh - 18px);min-height:320px}
+@media (max-width:760px){.wrap:has(#futebol:not([hidden]) .fut-jogando){padding-left:0;padding-right:0;padding-top:0;padding-bottom:0}#futebol .fut-jogando .fut-palco:not(.cheia){height:100dvh;border-radius:0}}
+.fut-gente{list-style:none;margin:0;padding:0;display:grid;gap:6px;min-height:28px}
+.fut-gente li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.fut-gente small{flex-basis:100%;color:var(--mute)}
+.fut-vitorias{margin:0;padding:0;list-style:none;display:grid;gap:4px;max-width:360px}
+.fut-vitorias li{display:flex;justify-content:space-between}
+#online .fut-jogando .fut-palco:not(.cheia){height:clamp(320px,calc(100dvh - 130px),900px)}
+@media (max-width:760px){#online .fut-jogando .fut-palco:not(.cheia){height:calc(100dvh - 130px)}}

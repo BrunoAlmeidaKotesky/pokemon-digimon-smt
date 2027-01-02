@@ -6,7 +6,7 @@
 .fx-lista>li::before{content:counter(fx);color:var(--mute);font:600 12px var(--display)}
 .fx-lista.editavel{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
 .fx-lista.editavel>li{border-radius:8px;padding:4px 6px 4px 10px}
-#online .fx-lista.editavel input{flex:1;min-width:0;font-size:15px;padding:6px 8px}
+#online .fx-lista.editavel input,.fut-placas .fx-lista.editavel input{flex:1;min-width:0;font-size:15px;padding:6px 8px}
 .fx-editor-bar{margin:0;gap:8px;align-items:center}
 .fx-aviso{margin:0}
 

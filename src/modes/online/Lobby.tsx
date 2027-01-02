@@ -17,6 +17,8 @@ import { FrankConfig, resumoFrank } from './Frank';
 import { TunadoConfig, resumoTunado } from './Tunado';
 import { CorridaConfig, resumoCorrida } from './Corrida';
 import { PilotosConfig, resumoPilotos } from './Pilotos';
+import { EmpurraConfig, resumoEmpurra } from './Empurra';
+import { FutebolConfig, resumoFutebolSala } from './Futebol';
 import { useCustoms, mineActions } from '../customs/Customs';
 import { CustomEditor, type CustomActions } from '../customs/CustomEditor';
 import { Segmented, Switch, FranchiseToggle, SideSelect, Stepper } from '../../components/Controls';
@@ -72,6 +74,13 @@ function ModeIcon({ m }: { m: OnlineMode }) {
     // uma bolinha grande com setas dos lados
     pilotos: [<circle key="b" cx="19" cy="12" r="8" />, <path key="f" d="M11.500 10c4 3 11 3 15 0" fill="none" stroke="var(--panel)" strokeWidth="1.6" />,
       <path key="s" d="M7 7l-5 5 5 5M31 7l5 5-5 5" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />],
+    // duas bolinhas se batendo em cima de um chão com um pedaço caindo
+    empurra: [<circle key="a" cx="12" cy="9" r="6" />, <circle key="b" cx="26" cy="9" r="6" />,
+      <path key="f" d="M19 1v3M14.500 1.500l1.500 2M23.500 1.500l-1.500 2" fill="none" strokeWidth="1.6" strokeLinecap="round" />,
+      <path key="c" d="M3 17h22v3.500H3z" />, <path key="d" d="M28 19.500l7-1.500.8 3.300-7 1.600z" />],
+    // gol com rede e a bola chegando
+    futebol: [<path key="g" d="M3 21V4h26v17" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />,
+      <path key="r" d="M9.500 5v12M16 5v9M22.500 5v12M4 10h24M4 16h24" fill="none" strokeWidth="0.9" opacity="0.7" />, <circle key="b" cx="30" cy="17.500" r="5" />],
     // cabeça costurada, com os parafusos do lado
     frank: [<rect key="h" x="11" y="2" width="16" height="20" rx="3" />,
       <rect key="e" x="6" y="12" width="5" height="4" rx="1" />, <rect key="d" x="27" y="12" width="5" height="4" rx="1" />,
@@ -94,6 +103,8 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
   { m: 'tunado', t: 'Tunado', d: 'um tema, um texto, um personagem: desenhe por cima dele; a sala vota' },
   { m: 'corrida', t: 'Corrida de bolinhas', d: 'seus personagens correm sozinhos; acerte o top 3' },
   { m: 'pilotos', t: 'Pilote a bolinha', d: 'cada um controla a sua numa pista cheia de armadilhas' },
+  { m: 'empurra', t: 'Empurra-empurra', d: 'derrube os outros da arena antes que o chão acabe' },
+  { m: 'futebol', t: 'Futebol', d: 'dois times de personagens, até 11 de cada lado; cada um controla os seus' },
   { m: 'adivinha', t: 'Adivinha', d: 'descubra o personagem, um chute por vez' },
   { m: 'batizado', t: 'Batizado', d: 'dê nome ao bicho; a sala vota no melhor' },
   { m: 'desenho', t: 'Desenho', d: 'desenhe e vote, adivinhe ao vivo, telefone sem fio, monstro em partes' },
@@ -102,7 +113,7 @@ const MODES: { m: OnlineMode; t: string; d: string }[] = [
 const SIZES = [8, 16, 32, 64, 128];
 /** Modos que já funcionam online. */
 // Ao vivo, Telefone e Monstro viraram tipos do Desenho (sem carta própria)
-export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'galera', 'times', 'frank', 'tunado', 'corrida', 'pilotos', 'adivinha', 'batizado', 'desenho', 'camiseta'];
+export const READY_MODES: OnlineMode[] = ['duel', 'trio', 'quartet', 'cup', 'draft', 'rank', 'galera', 'times', 'frank', 'tunado', 'corrida', 'pilotos', 'empurra', 'futebol', 'adivinha', 'batizado', 'desenho', 'camiseta'];
 const SIDE_IDS = { duel: ['onDuelA', 'onDuelB'], trio: ['onTrio0', 'onTrio1', 'onTrio2'], quartet: ['onQuartet0', 'onQuartet1', 'onQuartet2', 'onQuartet3'] } as const;
 
 /** Resumo de uma linha da configuração (barra do "Começar"), com o filtro por franquia no fim. */
@@ -136,6 +147,8 @@ function resumoSemFiltro(c: OnlineConfig): string {
     case 'tunado': return resumoTunado(c);
     case 'corrida': return resumoCorrida(c);
     case 'pilotos': return resumoPilotos(c);
+    case 'empurra': return resumoEmpurra(c);
+    case 'futebol': return resumoFutebolSala(c);
   }
 }
 
@@ -216,6 +229,8 @@ export function Lobby({ v }: { v: RoomView }) {
         {c.mode === 'tunado' && <TunadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'corrida' && <CorridaConfig c={c} isHost={isHost} set={set} frs={frs} jogadores={v.players.length} parte="franquia" />}
         {c.mode === 'pilotos' && <PilotosConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'empurra' && <EmpurraConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
+        {c.mode === 'futebol' && <FutebolConfig c={c} isHost={isHost} set={set} frs={frs} parte="franquia" />}
         {c.mode === 'rank' && (
           <div className="stack" id="onRankCfg">
             <div className="row-label"><span>Tamanho do top</span>
@@ -249,6 +264,8 @@ export function Lobby({ v }: { v: RoomView }) {
           : c.mode === 'frank' ? <FrankConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'corrida' ? <CorridaConfig c={c} isHost={isHost} set={set} frs={frs} jogadores={v.players.length} parte="regras" />
           : c.mode === 'pilotos' ? <PilotosConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'empurra' ? <EmpurraConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
+          : c.mode === 'futebol' ? <FutebolConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" />
           : c.mode === 'tunado' ? <TunadoConfig c={c} isHost={isHost} set={set} frs={frs} parte="regras" /> : <>
           <Switch id="onSecret" title="Voto secreto" checked={c.secret} disabled={!isHost} onChange={on => set({ secret: on })}>
             O resultado mostra só a contagem, sem quem votou em quem. Vale pra todas as votações, inclusive as do Draft.

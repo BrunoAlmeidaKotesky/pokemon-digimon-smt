@@ -18,6 +18,8 @@ export interface Painel {
   chegaram: number;
   /** pilotada: a minha colocação (0 = primeiro), a velocidade (km/h), quanto falta (m) e um aviso curto */
   eu?: { lugar: number; vel: number; falta: number; aviso: string; assistindo: string };
+  /** Empurra-empurra: quantos de pé, se eu sou um deles, a recarga do impulso (0 a 1) e o que avisar */
+  empurra?: { vivos: number; jogo: boolean; carga: number; perigo: boolean; caiAgora: boolean; acabou: boolean; venci: boolean; parado: boolean };
 }
 export interface Entrada {
   tipo: 'previa' | 'auto' | 'pilotada';

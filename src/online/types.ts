@@ -10,9 +10,15 @@ import type { Skin, SkinsMapa } from '../adivinha/skins';
 import type { OpQuadro } from './ops';
 import type { Filtros } from '../filtros/facetas';
 import type { CeuCfg, Dificuldade, EstadoBolinha, PistaCfg, ResultadoCorrida, Tamanho } from '../bolinhas/tipos';
+import type { ArenaCfg, RitmoArena, TamanhoArena } from '../bolinhas/arena';
+import type { NivelBriga } from '../bolinhas/brigoes';
+import type { Foto } from '../bolinhas/rodada';
+import type { QuadroRede } from '../futebol/quadro';
+import type { Time } from '../futebol/tipos';
+import type { FutebolAction, FutebolCfg, FutebolGame, FutebolView } from './futebol';
 
 // ---------- configuração ----------
-export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times' | 'frank' | 'tunado' | 'corrida' | 'pilotos';
+export type OnlineMode = 'duel' | 'trio' | 'quartet' | 'cup' | 'draft' | 'rank' | 'adivinha' | 'batizado' | 'desenho' | 'aovivo' | 'telefone' | 'partes' | 'camiseta' | 'galera' | 'times' | 'frank' | 'tunado' | 'corrida' | 'pilotos' | 'empurra' | 'futebol';
 /**
  * Desenho: tema (o nome do sorteado), narração (um jogador descreve no chat), memória (a imagem some antes de desenhar),
  * e os que rodam como uma partida dentro do Desenho: ao vivo, telefone sem fio e monstro em partes
@@ -99,6 +105,13 @@ export interface OnlineConfig {
    * não manda.
    */
   pilotos: { frs: FranchiseKey[]; corridas: number; tamanho: Tamanho; dificuldade: Dificuldade; ceu: CeuCfg; batem: boolean; filtros?: Filtros };
+  /**
+   * Empurra-empurra: franquias, nº de rodadas, o tamanho da arena, a velocidade com que o chão cai, o céu e os adversários
+   * do computador (quantos e o nível). Host de versão anterior não manda.
+   */
+  empurra: { frs: FranchiseKey[]; rodadas: number; tamanho: TamanhoArena; ritmo: RitmoArena; ceu: CeuCfg; cpus: number; nivel: NivelBriga; filtros?: Filtros };
+  /** Futebol: as regras da partida e as franquias do sorteio (futebol.ts). Host de versão anterior não manda. */
+  futebol: FutebolCfg;
 }
 
 // ---------- estado da sala (só no host) ----------
@@ -969,7 +982,55 @@ export interface PilotosGame {
   apelidos: Record<string, string>;
 }
 
-export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame | FrankGame | TunadoGame | CorridaGame | PilotosGame;
+/** Uma linha da classificação de uma rodada do Empurra-empurra; `ms` null = ficou de pé. */
+export interface EmpLugar {
+  id: string;
+  /** 1 = venceu; quem cai junto divide o lugar */
+  lugar: number;
+  ms: number | null;
+  pontos: number;
+  /** quantos caíram por causa de um empurrão dele */
+  derrubou: number;
+}
+/**
+ * Empurra-empurra: cada um é uma bolinha numa arena que cai aos pedaços, e o último de pé vence a rodada. A física roda no
+ * aparelho do host, fora deste estado (empurra-mesa.ts); aqui ficam só as quedas. As regras ficam em empurra.ts.
+ */
+export interface EmpurraGame {
+  mode: 'empurra';
+  jogo: number;
+  frs: FranchiseKey[];
+  rodadas: number;
+  tamanho: TamanhoArena;
+  ritmo: RitmoArena;
+  cpus: number;
+  nivel: NivelBriga;
+  passo: 'escolher' | 'jogar' | 'resultado' | 'fim';
+  escolhas: Record<string, Entry>;
+  sorteados: string[];
+  prontos: string[];
+  recusas: Record<string, { fr: FranchiseKey; nome: string }>;
+  cores: Record<string, number>;
+  /** os do computador que já entraram ("cpu1"...), com o personagem de cada um */
+  bots: { id: string; e: Entry }[];
+  rodada: number;
+  arena: ArenaCfg | null;
+  /** quem joga esta rodada, na ordem das bolinhas (embaralhada a cada uma), e com quem */
+  participantes: string[];
+  corredores: Record<string, Entry>;
+  /** a largada (ms, relógio do host; no futuro durante a contagem) */
+  inicio: number;
+  /** id -> quando caiu (ms desde a largada) e quem empurrou */
+  quedas: Record<string, { ms: number; por: string | null }>;
+  /** sobrou um (ou nenhum): quando o resultado abre (0 = ainda não) */
+  prazo: number;
+  classificacao: EmpLugar[];
+  historico: { rodada: number; vencedores: { nome: string; e: Entry }[] }[];
+  placar: Record<string, number>;
+  apelidos: Record<string, string>;
+}
+
+export type Game = KingGame | CupGame | DraftGame | RankGame | AdivinhaGame | BatizadoGame | DesenhoGame | AoVivoGame | TelefoneGame | PartesGame | CamisetaGame | GaleraGame | TimesGame | FrankGame | TunadoGame | CorridaGame | PilotosGame | EmpurraGame | FutebolGame;
 
 export interface RoomState {
   code: string;
@@ -1093,7 +1154,14 @@ export type Action =
   /** Pilote a bolinha: terminei de escolher (ou voltei a mexer) */
   | { type: 'pilPronto'; id: string; jogo: number; pronto: boolean }
   /** Pilote a bolinha: cheguei (ms desde a largada, medidos no meu aparelho) */
-  | { type: 'pilChegou'; id: string; jogo: number; corrida: number; ms: number };
+  | { type: 'pilChegou'; id: string; jogo: number; corrida: number; ms: number }
+  /** Empurra-empurra: o meu personagem (`nome` '' = nenhum) */
+  | { type: 'empEscolher'; id: string; jogo: number; fr: FranchiseKey; nome: string }
+  /** Empurra-empurra: terminei de escolher (ou voltei a mexer) */
+  | { type: 'empPronto'; id: string; jogo: number; pronto: boolean }
+  /** Empurra-empurra: quem caiu, na ordem (só do runtime do host, que roda a física) */
+  | { type: 'empQuedas'; jogo: number; rodada: number; quedas: { id: string; ms: number; por: string | null }[] }
+  | FutebolAction;
 
 /** O que o redutor precisa de fora: gerador aleatório, relógio e as listas de personagens do host. */
 export interface Ctx {
@@ -1825,6 +1893,30 @@ export interface PilotosView {
   placar: { id: string; nome: string; pontos: number }[];
 }
 
+/** O Empurra-empurra visto por um jogador (as posições chegam à parte, em 'empFoto'). */
+export interface EmpurraView {
+  mode: 'empurra';
+  /** VERSAO_EMPURRA do host: aparelho com outra veria outra arena */
+  versao: number;
+  jogo: number;
+  frs: FranchiseKey[];
+  rodadas: number;
+  rodada: number;
+  passo: EmpurraGame['passo'];
+  prontos: string[];
+  meu: Entry | null;
+  sorteado: boolean;
+  recusa: { fr: FranchiseKey; nome: string } | null;
+  /** na ordem das bolinhas; `ms`: quando caiu (null = de pé) e `por`: quem empurrou (id) */
+  participantes: { id: string; nome: string; e: Entry; cor: string; cpu: boolean; ms: number | null; por: string | null }[];
+  arena: ArenaCfg | null;
+  decorrido: number;
+  /** só no resultado e no fim, do primeiro pro último */
+  resultado: (EmpLugar & { nome: string; e: Entry; cor: string; cpu: boolean })[] | null;
+  historico: EmpurraGame['historico'];
+  placar: { id: string; nome: string; pontos: number }[];
+}
+
 export type GameView =
   | { mode: KingGame['mode']; frs: FranchiseKey[]; streak: number[] }
   | { mode: 'cup'; cup: Cup; title: string; count: string }
@@ -1842,7 +1934,9 @@ export type GameView =
   | FrankView
   | TunadoView
   | CorridaView
-  | PilotosView;
+  | PilotosView
+  | EmpurraView
+  | FutebolView;
 
 export interface RoomView {
   code: string;
@@ -1918,6 +2012,17 @@ export type ClientMsg =
   | { t: 'pilPronto'; jogo: number; pronto: boolean }
   | { t: 'pilPos'; jogo: number; corrida: number; e: EstadoBolinha }
   | { t: 'pilChegou'; jogo: number; corrida: number; ms: number }
+  /** Empurra-empurra (`empCmd`: o meu comando, umas 20 vezes por segundo; `n` cresce a cada um; não passa pelo estado) */
+  | { t: 'empEscolher'; jogo: number; fr: FranchiseKey; nome: string }
+  | { t: 'empPronto'; jogo: number; pronto: boolean }
+  | { t: 'empCmd'; jogo: number; rodada: number; n: number; x: number; z: number; impulso: boolean }
+  /** Futebol (`futCmd`: direção e botões, só quando mudam; não passa pelo estado da sala) */
+  | { t: 'futLado'; jogo: number; time: Time }
+  | { t: 'futBase'; jogo: number; time: Time; base: string }
+  | { t: 'futEscolher'; jogo: number; fr: FranchiseKey; nome: string; on: boolean }
+  | { t: 'futPronto'; jogo: number; pronto: boolean }
+  | { t: 'futTrocar'; jogo: number; time: Time; a: number; b: number }
+  | { t: 'futCmd'; jogo: number; partida: number; x: number; y: number; b: number }
   | { t: 'leave' }
   | { t: 'ping' };
 
@@ -1944,6 +2049,10 @@ export type HostMsg =
   | { t: 'montado'; chave: string; data: string }
   /** Pilote a bolinha: onde está cada bolinha da corrida (id e o estado), repassado umas 15 vezes por segundo */
   | { t: 'pilPosicoes'; jogo: number; corrida: number; lista: PosicaoRede[] }
+  /** Empurra-empurra: o relógio da rodada e o estado de cada bolinha no host, umas 15 vezes por segundo */
+  | ({ t: 'empFoto'; jogo: number; rodada: number } & Foto)
+  /** Futebol: um quadro da partida que roda no host, de 20 a 30 vezes por segundo */
+  | { t: 'futQuadro'; jogo: number; partida: number; q: QuadroRede }
   | { t: 'ping' };
 export type PosicaoRede = [string, ...EstadoBolinha];
 

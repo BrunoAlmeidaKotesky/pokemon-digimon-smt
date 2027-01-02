@@ -106,6 +106,11 @@ describe('createRoom e DEFAULT_CONFIG', () => {
       tunado: { frs: ['pokemon', 'digimon', 'jojo'], voltas: 1, tempoTema: 60, tempoTexto: 60, tempoEscolher: 90, tempoDesenho: 120 },
       corrida: { frs: ['pokemon', 'digimon'], x: 2, corridas: 3, tamanho: 'media', dificuldade: 'media', ceu: 'sorteado', tempoPalpite: 60 },
       pilotos: { frs: ['pokemon', 'digimon'], corridas: 3, tamanho: 'media', dificuldade: 'media', ceu: 'sorteado', batem: true },
+      empurra: { frs: ['pokemon', 'digimon'], rodadas: 5, tamanho: 'media', ritmo: 'normal', ceu: 'sorteado', cpus: 3, nivel: 'normal' },
+      futebol: {
+        n: 5, minutos: 2, nivel: 'normal', faltas: true, impedimento: true, penaltis: true, placas: ['JOGO LIMPO', 'VAI, TIME!', 'CRAQUE É CRAQUE', 'OLÊ, OLÊ', 'BOLA NO CHÃO', 'HOJE TEM GOL'],
+        frs: ['pokemon', 'digimon', 'smt', 'persona', 'lol', 'mario', 'dk', 'zelda', 'minecraft', 'megaman', 'overwatch', 'marvel', 'dc'],
+      },
     });
   });
 

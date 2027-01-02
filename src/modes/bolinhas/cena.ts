@@ -6,13 +6,15 @@
 import {
   ACESFilmicToneMapping, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CylinderGeometry, DirectionalLight,
   DoubleSide, DynamicDrawUsage, EquirectangularReflectionMapping, FrontSide, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter,
-  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Quaternion,
+  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Quaternion, RingGeometry,
   Raycaster, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, Color, type Material, type Texture, type WebGLRenderTarget,
 } from 'three';
 import { bordas, poseDe, RAIO, type Pose } from '../../bolinhas/fisica';
 import { sorteador } from '../../bolinhas/mat';
 import type { No, Obstaculo, Pista } from '../../bolinhas/pista';
+import type { Arena } from '../../bolinhas/arena';
 import type { Ceu, Corredor } from '../../bolinhas/tipos';
+import { ChaoArena } from './cena-arena';
 import { pintarCeu, TEMAS, type Tema } from './ceus';
 
 const ESP = 0.5;
@@ -111,6 +113,11 @@ class Construtor {
 export interface Olhar { pos: Vector3; alvo: Vector3 }
 
 export class Cena {
+  /** o cenário: uma pista (corridas) ou a arena do Empurra-empurra */
+  private readonly pista: Pista | null;
+  private readonly arena: Arena | null;
+  /** o chão de ladrilhos, na arena */
+  ladrilhos: ChaoArena | null = null;
   readonly camera = new PerspectiveCamera(62, 1, 0.1, 900);
   readonly bolas: Bola[] = [];
   private readonly cena = new Scene();
@@ -141,7 +148,9 @@ export class Cena {
   /** direção de onde vem o sol */
   private readonly rumoSol = new Vector3(0.45, 1, -0.35).normalize();
 
-  constructor(private readonly caixa: HTMLElement, private readonly camada: HTMLElement, private readonly pista: Pista, corredores: readonly Corredor[], ceu: Ceu) {
+  constructor(private readonly caixa: HTMLElement, private readonly camada: HTMLElement, chao: Pista | Arena, corredores: readonly Corredor[], ceu: Ceu) {
+    this.pista = 'nos' in chao ? chao : null;
+    this.arena = 'nos' in chao ? null : chao;
     this.gl = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.gl.toneMapping = ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 1.05;
@@ -199,7 +208,13 @@ export class Cena {
     this.mundo.clear();
     this.moveis.length = 0;
     const fica = <T extends { dispose(): void }>(x: T): T => { this.lixoPista.push(x); return x; };
-    const { nos, obstaculos } = this.pista;
+    if (this.arena) {
+      this.ladrilhos?.encerrar();
+      this.ladrilhos = new ChaoArena(this.arena, tema, this.mundo, fica);
+      this.enfeites(tema, fica);
+      return;
+    }
+    const pista = this.pista as Pista, { nos, obstaculos } = pista;
     const piso = new Construtor(), resto = new Construtor(), muros = new Construtor();
     const cores = tema.piso.map(c => new Color(c)), saia = new Color(tema.saia), borda = new Color(tema.borda), muro = new Color(tema.muro), topo = new Color(tema.topo);
     for (let i = 0; i + 1 < nos.length; i++) {
@@ -256,9 +271,9 @@ export class Cena {
       this.deitar(f, n, 0.02);
       this.mundo.add(f);
     };
-    faixa(this.pista.largada, 9.6, 1, fica(quadriculado()));
-    const nc = nos[this.noEm(this.pista.chegada)] as No;
-    faixa(this.pista.chegada, nc.meia * 2 - 0.1, 1.4, fica(quadriculado()));
+    faixa(pista.largada, 9.6, 1, fica(quadriculado()));
+    const nc = nos[this.noEm(pista.chegada)] as No;
+    faixa(pista.chegada, nc.meia * 2 - 0.1, 1.4, fica(quadriculado()));
     this.arco(nc, fica(quadriculado('CHEGADA')), topo, fica);
 
     // obstáculos
@@ -320,20 +335,20 @@ export class Cena {
 
   /** Um plano (virado pra +z) deitado no piso do nó, com o alto pra frente. */
   private deitar(m: Mesh, n: No, y: number) {
-    const i = this.pista.nos.indexOf(n), q = (this.pista.nos[i + 1] ?? n) as No;
+    const { nos } = this.pista as Pista, i = nos.indexOf(n), q = (nos[i + 1] ?? n) as No;
     const f = new Vector3(q.x - n.x, q.y + q.degrau - n.y, q.z - n.z).normalize(), l = new Vector3(n.lx, n.inc, n.lz).normalize();
     const c = new Vector3().crossVectors(f, l).normalize();
     m.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(f, c).normalize(), f, c));
     m.position.set(n.x, n.y, n.z).addScaledVector(c, y);
   }
   private noEm(s: number): number {
-    const { nos } = this.pista;
+    const { nos } = this.pista as Pista;
     let k = 0;
     while (k + 1 < nos.length && (nos[k + 1] as No).s <= s) k++;
     return k;
   }
   private noPerto(x: number, z: number): No {
-    return this.pista.nos.reduce((a, b) => ((b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a));
+    return (this.pista as Pista).nos.reduce((a, b) => ((b.x - x) ** 2 + (b.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? b : a));
   }
   private arco(n: No, tex: Texture, cor: Color, fica: <T extends { dispose(): void }>(x: T) => T) {
     const g = new Group(), L = n.meia + 0.3, H = 5;
@@ -354,7 +369,8 @@ export class Cena {
   }
   /** Coisas flutuando longe da pista, pra dar noção de distância e velocidade. */
   private enfeites(tema: Tema, fica: <T extends { dispose(): void }>(x: T) => T) {
-    const { nos, cfg } = this.pista, r = sorteador(cfg.semente ^ 0x51ed);
+    const nos = this.pista?.nos ?? (this.arena as Arena).ladrilhos.map(l => ({ x: l.x, y: 0, z: l.z }));
+    const r = sorteador((this.pista ?? (this.arena as Arena)).cfg.semente ^ 0x51ed);
     const xs = nos.map(n => n.x), ys = nos.map(n => n.y), zs = nos.map(n => n.z);
     const faixa = (l: number[], f: number) => { const a = Math.min(...l) - f, b = Math.max(...l) + f; return a + (b - a) * r(); };
     const lugares: Vector3[] = [];
@@ -383,7 +399,7 @@ export class Cena {
 
   // ---------- bolinhas ----------
   /** A cor em #rrggbb: o canvas não entende var(--franquia). */
-  private hex(cor: string): string {
+  hex(cor: string): string {
     const v = /^var\((--[\w-]+)\)$/.exec(cor);
     const lida = v ? getComputedStyle(this.caixa).getPropertyValue(v[1] as string).trim() : cor;
     return '#' + new Color(lida || '#888888').getHexString();
@@ -503,6 +519,23 @@ export class Cena {
     });
   }
 
+  /** Um aro no chão embaixo da bolinha `i`, pra ela não se perder no meio das outras; some fora do chão. */
+  marcar(i: number, forca: number) {
+    if (!this.aro) {
+      const m = new MeshBasicMaterial({ color: '#fff36b', transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false });
+      this.aro = new Mesh(new RingGeometry(RAIO * 1.35, RAIO * 1.75, 40), m);
+      this.aro.rotation.x = -Math.PI / 2; this.aro.renderOrder = 1;
+      this.lixo.push(this.aro.geometry, m);
+      this.cena.add(this.aro);
+    }
+    const b = this.bolas[i];
+    this.aro.visible = !!b && b.visivel && b.pos.y > RAIO - 0.2;
+    if (!b) return;
+    this.aro.position.set(b.pos.x, 0.03, b.pos.z);
+    (this.aro.material as MeshBasicMaterial).opacity = forca;
+  }
+  private aro: Mesh | null = null;
+
   // ---------- efeitos ----------
   soltar(x: number, y: number, z: number, n: number, cores: readonly string[], forca = 5) {
     const f = this.pontos, c = new Color();
@@ -610,6 +643,7 @@ export class Cena {
     this.acabou = true;
     this.olho.disconnect();
     for (const x of [...this.lixo, ...this.lixoPista]) x.dispose();
+    this.ladrilhos?.encerrar();
     this.fundo?.tex.dispose(); this.fundo?.env.dispose();
     this.gl.dispose();
     // devolve o contexto na hora: o navegador só deixa uns 16 abertos

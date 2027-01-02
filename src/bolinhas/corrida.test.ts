@@ -153,7 +153,7 @@ describe('bolinha pilotada', () => {
 });
 
 test('a simulação só usa contas que saem iguais em todo navegador', () => {
-  for (const f of ['mat', 'pista', 'fisica', 'corrida', 'tipos']) {
+  for (const f of ['mat', 'pista', 'fisica', 'corrida', 'tipos', 'arena', 'ringue']) {
     const cod = fs.readFileSync(new URL(`./${f}.ts`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
     const usadas = new Set([...cod.matchAll(/Math\.(\w+)/g)].map(m => m[1] as string));
     for (const u of usadas) expect(['floor', 'round', 'min', 'max', 'abs', 'sqrt', 'imul'], `${f}: Math.${u}`).toContain(u);

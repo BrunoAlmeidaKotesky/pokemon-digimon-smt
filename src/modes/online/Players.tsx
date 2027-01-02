@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RoomView } from '../../online/types';
 import { host } from '../../online/runtime';
+import { NOME_TIME } from '../../futebol/tipos';
 
 /** Lista de jogadores: quem está fora do ar, quem já votou e, pro host, o botão de remover (com confirmação). */
 export function Players({ v }: { v: RoomView }) {
@@ -29,9 +30,13 @@ export function Players({ v }: { v: RoomView }) {
   const tun = v.game?.mode === 'tunado' ? v.game : null;
   const tunFase = tun && tun.passo !== 'tema' && tun.passo !== 'resultado' && tun.passo !== 'fim' ? tun : null;
   const tunFazendo = { texto: ['✓ escreveu', 'escrevendo…'], escolher: ['✓ escolheu', 'escolhendo…'], desenhar: ['✓ enviou', 'desenhando…'], votar: ['✓ votou', 'votando…'] } as const;
-  // Bolinhas: quem terminou de escolher, quem já palpitou e, na corrida pilotada, quem chegou
+  // Bolinhas: quem terminou de escolher, quem já palpitou, quem chegou (pilotada) e quem está de pé (Empurra-empurra)
   const cor = v.game?.mode === 'corrida' ? v.game : null;
   const pil = v.game?.mode === 'pilotos' ? v.game : null;
+  const emp = v.game?.mode === 'empurra' ? v.game : null;
+  // Futebol: quem está pronto e em que time cada um joga; as vitórias ficam no lugar dos pontos
+  const fut = v.game?.mode === 'futebol' ? v.game : null;
+  const vitorias = (id: string) => fut?.placar.find(p => p.id === id)?.pontos ?? 0;
   const bolEstado = (id: string): [boolean, string] | null => {
     if (cor?.passo === 'escolher') return cor.prontos.includes(id) ? [true, '✓ pronto'] : [false, `escolhendo… ${cor.contagem.find(c => c.id === id)?.n ?? 0}`];
     if (cor?.passo === 'palpite') return cor.palpitaram.includes(id) ? [true, '✓ palpitou'] : [false, 'palpitando…'];
@@ -40,9 +45,16 @@ export function Players({ v }: { v: RoomView }) {
       const p = pil.pilotos.find(x => x.id === id);
       return !p ? [false, 'assistindo'] : p.ms !== null ? [true, '✓ chegou'] : [false, 'correndo…'];
     }
+    if (emp?.passo === 'escolher') return emp.prontos.includes(id) ? [true, '✓ pronto'] : [false, 'escolhendo…'];
+    if (emp?.passo === 'jogar') {
+      const p = emp.participantes.find(x => x.id === id);
+      return !p ? [false, 'assistindo'] : p.ms === null ? [true, 'de pé'] : [false, 'caiu'];
+    }
+    if (fut?.passo === 'times') return fut.prontos.includes(id) ? [true, '✓ pronto'] : [false, 'montando…'];
+    if (fut?.passo === 'jogar' && !fut.jogadores.some(p => p.id === id)) return [false, 'assistindo'];
     return null;
   };
-  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam ?? timFim ?? frkFim ?? tun ?? cor ?? pil)?.placar.find(p => p.id === id)?.pontos ?? 0;
+  const pontos = (id: string) => (adv ?? bat ?? des ?? av ?? cam ?? timFim ?? frkFim ?? tun ?? cor ?? pil ?? emp)?.placar.find(p => p.id === id)?.pontos ?? 0;
   // Camiseta: nas fases de criar, quem já terminou (quem entrou no meio da rodada não tem marca)
   const camFase = cam && (cam.passo === 'desenhar' || cam.passo === 'perguntar' || cam.passo === 'responder' || cam.passo === 'montar') ? cam : null;
   const camFazendo = { desenhar: 'desenhando…', perguntar: 'perguntando…', responder: 'respondendo…', montar: 'montando…' } as const;
@@ -57,7 +69,9 @@ export function Players({ v }: { v: RoomView }) {
           {!p.online && <span className="tag off">fora do ar</span>}
           {voting && <span className="tag vt">{p.voted ? '✓ votou' : 'votando…'}</span>}
           {draft && estado(p.id) && <span className={'tag dr ' + estado(p.id)}>{estado(p.id) === 'pronto' ? '✓ pronto' : estado(p.id) === 'pulado' ? 'fora da rodada' : 'escolhendo…'}</span>}
-          {(adv || bat || des || av || cam || timFim || frkFim || tun || cor || pil) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {(adv || bat || des || av || cam || timFim || frkFim || tun || cor || pil || emp) && <span className="tag pts">{pontos(p.id)} {pontos(p.id) === 1 ? 'ponto' : 'pontos'}</span>}
+          {fut && p.id in fut.lados && <span className="tag">{NOME_TIME[fut.lados[p.id]!]}</span>}
+          {vitorias(p.id) > 0 && <span className="tag pts">{vitorias(p.id)} {vitorias(p.id) === 1 ? 'vitória' : 'vitórias'}</span>}
           {/* Batizado: só quem já mandou o nome (nos duelos, nada: diria quem são os autores) */}
           {av && av.passo === 'desenhar' && av.desenhista === p.id && <span className="tag vez">desenhando</span>}
           {av && av.passo === 'desenhar' && av.acertos.some(a => a.id === p.id) && <span className="tag dr pronto">✓ acertou</span>}

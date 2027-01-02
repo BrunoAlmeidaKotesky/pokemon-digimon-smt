@@ -34,7 +34,7 @@ nav.mais-dir{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),
 nav.mais-esq{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 40px),transparent)}
 nav.mais-esq.mais-dir{-webkit-mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
 /* tela larga: as abas quebram em linhas, todas à vista e fáceis de clicar; a faixa que rola de lado é só do celular */
-@media (min-width:641px){nav{flex-wrap:wrap;overflow-x:visible}nav button{padding:10px 5px;letter-spacing:.1px}nav.mais-dir,nav.mais-esq,nav.mais-esq.mais-dir{-webkit-mask-image:none;mask-image:none}}
+@media (min-width:641px){nav{flex-wrap:wrap;overflow-x:visible}nav button{padding:10px 4px;font-size:12.5px;letter-spacing:0}nav.mais-dir,nav.mais-esq,nav.mais-esq.mais-dir{-webkit-mask-image:none;mask-image:none}}
 button,select{font:inherit;color:inherit}
 button{touch-action:manipulation}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer}
@@ -151,7 +151,7 @@ ol,ul{padding-left:20px;margin:0}
 :root{--ok:#15803d;--bad:#c62828}
 @media (prefers-color-scheme:dark){:root{--ok:#3fd37f;--bad:#ff6b6b}}
 .field{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
-#online input:not([type]),#online input[type=text],.bol-nomes input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:0}
+#online input:not([type]),#online input[type=text],.bol-nomes input,.fut-pessoas input,.fut-placas input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:0}
 #onCode{width:6.5em;text-transform:uppercase;letter-spacing:2px;font-family:var(--display)}
 .grow{flex:1}
 .room-bar .room-link{flex:1 1 180px;font-size:13px;color:var(--mute)}
