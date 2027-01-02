@@ -17,6 +17,11 @@
 .fut-topo{margin:0;align-items:center}
 .fut-topo>b{margin-right:auto;font:700 20px var(--display)}
 .fut-time{border-top:4px solid var(--t);min-width:0}
+.fut-time h3 .fut-bandeira{width:84px;aspect-ratio:3/2;object-fit:cover;border:1px solid var(--line);border-radius:3px;flex:none}
+.fut-desenhar{border-top:4px solid var(--t)}
+.fut-desenhar h3{margin:0}
+.fut-desenhar .bar{margin:0;justify-content:center}
+.fut-desenhar .seg{justify-self:center}
 .fut-escala{list-style:none;margin:0;padding:0;display:grid}
 .fut-escala li{border-top:1px solid var(--line)}
 .fut-escala li>*{display:grid;grid-template-columns:34px 44px minmax(0,1fr) 34px auto;gap:10px;align-items:center;width:100%;padding:6px 4px;text-align:left;background:none;border:0;border-radius:8px;color:inherit;font:inherit}

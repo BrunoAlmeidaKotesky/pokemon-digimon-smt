@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './campo.css';
 import type { Botao, Campo, Comando, Escalado, QuadroFut } from '../../futebol/tipos';
+import { SEM_BANDEIRA, type Bandeiras } from '../../futebol/bandeira';
 import { AjudaControles, NOME_COMANDO } from './AjudaControles';
 import { CenaFutebol, type ConfigCena } from './cena';
 import { ALCANCE, Controles, type Fonte } from './controles';
@@ -17,6 +18,10 @@ export interface CampoFutebolProps {
   semente: number;
   /** mensagens das placas do fundo */
   placas: readonly string[];
+  /** a bandeira que cada time desenhou (pode chegar depois de a partida começar) */
+  bandeiras?: Bandeiras;
+  /** imagens de personagens pra arquibancada, em ordem de preferência */
+  torcida?: readonly string[];
   /** de onde vem o comando de cada pessoa deste aparelho, na ordem de `meu` (vazio: só assiste) */
   fontes: readonly Fonte[];
   /** índice, na partida, de cada pessoa deste aparelho */
@@ -32,13 +37,14 @@ export interface CampoFutebolProps {
   /** por cima do campo (jogo pausado) */
   children?: ReactNode;
 }
+const NINGUEM: readonly string[] = [];
 const BOTOES_TELA: Botao[] = ['chute', 'passe', 'lancar', 'enfiada', 'drible', 'chapeu', 'correr', 'trocar'];
 const TREME = { gol: 'gol', golcontra: 'gol', falta: 'falta', penalti: 'falta', trave: 'trave' } as const;
 const telaDeToque = () => typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
 
-export function CampoFutebol({ campo, times, bola, semente, placas, fontes, meu, nomes, lerQuadro, aoComandar, aoPausar, children }: CampoFutebolProps) {
+export function CampoFutebol({ campo, times, bola, semente, placas, bandeiras = SEM_BANDEIRA, torcida = NINGUEM, fontes, meu, nomes, lerQuadro, aoComandar, aoPausar, children }: CampoFutebolProps) {
   const caixa = useRef<HTMLDivElement>(null), tela = useRef<HTMLCanvasElement>(null), manche = useRef<HTMLDivElement>(null);
-  const controles = useRef<Controles | null>(null);
+  const controles = useRef<Controles | null>(null), cenaViva = useRef<CenaFutebol | null>(null);
   const doToque = fontes.findIndex(f => f === 'toque' || f === 'tudo');
   const [tocou, setTocou] = useState(telaDeToque);
   const toque = doToque >= 0 && (tocou || fontes[doToque] === 'toque');
@@ -49,8 +55,8 @@ export function CampoFutebol({ campo, times, bola, semente, placas, fontes, meu,
   const [ajuda, setAjuda] = useState(false);
   const mudo = useMudo();
   // o que muda sem recomeçar a cena
-  const vivo = useRef({ meu, nomes, lerQuadro, aoComandar, aoPausar, toque });
-  useEffect(() => { vivo.current = { meu, nomes, lerQuadro, aoComandar, aoPausar, toque }; });
+  const vivo = useRef({ meu, nomes, bandeiras, torcida, lerQuadro, aoComandar, aoPausar, toque });
+  useEffect(() => { vivo.current = { meu, nomes, bandeiras, torcida, lerQuadro, aoComandar, aoPausar, toque }; });
 
   const chaveFontes = fontes.join();
   useEffect(() => {
@@ -66,7 +72,9 @@ export function CampoFutebol({ campo, times, bola, semente, placas, fontes, meu,
 
   useEffect(() => {
     if (!tela.current) return;
-    const cena = new CenaFutebol(tela.current, { campo, times, bola, semente, placas });
+    const cena = cenaViva.current = new CenaFutebol(tela.current, { campo, times, bola, semente, placas });
+    cena.bandeiras(vivo.current.bandeiras);
+    void cena.torcida(vivo.current.torcida);
     const fs = chaveFontes ? chaveFontes.split(',') as Fonte[] : [], iToque = fs.findIndex(f => f === 'toque' || f === 'tudo');
     let id = 0, antes = performance.now(), ultimo = -1, bolaMinha = false, anterior: QuadroFut | null = null;
     const quadro = (agora: number) => {
@@ -104,8 +112,11 @@ export function CampoFutebol({ campo, times, bola, semente, placas, fontes, meu,
     obs.observe(tela.current);
     // a letra do site pode chegar depois do primeiro desenho
     void document.fonts?.ready.then(() => cena.redimensionar());
-    return () => { cancelAnimationFrame(id); obs.disconnect(); cena.encerrar(); };
+    return () => { cancelAnimationFrame(id); obs.disconnect(); cenaViva.current = null; cena.encerrar(); };
   }, [campo, times, bola, semente, placas, chaveFontes]);
+
+  const [b0, b1] = bandeiras;
+  useEffect(() => cenaViva.current?.bandeiras([b0, b1]), [b0, b1]);
 
   useEffect(() => entrarEmCampo(campo), [campo]);
   useEffect(() => {

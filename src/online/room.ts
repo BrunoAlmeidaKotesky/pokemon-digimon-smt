@@ -374,7 +374,7 @@ function apply(s: RoomState, a: Action, ctx: Ctx, cru: Ctx): boolean {
     case 'empQuedas':
       return empQuedas(s, a, ctx);
     // Futebol
-    case 'futLado': case 'futBase': case 'futEscolher': case 'futPronto': case 'futTrocar': case 'futFim':
+    case 'futLado': case 'futBase': case 'futEscolher': case 'futPronto': case 'futBandeira': case 'futTrocar': case 'futFim':
       return futAcao(s, a, ctx);
     default:
       return false;

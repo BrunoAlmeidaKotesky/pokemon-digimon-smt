@@ -209,14 +209,17 @@ export function ptPodeDesenhar(s: RoomState, pid: string, canal: string, atrasad
 }
 
 const isRec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-/**
- * Pro runtime: das operações de um jogador, só as que mexem nos objetos dele (id "pid:...") e dentro da área dele (o
- * `recorte` do objeto, que o quadro põe em tudo que o jogador cria, é a área em unidades da folha). 'limpar' não vale:
- * apagaria as partes dos outros (o quadro com área manda 'del' dos próprios).
- */
+/** Pro runtime: das operações de um jogador no Monstro, as que valem (`soMinhasOps`). */
 export function ptFiltrarOps(g: PartesGame, pid: string, ops: readonly OpQuadro[]): OpQuadro[] {
   const a = g.areas[pid];
-  if (!a) return [];
+  return a ? soMinhasOps(a, pid, ops) : [];
+}
+/**
+ * Num quadro em que várias pessoas desenham: só as operações que mexem nos objetos de quem mandou (id "pid:...") e dentro
+ * da área dele (o `recorte` do objeto, que o quadro põe em tudo que o jogador cria, é a área em unidades da folha).
+ * 'limpar' não vale: apagaria o que é dos outros (o quadro com área manda 'del' dos próprios).
+ */
+export function soMinhasOps(a: { x: number; y: number; w: number; h: number }, pid: string, ops: readonly OpQuadro[]): OpQuadro[] {
   const meu = (id: string) => id.startsWith(`${pid}:`);
   const esperado = { x: a.x * LADO, y: a.y * LADO, w: a.w * LADO, h: a.h * LADO };
   const naArea = (obj: unknown) => {

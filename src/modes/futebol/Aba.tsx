@@ -1,18 +1,20 @@
 // Aba Futebol: a partida sem sala, neste aparelho, com 1 a 4 pessoas na mesma tela contra o computador ou entre si.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { app, useApp } from '../../state/app';
 import { useCatalogos } from '../../filtros/catalogos';
+import { AREA_BANDEIRA, type Bandeiras } from '../../futebol/bandeira';
 import { NOME_TIME, type Time } from '../../futebol/tipos';
 import { MAX_NAME } from '../../online/room';
 import { FranchiseToggle } from '../../components/Controls';
 import { FiltroFranquias } from '../../components/FiltroFranquias';
+import { Quadro, type QuadroHandle } from '../../components/desenho/Quadro';
 import { JanelaEscolha } from '../online/Escolha';
 import { useEstavel, useImagens } from '../online/useImagens';
 import { AjudaControles } from './AjudaControles';
 import { CampoFutebol } from './Campo';
 import { MAX_PESSOAS_APARELHO, useControlesLigados, type Fonte } from './controles';
-import { comandar, escalar, FONTES, fut, jogar, lerQuadro, mudarFut, mudarLado, nomePessoa, pausar, porTime, sairFut, trocarVaga, useFut, type JogoFut, type PessoaLocal } from './local';
-import { corTime, EscolherBase, Escalacao, RegrasConfig, ResumoJogo, resumoFutebol, todosDe, useEscalados } from './Partes';
+import { comandar, escalar, FONTES, fut, guardarBandeira, jogar, lerQuadro, mudarFut, mudarLado, nomePessoa, pausar, porTime, sairFut, trocarVaga, useFut, type JogoFut, type PessoaLocal } from './local';
+import { corTime, EscolherBase, Escalacao, RegrasConfig, ResumoJogo, resumoFutebol, todosDe, useEscalados, useTorcida } from './Partes';
 
 export function AbaFutebol() {
   return <section id="futebol" hidden={app.mode !== 'futebol'}>{app.mode === 'futebol' && <Conteudo />}</section>;
@@ -124,12 +126,36 @@ function Lados({ n }: { n: number }) {
   );
 }
 
+// ---------- bandeira ----------
+function EditorBandeira({ time, fechar }: { time: Time; fechar: () => void }) {
+  const quadro = useRef<QuadroHandle>(null);
+  const [guardando, setGuardando] = useState(false);
+  useEffect(() => { quadro.current?.aplicar(fut.bandeiras[time].ops); }, [time]);
+  const guardar = async () => {
+    const q = quadro.current;
+    if (!q) return;
+    setGuardando(true);
+    q.exportar(); // fecha o traço ou o texto que ainda estava aberto
+    await guardarBandeira(time, q.serializar());
+    fechar();
+  };
+  return (
+    <section className="panel stack fut-desenhar" id="futBandeira" style={corTime(time)} aria-label={`Bandeira do ${NOME_TIME[time]}`}>
+      <div className="fut-cab"><h3>Bandeira do {NOME_TIME[time]}</h3><button type="button" className="btn mini" id="futBandeiraDesistir" onClick={fechar}>Fechar sem guardar</button></div>
+      <p className="mute fut-nota">A bandeira é a faixa do meio. Ela tremula na torcida e aparece quando o time faz gol. De longe ela fica pequena: capriche no balde e no traço grosso.</p>
+      <Quadro key={time} id="futBandeiraQuadro" ref={quadro} autor="eu" area={AREA_BANDEIRA} disabled={guardando} />
+      <div className="bar"><button type="button" className="btn main big" id="futBandeiraPronta" disabled={guardando} onClick={() => void guardar()}>Pronta</button></div>
+    </section>
+  );
+}
+
 // ---------- escalação, partida e fim ----------
 function Jogo({ g }: { g: JogoFut }) {
-  const { passo, cfg, pausado, fim } = useFut();
+  const { passo, cfg, pausado, fim, bandeiras } = useFut();
+  const [desenhando, setDesenhando] = useState<Time | null>(null);
   const todos = useMemo(() => todosDe(g.times, g.bola), [g]);
   // na partida as imagens não podem mudar (recomeçaria a cena): valem as que chegaram na escalação
-  const chegaram = useImagens(todos);
+  const chegaram = useImagens(todos), torcida = useTorcida(todos, g.semente);
   const [presas, setPresas] = useState<string[] | null>(null);
   const imgs = presas ?? chegaram;
   const times = useEscalados(g.times, imgs);
@@ -138,6 +164,7 @@ function Jogo({ g }: { g: JogoFut }) {
   const meu = useEstavel(cfg.pessoas.map((_, i) => i));
   const fontes = useEstavel<Fonte[]>(cfg.pessoas.length === 1 ? ['tudo'] : cfg.pessoas.map(p => p.fonte));
   const bola = useMemo(() => ({ nome: g.bola?.name ?? 'Bola', img: g.bola ? imgs.at(-1) ?? '' : '' }), [g, imgs]);
+  const panos = useEstavel<Bandeiras>([bandeiras[0].img, bandeiras[1].img]);
   const [ajuda, setAjuda] = useState(false);
   const comecar = () => { setPresas(chegaram); jogar(); };
   if (passo === 'escala') {
@@ -145,11 +172,18 @@ function Jogo({ g }: { g: JogoFut }) {
       <div className="stack" id="futEscala">
         <div className="bar fut-topo"><b>Escalação</b><button type="button" className="btn" id="futSortear" onClick={escalar}>Montar de novo</button><button type="button" className="btn mini" id="futVoltar" onClick={sairFut}>Mudar as opções</button></div>
         <p className="mute fut-nota">Os atributos são sorteados a cada partida; a franquia só puxa pra um lado. Toque em dois jogadores do mesmo time pra trocar de posição.</p>
+        {desenhando !== null && <EditorBandeira key={desenhando} time={desenhando} fechar={() => setDesenhando(null)} />}
         <div className="fut-dois">
-          <Escalacao time={0} elenco={g.times[0]} imgs={imgs} aoTrocar={(a, b) => trocarVaga(0, a, b)} />
-          <Escalacao time={1} elenco={g.times[1]} imgs={imgs.slice(g.times[0].length)} aoTrocar={(a, b) => trocarVaga(1, a, b)} />
+          {([0, 1] as const).map(t => (
+            <Escalacao key={t} time={t} elenco={g.times[t]} imgs={t ? imgs.slice(g.times[0].length) : imgs} bandeira={bandeiras[t].img} aoTrocar={(a, b) => trocarVaga(t, a, b)}>
+              <div className="bar" style={{ margin: 0 }}>
+                <button type="button" className="btn" id={`futDesenhar${t}`} disabled={desenhando !== null} onClick={() => setDesenhando(t)}>{bandeiras[t].img ? 'Mudar a bandeira' : 'Desenhar a bandeira'}</button>
+                {bandeiras[t].img && <button type="button" className="btn mini" id={`futLisa${t}`} disabled={desenhando !== null} onClick={() => void guardarBandeira(t, [])}>Tirar</button>}
+              </div>
+            </Escalacao>
+          ))}
         </div>
-        <div className="start-bar"><span className="resumo"><b>{resumoFutebol(cfg, g.n)}</b></span><button type="button" className="btn main big" id="futJogar" onClick={comecar}>Entrar em campo</button></div>
+        <div className="start-bar"><span className="resumo"><b>{resumoFutebol(cfg, g.n)}</b></span><button type="button" className="btn main big" id="futJogar" disabled={desenhando !== null} onClick={comecar}>Entrar em campo</button></div>
       </div>
     );
   }
@@ -167,7 +201,7 @@ function Jogo({ g }: { g: JogoFut }) {
   }
   return (
     <div className="fut-jogando" id="futJogo">
-      <CampoFutebol campo={g.campo} times={times} bola={bola} semente={g.semente} placas={fut.cfg.placas} fontes={fontes} meu={meu} nomes={pessoas} lerQuadro={lerQuadro} aoComandar={comandar} aoPausar={() => pausar()}>
+      <CampoFutebol campo={g.campo} times={times} bola={bola} semente={g.semente} placas={fut.cfg.placas} bandeiras={panos} torcida={torcida} fontes={fontes} meu={meu} nomes={pessoas} lerQuadro={lerQuadro} aoComandar={comandar} aoPausar={() => pausar()}>
         {pausado && (
           <div className="fut-pausa" id="futPausa" role="dialog" aria-label="Jogo pausado">
             <h2>Pausado</h2>

@@ -5,8 +5,9 @@ import type { Camera } from './camera';
 import { sorteio } from './cenario';
 import { tela } from './figuras';
 import { macio } from './luz';
+import { ondular } from './pano';
 
-interface Bandeira { x: number; y: number; z: number; cor: string; fase: number; tam: number }
+interface Bandeira { x: number; y: number; z: number; time: Time; fase: number; tam: number }
 interface Flash { x: number; y: number; z: number; t: number; r: number }
 interface Fumo { x: number; y: number; z: number; vx: number; vz: number; r: number; t: number; vida: number; time: Time }
 /** segundos que um flash dura, e quantos podem estar acesos */
@@ -22,6 +23,8 @@ export function ola(x: number, t: number, comprimento: number): number {
 
 export class Festa {
   private readonly bandeiras: Bandeira[] = [];
+  /** a bandeira que cada time desenhou (null = a listrada na cor do time) */
+  panos: [HTMLCanvasElement | null, HTMLCanvasElement | null] = [null, null];
   private readonly flashes: Flash[] = [];
   private readonly fumos: Fumo[] = [];
   private readonly brilho = Festa.estrela();
@@ -35,7 +38,7 @@ export class Festa {
     if (campo.cenario === 'quadra') return;
     for (let x = -6, i = 0; x < L + 8; i++) {
       // metade do campo de cada time
-      this.bandeiras.push({ x, y: P + 7.6 + (i % 3) * 1.3, z: 2.2 + (i % 3) * 1.15, cor: CORES_TIME[x < L / 2 ? 0 : 1], fase: r() * 6, tam: 1 + r() * 0.5 });
+      this.bandeiras.push({ x, y: P + 7.6 + (i % 3) * 1.3, z: 2.2 + (i % 3) * 1.15, time: x < L / 2 ? 0 : 1, fase: r() * 6, tam: 1 + r() * 0.5 });
       x += 5.5 + r() * 9;
     }
   }
@@ -70,16 +73,38 @@ export class Festa {
       if (f.t > 0) { f.x += f.vx * dt; f.z += f.vz * dt; f.r += dt * 1.1; }
     }
   }
+  /** Na quadra não há arquibancada: as bandeiras desenhadas ficam amarradas no alambrado, por cima das placas. */
+  naCerca(g: CanvasRenderingContext2D, cam: Camera, t: number, animo: number) {
+    const { L, P, cenario } = this.campo;
+    if (cenario !== 'quadra') return;
+    for (const [u, time] of [[0.12, 0], [0.38, 0], [0.62, 1], [0.88, 1]] as const) {
+      const pano = this.panos[time];
+      if (!pano) continue;
+      const p = cam.p(L * u, P + 3.2, 4.3), w = 5.4 * p.k;
+      if (p.x > cam.W + w || p.x < -w) continue;
+      ondular(g, pano, p.x - w / 2, p.y, w, (w * 2) / 3, t * (2 + animo * 5) + u * 9, 0.03 + animo * 0.06, 12);
+    }
+  }
   desenhar(g: CanvasRenderingContext2D, cam: Camera, t: number, animo: number) {
     for (const b of this.bandeiras) {
-      const sobe = animo * 1.3, p = cam.p(b.x + Math.sin(t * (1.6 + animo * 2.4) + b.fase) * (0.35 + animo * 0.9), b.y, b.z + sobe), k = p.k;
+      // a desenhada fica mais embaixo: é maior, e a tela corta o alto da arquibancada
+      const pano = this.panos[b.time], z = pano ? b.z * 0.35 + animo * 0.4 : b.z + animo * 1.3;
+      const p = cam.p(b.x + Math.sin(t * (1.6 + animo * 2.4) + b.fase) * (0.35 + animo * 0.9), b.y, z), k = p.k;
       if (p.x < -6 * k || p.x > cam.W + 2 * k || p.y < 0) continue;
+      if (pano) {
+        // a desenhada é maior, pra dar pra ver o desenho, e algumas são bandeirões
+        const w = (b.tam > 1.3 ? 6.6 : 4.6) * k, a = (w * 2) / 3, topo = p.y - a * 1.12;
+        g.strokeStyle = '#d9dde8'; g.lineWidth = Math.max(1, 0.11 * k);
+        g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, topo - 0.2 * k); g.stroke();
+        ondular(g, pano, p.x, topo, w, a, t * (5 + animo * 5) + b.fase, 0.09 + animo * 0.05, 9);
+        continue;
+      }
       const h = 3 * b.tam * k, w = 2.5 * b.tam * k, a = 1.5 * b.tam * k;
       g.strokeStyle = '#d9dde8'; g.lineWidth = Math.max(1, 0.09 * k);
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - h); g.stroke();
       // o pano ondula mais longe do mastro
       const onda = (u: number) => Math.sin(t * (5 + animo * 5) + b.fase - u * 4.2) * u * 0.28 * a;
-      g.fillStyle = b.cor; g.beginPath(); g.moveTo(p.x, p.y - h);
+      g.fillStyle = CORES_TIME[b.time]; g.beginPath(); g.moveTo(p.x, p.y - h);
       for (let i = 1; i <= 6; i++) g.lineTo(p.x + (w * i) / 6, p.y - h + onda(i / 6));
       for (let i = 6; i >= 0; i--) g.lineTo(p.x + (w * i) / 6, p.y - h + a + onda(i / 6));
       g.fill();

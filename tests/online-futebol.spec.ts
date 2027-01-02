@@ -1,7 +1,8 @@
-// Futebol com 2 aparelhos (transporte local): times, cotas, escalação, a partida do host chegando no outro aparelho,
+// Futebol com 2 aparelhos (transporte local): times, cotas, a bandeira que cada time desenha junto, escalação, a partida do host chegando no outro aparelho,
 // encerrar, vitórias, jogar de novo, cair da sala e entrar no meio. As regras da partida têm os testes delas (src/futebol).
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { mockApis, seedRandom } from './helpers';
+import { rabiscar, tinta, tracar, type Regiao } from './online-quadro';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -70,7 +71,9 @@ test('do começo ao fim: times, escolha, escalação, partida, encerrar e jogar 
   await beto.locator('#onFutPronto').click();
   await expect(ana.locator('#onPlayers [data-nome="Beto"]')).toContainText('✓ pronto');
   await ana.locator('#onFutPronto').click();
-  for (const p of todos) await passo(p, 'escala');
+  // sem desenho nenhum, a bandeira é a lisa
+  for (const p of todos) { await passo(p, 'bandeira'); await p.locator('#onFutBandeiraPronta').click(); }
+  for (const p of todos) { await passo(p, 'escala'); await expect(p.locator('.fut-bandeira')).toHaveCount(0); }
   const nomes = beto.locator('.fut-time[data-time="1"] .nm b');
   await expect(nomes).toHaveCount(4);
   await expect(nomes.first()).toHaveText(nome);
@@ -101,6 +104,8 @@ test('quem recarrega volta pra partida, e quem entra no meio assiste e joga a pr
   await ana.locator('#onFutPronto').click();
   // o Beto não mexe: o host fecha os times e ele joga com os sorteados
   await ana.locator('#onFutSeguir').click();
+  await passo(beto, 'bandeira');
+  await ana.locator('#onFutBandeiraSeguir').click();
   await ana.locator('#onFutJogar').click();
   await desenhou(beto);
   const caio = await entrar(context, 3, 'Caio', codigo);
@@ -114,4 +119,48 @@ test('quem recarrega volta pra partida, e quem entra no meio assiste e joga a pr
   await passo(caio, 'fim');
   await ana.locator('#onFutDeNovo').click();
   await expect(caio.locator('#onFutPronto')).toBeVisible();
+});
+
+test('bandeira: o time desenha junto, o outro só vê na escalação, e ela vai pro campo', async ({ context }) => {
+  test.setTimeout(150_000);
+  const [ana, beto, codigo] = await salaFutebol(context), caio = await entrar(context, 3, 'Caio', codigo), todos = [ana, beto, caio];
+  await ana.locator('#onStart').click();
+  for (const p of todos) await p.locator('#onFutPronto').click();
+  for (const p of todos) await passo(p, 'bandeira');
+  await expect(ana.locator('#onFutDesenhar h3')).toHaveText('Desenhem a bandeira do Vermelho');
+  await expect(beto.locator('#onFutDesenhar h3')).toHaveText('Desenhe a bandeira do Azul');
+  // a Ana desenha de um lado e o Caio do outro, no mesmo quadro; o Beto, sozinho, no dele
+  const esq: Regiao = [0, 0.17, 0.5, 0.83], dir: Regiao = [0.5, 0.17, 1, 0.83];
+  await rabiscar(ana, '#onFutQuadro0', { cx: 0.25, r: 0.14 });
+  await rabiscar(caio, '#onFutQuadro0', { cx: 0.75, r: 0.14 });
+  for (const p of [ana, caio]) for (const r of [esq, dir]) await expect.poll(() => tinta(p, '#onFutQuadro0', r)).toBeGreaterThan(60);
+  await tracar(beto, '#onFutQuadro1', [0.1, 0.5], [0.9, 0.5]);
+  await expect(beto.locator('#onFutQuadro0')).toHaveCount(0);
+  await expect(beto.locator('#onFutDesenhar .fut-bandeira')).toHaveCount(0);
+  // quem recarrega volta com o desenho do time
+  await caio.reload();
+  for (const r of [esq, dir]) await expect.poll(() => tinta(caio, '#onFutQuadro0', r), { timeout: 20_000 }).toBeGreaterThan(60);
+  await ana.locator('#onFutBandeiraPronta').click();
+  await expect(beto.locator('#onFutBandeiraFaltam')).toContainText('1 de 3 prontos. Falta: Beto, Caio.');
+  await ana.locator('#onFutBandeiraSeguir').click();
+  const imagens = (p: Page) => p.locator('.fut-bandeira').evaluateAll(l => l.map(x => (x as HTMLImageElement).src));
+  for (const p of todos) { await passo(p, 'escala'); await expect(p.locator('.fut-bandeira')).toHaveCount(2); }
+  const vistas = await imagens(ana);
+  expect(vistas[0]).toMatch(/^data:image\/webp;base64,/);
+  expect(vistas[0]).not.toBe(vistas[1]);
+  for (const p of [beto, caio]) expect(await imagens(p)).toEqual(vistas);
+  await ana.locator('#onFutJogar').click();
+  await desenhou(beto);
+  // na próxima, o desenho continua lá pra quem quiser mexer
+  await ana.locator('#onFutEncerrar').click();
+  await ana.locator('#onFutDeNovo').click();
+  await ana.locator('#onFutSeguir').click();
+  for (const r of [esq, dir]) await expect.poll(() => tinta(ana, '#onFutQuadro0', r)).toBeGreaterThan(60);
+  // desligada pelo host, a etapa some
+  await ana.locator('#onLobbyBtn').click();
+  await ana.locator('#onFutBandeira').uncheck();
+  await ana.locator('#onStart').click();
+  await ana.locator('#onFutSeguir').click();
+  await passo(beto, 'escala');
+  await expect(beto.locator('.fut-bandeira')).toHaveCount(0);
 });

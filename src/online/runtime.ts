@@ -17,7 +17,7 @@ import { grupoDe } from '../adivinha/grupos';
 import { DES_GRACA_MS } from './desenho';
 import { guardarArtes, guardarMontado, isDataImg, limparArtes } from './artes';
 import { avLetrasAbertas, avPodeDesenhar, canalAoVivo } from './aovivo';
-import { canalPartes, ptFiltrarOps, ptMostraTracos, ptPodeDesenhar } from './partes';
+import { canalPartes, ptFiltrarOps, ptMostraTracos, ptPodeDesenhar, soMinhasOps } from './partes';
 import { TEL_GRACA_MS, telChaveDoEnvio, telImagensPara } from './telefone';
 import { PT_GRACA_MS } from './partes';
 import { QuadroGuardado, emLotes, type OpQuadro } from './ops';
@@ -31,7 +31,8 @@ import { corSettings, corVenceu } from './corrida';
 import { pilSettings, pilVenceu } from './pilotos';
 import { empDePe, empSettings, empVenceu } from './empurra';
 import { MesaEmpurra, PrevisaoDaSala, type FonteEmpurra } from './empurra-mesa';
-import { futSettings } from './futebol';
+import { futCanais, futPodeDesenhar, futSettings } from './futebol';
+import { AREA_BANDEIRA, canalBandeira } from '../futebol/bandeira';
 import { MesaFutebol, RecepcaoFutebol, type FonteFutebol } from './futebol-mesa';
 import type { ResumoFut } from '../futebol/jogo';
 import type { Time } from '../futebol/tipos';
@@ -257,12 +258,12 @@ function jogoAtual() {
 function salaAtual(): RoomState | null {
   return room ? { ...room, game: jogoAtual() ?? null } : null;
 }
-/** Quem recebe os traços deste canal agora: todos (menos quem mandou), ou ninguém (Monstro escondido até revelar). */
-function tracosVisiveis(_canal: string): boolean {
+/** Os traços deste canal vão agora pra esta pessoa? Ao vivo: pra todos; Monstro escondido: pra ninguém até revelar; bandeira do Futebol: só pra quem é do time. */
+function tracosVisiveis(canal: string, pid: string): boolean {
   const g = jogoAtual();
   if (g?.mode === 'aovivo') return true;
   if (g?.mode === 'partes') return ptMostraTracos(g);
-  return false;
+  return !!room && g?.mode === 'futebol' && futCanais(room, g, pid).includes(canal);
 }
 /**
  * Traços de um jogador (ou do host): só se ele pode desenhar nesse canal agora (ou acabou de ser revelado: o traço
@@ -275,16 +276,16 @@ function receberOps(pid: string, canal: string, ops: OpQuadro[], tudo = false) {
   if (!room || !sala) return;
   const revelou = revelacoes.get(canal);
   const atrasado = revelou !== undefined && Date.now() - revelou <= TRACO_ATRASADO_MS;
-  if (!avPodeDesenhar(sala, pid, canal, atrasado) && !ptPodeDesenhar(sala, pid, canal, atrasado)) return;
+  if (!avPodeDesenhar(sala, pid, canal, atrasado) && !ptPodeDesenhar(sala, pid, canal, atrasado) && !futPodeDesenhar(sala, pid, canal, atrasado)) return;
   const g = jogoAtual();
-  const validas = g?.mode === 'partes' ? ptFiltrarOps(g, pid, ops) : ops;
+  const validas = g?.mode === 'partes' ? ptFiltrarOps(g, pid, ops) : g?.mode === 'futebol' ? soMinhasOps(AREA_BANDEIRA, pid, ops) : ops;
   const quadro = quadroHost(canal);
   const repassar = tudo ? quadro.substituir(`${pid}:`, validas) : quadro.aplicar(validas);
   if (!repassar.length) return;
-  const visivel = tracosVisiveis(canal);
   // o host desenha no próprio quadro: o que é dele já está lá
-  if (visivel && pid !== room.hostId) receberTracos(canal, repassar);
-  for (const [id, link] of links) if (id === pid ? tudo : visivel) mandarOps(link, canal, repassar);
+  if (pid !== room.hostId && tracosVisiveis(canal, room.hostId)) receberTracos(canal, repassar);
+  for (const [id, link] of links) if (id === pid ? tudo : tracosVisiveis(canal, id)) mandarOps(link, canal, repassar);
+  if (g?.mode === 'futebol') { panosVelhos.add(canal); pintarPanos(); }
 }
 /** Monstro sem "ao vivo": na revelação, todos recebem o quadro inteiro, uma vez. */
 function revelarTracos() {
@@ -313,7 +314,7 @@ function mandarQuadrosPraQuemEntra(link: Link, pid: string) {
   // no fim do Ao vivo ou do Monstro não tem quadro na tela
   if (q && (jg?.mode === 'aovivo' || jg?.mode === 'partes') && jg.passo !== 'fim') {
     const quadro = tracosHost.get(q.canal);
-    if (tracosVisiveis(q.canal) || tracosRevelados.has(q.canal)) mandarTudo(link, q.canal, quadro?.lista() ?? [{ t: 'limpar' }]);
+    if (tracosVisiveis(q.canal, pid) || tracosRevelados.has(q.canal)) mandarTudo(link, q.canal, quadro?.lista() ?? [{ t: 'limpar' }]);
     else {
       const meus = quadro?.lista(`${pid}:`) ?? [];
       if (meus.length > 1) mandarTudo(link, q.canal, meus);
@@ -566,8 +567,68 @@ function acompanharFut() {
   else { pararFut?.(); pararFut = null; lanceMandado = 0; }
 }
 
+// ---------- Futebol: a bandeira que cada time desenha ----------
+/** a imagem de cada bandeira, pelo canal do quadro dela; `panosVersao` muda quando uma delas muda */
+const panosHost = new Map<string, string>();
+let panosVersao = 0, panosDe = -1;
+/** quadros que mudaram depois da última imagem */
+const panosVelhos = new Set<string>();
+let panosTimer: ReturnType<typeof setTimeout> | null = null;
+/** o que cada aparelho já recebeu: os quadros abertos pra ele e a versão das imagens */
+const bandeirasMandadas = new Map<string, { quadros: string; panos: number }>();
+function esquecerBandeiras() {
+  for (const t of [0, 1] as const) { const c = canalBandeira(panosDe, t); tracosHost.delete(c); revelacoes.delete(c); esquecerTracos(c); }
+  panosHost.clear(); panosVelhos.clear(); bandeirasMandadas.clear();
+  if (panosTimer) clearTimeout(panosTimer);
+  panosTimer = null; panosVersao = 0; panosDe = -1;
+}
+/** Com o desenho fechado, os quadros viram imagem neste aparelho, e ela vai pra todos. */
+function pintarPanos() {
+  const g = room?.game;
+  if (panosTimer || !panosVelhos.size || g?.mode !== 'futebol' || g.passo === 'times' || g.passo === 'bandeira') return;
+  panosTimer = setTimeout(() => {
+    const canais = [...panosVelhos], de = panosDe;
+    panosVelhos.clear();
+    void (async () => {
+      const { retratar } = await import('../components/desenho/motor');
+      for (const c of canais) {
+        const img = await retratar(tracosHost.get(c)?.lista() ?? [], AREA_BANDEIRA, 384);
+        if (panosDe !== de) return;
+        panosHost.set(c, isDataImg(img) ? img : '');
+      }
+      panosVersao++;
+      mandarBandeiras();
+    })().catch(() => undefined).finally(() => { if (panosDe === de) { panosTimer = null; pintarPanos(); } });
+  }, 200);
+}
+/** Cada um recebe o quadro do time quando o desenho abre e, com ele fechado, as duas bandeiras. */
+function mandarBandeiras() {
+  const g = room?.game;
+  if (!room || g?.mode !== 'futebol') { if (panosDe >= 0) esquecerBandeiras(); return; }
+  if (panosDe !== g.jogo) { if (panosDe >= 0) esquecerBandeiras(); panosDe = g.jogo; }
+  const canais = ([0, 1] as const).map(t => canalBandeira(g.jogo, t)), fechado = g.passo !== 'times' && g.passo !== 'bandeira';
+  for (const c of canais) {
+    if (!fechado) revelacoes.delete(c);
+    else if (!revelacoes.has(c)) revelacoes.set(c, Date.now());
+  }
+  for (const p of room.players) {
+    const link = links.get(p.id), host = p.id === room.hostId;
+    if (!link && !host) { bandeirasMandadas.delete(p.id); continue; }
+    const foi = bandeirasMandadas.get(p.id) ?? { quadros: '', panos: 0 }, abertos = futCanais(room, g, p.id);
+    if (foi.quadros !== abertos.join()) for (const c of abertos) {
+      const ops = tracosHost.get(c)?.lista() ?? [{ t: 'limpar' as const }];
+      if (link) mandarTudo(link, c, ops); else receberTracos(c, ops, true);
+    }
+    const novos = fechado && foi.panos !== panosVersao;
+    if (novos) canais.forEach((c, t) => { const img = panosHost.get(c) ?? ''; if (link) send(link, { t: 'futPano', jogo: g.jogo, time: t as Time, img }); else guardarMontado(c, img); });
+    bandeirasMandadas.set(p.id, { quadros: abertos.join(), panos: novos ? panosVersao : foi.panos });
+  }
+  pintarPanos();
+}
+
 function broadcast() {
   if (!room) return;
+  mandarBandeiras();
   acompanharEmp();
   acompanharFut();
   marcarRevelacao();
@@ -652,6 +713,8 @@ function acceptLink(link: Link) {
       camMandadas.delete(pid);
       frkMandadas.delete(pid);
       tunMandadas.delete(pid);
+      // Futebol: o quadro da bandeira do time dele, ou as bandeiras prontas
+      bandeirasMandadas.delete(pid);
       dispatch({ type: 'join', id: pid, name });
       return;
     }
@@ -699,6 +762,7 @@ function acceptLink(link: Link) {
     else if (msg.t === 'futBase') dispatch({ type: 'futBase', id: pid, jogo: msg.jogo, time: msg.time, base: msg.base });
     else if (msg.t === 'futEscolher') dispatch({ type: 'futEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome, on: msg.on });
     else if (msg.t === 'futPronto') dispatch({ type: 'futPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
+    else if (msg.t === 'futBandeira') dispatch({ type: 'futBandeira', id: pid, jogo: msg.jogo, partida: msg.partida, pronto: msg.pronto });
     else if (msg.t === 'futTrocar') dispatch({ type: 'futTrocar', id: pid, jogo: msg.jogo, time: msg.time, a: msg.a, b: msg.b });
     else if (msg.t === 'corEscolher') dispatch({ type: 'corEscolher', id: pid, jogo: msg.jogo, fr: msg.fr, nome: msg.nome, on: msg.on });
     else if (msg.t === 'corPronto') dispatch({ type: 'corPronto', id: pid, jogo: msg.jogo, pronto: msg.pronto });
@@ -787,6 +851,7 @@ export async function hostRoom(name: string) {
 }
 
 function limparDesenhosAoVivo() {
+  esquecerBandeiras();
   tracosHost.clear(); tracosRevelados.clear(); revelacoes.clear(); montadosHost.clear(); imagensTel.clear(); telMandadas.clear();
   dicaMandada = '';
   limparTracos(); limparArtes();
@@ -907,6 +972,7 @@ async function connect(code: string): Promise<void> {
       case 'montado': guardarMontado(msg.chave, msg.data); break;
       case 'pilPosicoes': if (online.view) receberPosicoes(chaveCorrida(msg.jogo, msg.corrida), msg.lista, online.view.me); break;
       case 'empFoto': previsao.receber(msg.jogo, msg.rodada, { k: msg.k, fim: msg.fim, b: msg.b }, performance.now()); break;
+      case 'futPano': guardarMontado(canalBandeira(msg.jogo, msg.time), msg.img); break;
       case 'futQuadro': recepcaoFut.receber(msg.jogo, msg.partida, msg.q, performance.now()); break;
       case 'state':
         preverEmp(msg.view);
@@ -1231,6 +1297,11 @@ export const player = {
   futPronto: (jogo: number, pronto: boolean) => {
     if (online.stage === 'host' && room) dispatch({ type: 'futPronto', id: room.hostId, jogo, pronto });
     else clientSend({ t: 'futPronto', jogo, pronto });
+  },
+  /** Futebol: terminei a minha parte da bandeira (ou voltei a desenhar) */
+  futBandeira: (jogo: number, partida: number, pronto: boolean) => {
+    if (online.stage === 'host' && room) dispatch({ type: 'futBandeira', id: room.hostId, jogo, partida, pronto });
+    else clientSend({ t: 'futBandeira', jogo, partida, pronto });
   },
   /** Futebol: troca dois do meu time de posição */
   futTrocar: (jogo: number, time: Time, a: number, b: number) => {

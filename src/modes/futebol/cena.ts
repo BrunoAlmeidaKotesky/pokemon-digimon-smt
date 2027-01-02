@@ -2,12 +2,14 @@
 // regra nenhuma: recebe um QuadroFut pronto e desenha. Medidas em passos (src/futebol/tipos.ts).
 import { ALTURA, CORES_TIME, type Campo, type Escalado, type JogadorQ, type Lance, type QuadroFut, type TipoLance } from '../../futebol/tipos';
 import { Camera } from './camera';
-import { Cenario } from './cenario';
+import { Cenario, TORCEDORES } from './cenario';
 import { Destaque } from './destaque';
 import { Festa } from './festa';
-import { inicial, miolo, nivelPara, prepararFigura, tela, type Figura } from './figuras';
+import { espectador, inicial, miolo, nivelPara, prepararFigura, tela, type Figura, type Niveis } from './figuras';
 import { corPessoa, FONTE, Hud, medida, noLance, reservas, type Medida } from './hud';
 import { Chao, deitar, Folego, LUZES } from './luz';
+import { carregarPano } from './pano';
+import type { Bandeiras } from '../../futebol/bandeira';
 
 export interface ConfigCena {
   campo: Campo;
@@ -66,6 +68,9 @@ export class CenaFutebol {
   private readonly graos: Grao[] = [];
   private readonly falas: Fala[] = [];
   private readonly aneis: Anel[] = [];
+  private readonly plateia: Niveis[] = [];
+  /** as figuras de quem joga já chegaram */
+  private readonly prontos: Promise<unknown>;
   private readonly gramado: Chao;
   private readonly festa: Festa;
   private readonly destaque = new Destaque();
@@ -90,19 +95,47 @@ export class CenaFutebol {
     this.gramado = new Chao(c.campo, c.semente);
     this.festa = new Festa(c.campo, c.semente);
     this.n0 = c.times[0].length;
+    const chegando: Promise<unknown>[] = [];
     this.corpos = c.times.flatMap((t, k) => t.map((e, i) => {
       const corpo: Corpo = { ...this.medidas(inicial(e.nome, k ? '#2b5fb8' : '#b8392f')), passo: i * 1.7 + k, antes: 'livre' };
-      void prepararFigura(e.img).then(f => { if (f && this.vivo) Object.assign(corpo, this.medidas(f)); }).catch(() => undefined);
+      chegando.push(prepararFigura(e.img, CORES_TIME[k]!).then(f => { if (f && this.vivo) Object.assign(corpo, this.medidas(f)); }).catch(() => undefined));
       return corpo;
     }));
-    void prepararFigura(c.bola.img).then(f => { if (this.vivo) this.recheio = miolo(f ?? inicial(c.bola.nome, '#c2571a')); }).catch(() => undefined);
+    this.prontos = Promise.all(chegando);
+    void prepararFigura(c.bola.img, '#fff').then(f => { if (this.vivo) this.recheio = miolo(f ?? inicial(c.bola.nome, '#c2571a')); }).catch(() => undefined);
     this.redimensionar();
   }
   private medidas(fig: Figura) {
-    let h = ALTURA, w = (h * fig.largura) / fig.altura;
-    const max = fig.placa ? 2.6 : 4;
+    // a sobra do contorno não conta como altura do personagem
+    let h = ALTURA * 1.12, w = (h * fig.largura) / fig.altura;
+    const max = fig.placa ? 2.8 : 4.3;
     if (w > max) { h *= max / w; w = max; }
     return { fig, w, h };
+  }
+
+  /** Personagens pra arquibancada, poucos por vez e depois de quem joga: a partida não espera por eles. */
+  async torcida(urls: readonly string[]) {
+    await this.prontos;
+    const fila = [...urls], chegou: Niveis[] = [];
+    const buscar = async () => {
+      for (let u = fila.shift(); u && this.vivo && chegou.length < TORCEDORES; u = fila.shift()) {
+        const c = await espectador(u).catch(() => null);
+        if (c) chegou.push(c);
+      }
+    };
+    await Promise.all([buscar(), buscar(), buscar(), buscar()]);
+    if (!this.vivo) return;
+    // entram todos de uma vez: trocar a arquibancada aos poucos ficaria piscando
+    this.plateia.push(...chegou.slice(0, TORCEDORES));
+    this.cenario?.vestir(this.cam);
+  }
+  /** As bandeiras que os times desenharam; podem chegar (ou mudar) com a partida andando. */
+  bandeiras(urls: Bandeiras) {
+    for (const t of [0, 1] as const) void carregarPano(urls[t], 384).then(async p => {
+      // na torcida ela aparece pequena: reduzida antes, não serrilha
+      const longe = p && await carregarPano(urls[t], 96);
+      if (this.vivo) { this.destaque.panos[t] = p; this.festa.panos[t] = longe; }
+    });
   }
 
   /** Acerta a resolução ao tamanho do elemento na página. */
@@ -117,7 +150,7 @@ export class CenaFutebol {
     this.m = medida(w, h, dpr, toque);
     const r = reservas(this.m);
     this.cam.medir(this.canvas.width, this.canvas.height, r.topo * dpr, r.baixo * dpr, r.lados * dpr);
-    this.cenario = new Cenario(this.c.campo, this.cam, dpr, this.c.semente, this.c.placas);
+    this.cenario = new Cenario(this.c.campo, this.cam, dpr, this.c.semente, this.c.placas, this.plateia);
     this.gramado.medir(this.cam);
     this.etiquetas.clear();
     this.bolha = this.pintarBolha();
@@ -281,7 +314,7 @@ export class CenaFutebol {
         if (p.x < -7 * k || p.x > cam.W + 7 * k) return;
         const o = this.pose(j, i), w = c.w * k, h = c.h * k, deitado = Math.abs(Math.sin(o.rot)) * (Math.abs(o.rot) > 0.9 ? 1 : 0);
         g.setTransform(...deitar(cam, j.x, j.y, luz, c.h));
-        g.translate(o.dx * k, -(o.z + j.z) * k - (h * 0.5 - deitado * (h * 0.5 - Math.min(w, h) * 0.42)));
+        g.translate(o.dx * k, 0.12 * k - (o.z + j.z) * k - (h * 0.5 - deitado * (h * 0.5 - Math.min(w, h) * 0.42)));
         g.rotate(o.rot); g.scale(o.sx, o.sy);
         g.drawImage(c.fig.sombra, -w / 2, -h / 2, w, h);
       });
@@ -380,7 +413,7 @@ export class CenaFutebol {
     const deitado = Math.abs(Math.sin(o.rot)) * (Math.abs(o.rot) > 0.9 ? 1 : 0), eixo = h * 0.5 - deitado * (h * 0.5 - Math.min(w, h) * 0.42);
     const carimbo = (x: number, y: number) => {
       const co = Math.cos(o.rot), si = Math.sin(o.rot);
-      g.setTransform(co * o.sx, si * o.sx, -si * o.sy, co * o.sy, x + o.dx * k, y + 0.14 * k - (o.z + j.z) * k - eixo);
+      g.setTransform(co * o.sx, si * o.sx, -si * o.sy, co * o.sy, x + o.dx * k, y + 0.32 * k - (o.z + j.z) * k - eixo);
       g.drawImage(im, -w / 2, -h / 2, w, h);
     };
     if (o.fantasma && !this.calmo) for (let f = o.fantasma; f > 0; f--) { g.globalAlpha = 0.34 / f; const a = cam.p(j.x - j.vx * 0.055 * f, j.y - j.vy * 0.055 * f); carimbo(a.x, a.y); }

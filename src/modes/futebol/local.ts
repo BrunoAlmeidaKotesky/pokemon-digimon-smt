@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { catalogosProntos } from '../../filtros/catalogos';
 import type { Filtros } from '../../filtros/facetas';
 import { listaComFiltro } from '../../filtros/listas';
+import { AREA_BANDEIRA } from '../../futebol/bandeira';
 import { campoPara } from '../../futebol/campo';
 import { montarTimes, SORTEIO, type Base } from '../../futebol/elenco';
 import { comAtributos, criarPartida, FIM_NA_TELA, porTimeCom, resumir, validarRegras, type Elenco, type RegrasFut, type ResumoFut } from '../../futebol/jogo';
@@ -11,6 +12,8 @@ import type { Partida } from '../../futebol/partida';
 import { misturar } from '../../futebol/quadro';
 import { timePronto } from '../../futebol/times';
 import { PARADO, PASSOS_S, POR_TIME, type Campo, type Comando, type QuadroFut, type Time } from '../../futebol/tipos';
+import { isDataImg } from '../../online/artes';
+import { lerOp, type OpQuadro } from '../../online/ops';
 import { MAX_NAME } from '../../online/room';
 import { app } from '../../state/app';
 import type { Entry } from '../../types';
@@ -53,8 +56,18 @@ export interface JogoFut {
   /** quem vai dentro da bola */
   bola: Entry | null;
 }
+/** A bandeira de um time: a imagem e os traços, pra continuar desenhando depois. */
+export interface BandeiraLocal { img: string; ops: OpQuadro[] }
+const CHAVE_BANDEIRAS = 'pdx-futebol-bandeiras', LISA: BandeiraLocal = { img: '', ops: [] };
+export function validarBandeiras(x: unknown): [BandeiraLocal, BandeiraLocal] {
+  const uma = (b: Partial<BandeiraLocal> | null | undefined): BandeiraLocal => (isDataImg(b?.img) ? { img: b.img, ops: (Array.isArray(b.ops) ? b.ops : []).flatMap(o => lerOp(o) ?? []) } : LISA);
+  return Array.isArray(x) ? [uma(x[0]), uma(x[1])] : [LISA, LISA];
+}
+function lerBandeiras() { try { return validarBandeiras(JSON.parse(localStorage.getItem(CHAVE_BANDEIRAS) ?? 'null')); } catch { return validarBandeiras(null); } }
+
 export const fut = {
   cfg: ler(),
+  bandeiras: lerBandeiras(),
   passo: 'config' as 'config' | 'escala' | 'jogo' | 'fim',
   jogo: null as JogoFut | null,
   fim: null as ResumoFut | null,
@@ -77,6 +90,17 @@ export function mudarLado(t: Time, p: Partial<LadoFut>) {
   const l: [LadoFut, LadoFut] = [...fut.cfg.lados];
   l[t] = { ...l[t], ...p };
   mudarFut({ lados: l });
+}
+/** Guarda o que foi desenhado (sem traço nenhum, o time volta pra bandeira lisa). */
+export async function guardarBandeira(t: Time, ops: OpQuadro[]): Promise<void> {
+  const { retratar } = await import('../../components/desenho/motor');
+  const img = ops.length ? await retratar(ops, AREA_BANDEIRA, 384) : '', b: BandeiraLocal = isDataImg(img) ? { img, ops } : LISA;
+  fut.bandeiras = t ? [fut.bandeiras[0], b] : [b, fut.bandeiras[1]];
+  // desenho grande demais pro armazenamento: fica só a imagem
+  for (const l of [fut.bandeiras, fut.bandeiras.map(x => ({ img: x.img, ops: [] }))]) {
+    try { localStorage.setItem(CHAVE_BANDEIRAS, JSON.stringify(l)); break; } catch { /* tenta a menor */ }
+  }
+  emitir();
 }
 /** O nome de cada pessoa na tela. */
 export const nomePessoa = (c: CfgFut, i: number) => c.pessoas[i]?.nome.trim() || (c.pessoas.length === 1 ? 'Você' : `Jogador ${i + 1}`);

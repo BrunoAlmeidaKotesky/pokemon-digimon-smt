@@ -1,6 +1,7 @@
 // Aba Futebol: a partida neste aparelho, sem criar sala. As regras têm os testes delas (src/futebol); aqui, a tela.
 import { test, expect, type Page } from '@playwright/test';
 import { mockApis, seedRandom } from './helpers';
+import { rabiscar, tinta } from './online-quadro';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -63,6 +64,35 @@ test('time pronto e personagem escolhido aparecem na escalação, e a escolha fi
   await page.locator('#futEscalar').click();
   await expect(page.locator('.fut-time[data-time="0"] .nm b').first()).toHaveText(nome);
   await expect(page.locator('.fut-time[data-time="1"] .nm b')).toContainText(['Jack Frost']);
+});
+
+test('bandeira do time: desenha na escalação, fica guardada, dá pra mexer de novo e tirar', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#futEscalar').click();
+  const bandeiras = page.locator('.fut-bandeira');
+  await expect(bandeiras).toHaveCount(0);
+  await page.locator('#futDesenhar1').click();
+  await expect(page.locator('#futBandeira h3')).toHaveText('Bandeira do Azul');
+  await expect(page.locator('#futJogar')).toBeDisabled();
+  await rabiscar(page, '#futBandeiraQuadro');
+  await page.locator('#futBandeiraPronta').click();
+  await expect(page.locator('.fut-time[data-time="1"] .fut-bandeira')).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  await expect(bandeiras).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('#status')).not.toContainText('carregando', { timeout: 15000 });
+  await page.locator('#futEscalar').click();
+  await expect(bandeiras).toHaveCount(1);
+  // os traços voltam pro quadro
+  await page.locator('#futDesenhar1').click();
+  await expect.poll(() => tinta(page, '#futBandeiraQuadro')).toBeGreaterThan(60);
+  await page.locator('#futBandeiraDesistir').click();
+  await page.locator('#futJogar').click();
+  await expect.poll(() => cores(page)).toBeGreaterThan(12);
+  await page.keyboard.press('KeyP');
+  await page.locator('#futSair').click();
+  await page.locator('#futEscalar').click();
+  await page.locator('#futLisa1').click();
+  await expect(bandeiras).toHaveCount(0);
 });
 
 test('placas do campo: escreve, tira, põe, guarda e volta ao padrão', async ({ page }) => {

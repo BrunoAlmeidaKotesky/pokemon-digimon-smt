@@ -474,6 +474,21 @@ export class Motor {
 
   // ---------- API do handle ----------
 
+  /** A imagem de um pedaço da folha (webp, ou png onde não há), com `largura` pixels, depois de tudo o que foi aplicado; '' se está em branco. */
+  async retrato(area: AreaQuadro, largura: number): Promise<string> {
+    await this.fila;
+    if (this.destruido || this.vazio()) return '';
+    const mult = largura / (area.w * LADO), folha = this.renderizarFolha(mult), tela = document.createElement('canvas');
+    tela.width = largura;
+    tela.height = Math.round(area.h * LADO * mult);
+    const ctx = tela.getContext('2d');
+    if (!ctx) return '';
+    ctx.fillStyle = PAPEL;
+    ctx.fillRect(0, 0, tela.width, tela.height);
+    ctx.drawImage(folha, -area.x * LADO * mult, -area.y * LADO * mult);
+    return tela.toDataURL('image/webp', 0.86);
+  }
+
   exportar(): string {
     this.finalizarTudo();
     return exportarImagem(this.renderizarFolha(1), this.canvas.transparente);
@@ -1821,5 +1836,19 @@ export class Motor {
     if (chave === this.ultimoEstado) return;
     this.ultimoEstado = chave;
     this.op.aoEstado(e);
+  }
+}
+
+/** Desenha as operações de um quadro fora da tela e devolve a imagem de um pedaço da folha ('' = em branco). */
+export async function retratar(ops: OpQuadro[], area: AreaQuadro, largura: number): Promise<string> {
+  const nada = () => undefined;
+  const m = new Motor(document.createElement('div'), LADO, {
+    autor: 'retrato', area: null, divisoes: [], somenteVer: true, aoMudar: nada, aoOperar: nada, aoEstado: nada, aoPegarCor: nada, aoFerramenta: nada, aoFalharFundo: nada, aoAvisar: nada,
+  });
+  try {
+    m.aplicar(ops);
+    return await m.retrato(area, largura);
+  } finally {
+    m.destruir();
   }
 }

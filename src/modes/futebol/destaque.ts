@@ -3,6 +3,7 @@
 import { CORES_TIME, type Time } from '../../futebol/tipos';
 import { nivelPara, type Figura } from './figuras';
 import { FONTE, reservas, type Medida } from './hud';
+import { ondular } from './pano';
 
 const ESPERA = 0.5, DURA = 2.3, ENTRA = 0.28, SAI = 0.22;
 /** 0 a 1, passando um pouco do ponto e voltando */
@@ -16,6 +17,8 @@ export function presenca(t: number): number {
 export class Destaque {
   private cena: { fig: () => Figura; nome: string; sub: string; time: Time; t: number } | null = null;
   private readonly riscos = Array.from({ length: 18 }, (_, i) => ({ y: ((i * 0.381966) % 1), v: 0.9 + ((i * 0.27) % 1) * 1.1, l: 0.12 + ((i * 0.53) % 1) * 0.25, g: 1 + (i % 3) }));
+  /** a bandeira que cada time desenhou */
+  panos: [HTMLCanvasElement | null, HTMLCanvasElement | null] = [null, null];
   mostrar(fig: () => Figura, nome: string, sub: string, time: Time) { this.cena = { fig, nome, sub, time, t: 0 }; }
   esconder() { this.cena = null; }
 
@@ -48,12 +51,22 @@ export class Destaque {
       g.globalAlpha = 1;
     }
     g.restore();
+    // a bandeira do time tremula na ponta da faixa (em pé, pendurada embaixo dela, que falta largura)
+    const pano = this.panos[c.time];
+    if (pano) {
+      const pw = m.emPe ? Math.min(w * 0.5, h * 1.5) : Math.min(w * 0.25, h * 1.6), ph = (pw * 2) / 3;
+      const px = m.emPe ? (lado > 0 ? w * 0.95 - pw : w * 0.05) : lado > 0 ? w * 0.975 - pw : w * 0.025, py = m.emPe ? y + h * 0.43 : y - ph * 0.62;
+      g.strokeStyle = '#0f1420'; g.lineCap = 'round'; g.lineWidth = 9 * S;
+      const mastro = () => { g.beginPath(); g.moveTo(px, py - 8 * S); g.lineTo(px, py + ph * (m.emPe ? 1.15 : 1.35)); g.stroke(); };
+      mastro(); g.strokeStyle = '#f3e3b8'; g.lineWidth = 5 * S; mastro();
+      ondular(g, pano, px + 2 * S, py, pw, ph, calmo ? 1 : c.t * 7, calmo ? 0.04 : 0.1, 30);
+    }
     // o personagem passa da faixa pra cima, e anda um pouco mais que ela
     const fig = c.fig(), fh = Math.min(h * 1.75, ((m.emPe ? 0.44 : 0.3) * w * fig.altura) / fig.largura), fw = (fh * fig.largura) / fig.altura;
     const anda = calmo ? 0 : (c.t - ESPERA) * 9 * S * lado, fx = (lado > 0 ? w * (m.emPe ? 0.25 : 0.22) : w * (m.emPe ? 0.75 : 0.78)) + anda;
     g.drawImage(nivelPara(fig, fh), fx - fw / 2, y + h * 0.5 - fh - torto * 0.1, fw, fh);
     // nome do outro lado
-    const tx = lado > 0 ? w * (m.emPe ? 0.49 : 0.37) : w * (m.emPe ? 0.51 : 0.63), max = w * (m.emPe ? 0.48 : 0.56);
+    const tx = lado > 0 ? w * (m.emPe ? 0.49 : 0.37) : w * (m.emPe ? 0.51 : 0.63), max = w * (m.emPe ? 0.48 : pano ? 0.34 : 0.56);
     g.textAlign = lado > 0 ? 'left' : 'right'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const escrever = (s: string, yy: number, t: number, cheio: string) => { g.font = `700 ${t}px ${FONTE}`; g.lineWidth = t * 0.16; g.strokeStyle = '#0f1420'; g.strokeText(s, tx + anda * 0.4, yy, max); g.fillStyle = cheio; g.fillText(s, tx + anda * 0.4, yy, max); };
     escrever(c.nome, y - (c.sub ? h * 0.1 : 0), h * (m.emPe ? 0.27 : 0.36), '#ffffff');

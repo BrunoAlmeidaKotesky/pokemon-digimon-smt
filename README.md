@@ -432,7 +432,7 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 
 ### Futebol
 
-- Aba **Futebol** (link direto `?aba=futebol`): 1 ou 2 pessoas neste aparelho, sem sala. Aba Online, modo Futebol: cada
+- Aba **Futebol** (link direto `?aba=futebol`): de 1 a 4 pessoas neste aparelho, sem sala. Aba Online, modo Futebol: cada
   pessoa no seu aparelho, até 10 de cada lado. Visão de cima com câmera inclinada, desenhada em 2D (canvas).
 - **Times:** de 2 a 11 por lado, contando o goleiro, que é do computador. O campo, a câmera e o cenário crescem com o
   número de jogadores (quadra, arena, estádio; as medidas saem de `src/futebol/campo.ts`). Cada um entra num time, escolhe
@@ -441,6 +441,10 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   pra esse sorteio). Com 3 pessoas, uma joga sozinha.
 - **Placas em volta do campo:** quem cria a sala (ou joga sem sala) escreve as mensagens, de 1 a 12, com até 28
   caracteres cada (`src/futebol/placas.ts`). No estádio, as faixas da torcida usam as mesmas mensagens.
+- **Bandeira do time:** antes da partida, cada time desenha a sua, e quem é do mesmo time desenha junto, na mesma folha, ao
+  mesmo tempo. Ela balança na torcida e entra na comemoração do gol; time que não desenhou fica com a bandeira lisa. Na sala
+  é um passo entre os times e a escalação (o host pode desligar): os traços só vão pra quem é do time, e o host manda a
+  todos a imagem pronta (`futPano`). Sem sala, fica em `pdx-futebol-bandeiras`.
 - **Atributos** (velocidade, chute, passe, drible, defesa, força): sorteados a cada partida. A franquia só puxa a
   distribuição pra um lado (`TENDENCIAS`, em `atributos.ts`), sem dar pontos a mais.
 - **Jogo:** cada pessoa controla um jogador por vez e troca quando quer; os outros são do computador (três níveis). Passe,
@@ -459,8 +463,12 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
   a partida abre com o som ligado. `src/modes/futebol/som.ts` diz o que toca em cada lance (`receita`) e faz a torcida
   subir com a bola perto do gol. Som novo: arquivo na pasta, linha no `creditos.txt` e entrada no `BANCO` (um teste confere).
 - **Visual:** canvas 2D. `luz.ts` tem a direção da luz de cada cenário, as sombras, a grama e o `Folego`, que tira os
-  enfeites sozinho em aparelho lento; `festa.ts`, a torcida (bandeiras, flashes, fumaça e a ola); `destaque.ts`, a faixa com
+  enfeites sozinho em aparelho lento; `festa.ts`, a festa da torcida (bandeiras, flashes, fumaça e a ola); `destaque.ts`, a faixa com
   quem fez o gol. A imagem para por alguns centésimos de segundo na pancada (`CONGELA`, em `cena.ts`), mas a partida não.
+- **Arquibancada:** personagens sorteados das franquias que não estão em campo (`src/futebol/torcida.ts`). Só entra imagem que dá
+  pra recortar (`espectador`, em `figuras.ts`), mais escura que os jogadores; cada fileira é pintada uma vez só. Enquanto eles
+  não chegam, ou com a economia de dados ligada, fica a torcida comum.
+- **Contorno dos jogadores:** branco por dentro e a cor do time por fora, refeito em cada tamanho (`contornar`, em `figuras.ts`).
 - A bola é um Bakugan dentro de uma esfera transparente.
 - **Na sala,** a partida roda no aparelho do host (60 passos por segundo), fora do estado da sala: os outros mandam os
   comandos e recebem de 20 a 30 quadros por segundo, mostrados com um pequeno atraso. Quem cai é substituído pelo

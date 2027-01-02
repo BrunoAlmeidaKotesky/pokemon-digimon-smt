@@ -4,7 +4,9 @@ import type { QuadroFut } from '../../futebol/tipos';
 import { Camera } from './camera';
 import { presenca } from './destaque';
 import { ola } from './festa';
+import { validarBandeiras } from './local';
 import { deitar, Folego, LUZES } from './luz';
+import { onda } from './pano';
 
 const quadro = (x: number, y: number) => ({ fase: 'jogo', bola: { x, y, z: 0, vx: 0, vy: 0, vz: 0 } }) as unknown as QuadroFut;
 function camera(n = 5) {
@@ -45,6 +47,15 @@ describe('enfeites do futebol', () => {
   });
   it('quadro do gol: espera a bola entrar, aparece inteiro e sai antes da saída de bola', () => {
     expect([presenca(0), presenca(0.5), presenca(1.6), presenca(2.8), presenca(9)]).toEqual([0, 0, 1, 0, 0]);
+  });
+  it('pano: preso no mastro, solto na ponta', () => {
+    for (let t = 0; t < 7; t += 0.1) expect(Math.abs(onda(0, t))).toBe(0);
+    expect(Math.max(...Array.from({ length: 70 }, (_, i) => Math.abs(onda(1, i / 10))))).toBeGreaterThan(0.95);
+  });
+  it('bandeira guardada no aparelho: o que não presta vira a lisa', () => {
+    const img = 'data:image/webp;base64,AAAA', lisa = { img: '', ops: [] }, traco = { t: 'add', id: 'eu:1', obj: { type: 'TracoQuadro' } };
+    for (const x of [null, 3, {}, [{ img: 'https://x/y.png', ops: [traco] }]]) expect(validarBandeiras(x)).toEqual([lisa, lisa]);
+    expect(validarBandeiras([null, { img, ops: [traco, { t: 'add', id: 'eu:2', obj: { type: 'image', src: 'https://x/y.png' } }, 7] }])).toEqual([lisa, { img, ops: [traco] }]);
   });
   it('tranco: a câmera é jogada pro lado e volta sozinha, sem passar do limite', () => {
     const { c, cam, q } = camera(), x = cam.x;

@@ -1,5 +1,5 @@
 // Pedaços do futebol que a aba (sem sala) e a sala online dividem: regras, escolha do time, escalação e resumo do jogo.
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import './futebol.css';
 import type { Atributos, Escalado, Time } from '../../futebol/tipos';
 import { ATRIBUTOS, CORES_TIME, NOME_ATRIBUTO, NOME_TIME, POR_TIME } from '../../futebol/tipos';
@@ -9,8 +9,11 @@ import { SORTEIO, type Base } from '../../futebol/elenco';
 import { LIMITES_PLACAS } from '../../futebol/placas';
 import { IMPEDIMENTO_DE, MINUTOS, type Elenco, type RegrasFut, type ResumoFut } from '../../futebol/jogo';
 import { NIVEIS, type Nivel, type Partida } from '../../futebol/partida';
+import { sorteDe } from '../../futebol/sorte';
 import { TIMES_PRONTOS, timePronto } from '../../futebol/times';
-import { frColor, label } from '../../state/app';
+import { sortearTorcida } from '../../futebol/torcida';
+import { recolorivel } from '../../paleta/fonte';
+import { app, frColor, label } from '../../state/app';
 import type { Entry } from '../../types';
 import { Segmented, Stepper, Switch } from '../../components/Controls';
 import { Bola } from '../online/Bolinhas';
@@ -72,13 +75,14 @@ export function Notas({ at }: { at: Atributos }) {
 }
 
 /** A escalação de um time: tocar em dois troca os dois de lugar (o primeiro é o goleiro). */
-export function Escalacao({ time, elenco, imgs, aoTrocar, titulo }: { time: Time; elenco: readonly Elenco[]; imgs: readonly string[]; aoTrocar?: (a: number, b: number) => void; titulo?: string }) {
+export function Escalacao({ time, elenco, imgs, bandeira = '', aoTrocar, children }: { time: Time; elenco: readonly Elenco[]; imgs: readonly string[]; bandeira?: string; aoTrocar?: (a: number, b: number) => void; children?: ReactNode }) {
   const [sel, setSel] = useState<number | null>(null);
   const media = Math.round(elenco.reduce((s, x) => s + geral(x.at), 0) / (elenco.length || 1));
   const tocar = (i: number) => { if (sel === null) setSel(i); else { if (sel !== i) aoTrocar?.(sel, i); setSel(null); } };
   return (
     <section className="panel stack fut-time" style={corTime(time)} data-time={time} aria-label={`Time ${NOME_TIME[time]}`}>
-      <h3><i aria-hidden="true" />{titulo ?? NOME_TIME[time]} <small className="mute">média {media}</small></h3>
+      <h3>{bandeira ? <img className="fut-bandeira" src={bandeira} alt={`Bandeira do ${NOME_TIME[time]}`} /> : <i aria-hidden="true" />}{NOME_TIME[time]} <small className="mute">média {media}</small></h3>
+      {children}
       <ol className="fut-escala">
         {elenco.map((x, i) => {
           const dentro = <>
@@ -101,6 +105,13 @@ export function useEscalados(times: readonly [readonly Elenco[], readonly Elenco
     const um = (l: readonly Elenco[], de: number) => l.map((x, i): Escalado => ({ nome: x.e.name.replace(/ \((FF|Generation) [^)]*\)$/, ''), fr: x.e.fr, img: imgs[de + i] ?? '', at: x.at }));
     return [um(times[0], 0), um(times[1], times[0].length)];
   }, [times, imgs]);
+}
+/**
+ * Imagens pra arquibancada: mais do que cabe, que parte delas não serve (foto, cena). Franquia que não dá pra recortar
+ * fica de fora. Com economia de dados ligada, ninguém.
+ */
+export function useTorcida(todos: readonly Entry[], semente: number): string[] {
+  return useMemo(() => ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ? [] : sortearTorcida(Object.fromEntries(Object.entries(app.lists).filter(([fr]) => recolorivel(fr))), todos, 44, sorteDe(semente))), [todos, semente]);
 }
 export const todosDe = (times: readonly [readonly Elenco[], readonly Elenco[]], bola: Entry | null): Entry[] => [...times[0], ...times[1]].map(x => x.e).concat(bola ? [bola] : []);
 

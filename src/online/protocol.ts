@@ -168,6 +168,8 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
       case 'futEscolher':
         return isNat(x.jogo) && isStr(x.fr, MAX_ID) && isStr(x.nome, MAX_CHUTE) && x.nome && isBool(x.on)
           ? { t: 'futEscolher', jogo: x.jogo, fr: x.fr, nome: x.nome, on: x.on } : null;
+      case 'futBandeira':
+        return isNat(x.jogo) && isNat(x.partida) && isBool(x.pronto) ? { t: 'futBandeira', jogo: x.jogo, partida: x.partida, pronto: x.pronto } : null;
       case 'futTrocar':
         return isNat(x.jogo) && isTime(x.time) && isNat(x.a) && isNat(x.b) ? { t: 'futTrocar', jogo: x.jogo, time: x.time, a: x.a, b: x.b } : null;
       case 'futCmd':
@@ -266,7 +268,7 @@ function isCfg(c: unknown): boolean {
       (TAMANHOS_ARENA as readonly unknown[]).includes(c.empurra.tamanho) && (RITMOS as readonly unknown[]).includes(c.empurra.ritmo) &&
       (NIVEIS_BRIGA as readonly unknown[]).includes(c.empurra.nivel) && isText(c.empurra.ceu) && filtrosOk(c.empurra))) &&
     // host de versão anterior ao Futebol não manda `futebol`
-    (c.futebol === undefined || (isRec(c.futebol) && isArr(c.futebol.frs, isText) && regrasFutOk(c.futebol) && filtrosOk(c.futebol)));
+    (c.futebol === undefined || (isRec(c.futebol) && isArr(c.futebol.frs, isText) && regrasFutOk(c.futebol) && (c.futebol.bandeira === undefined || isBool(c.futebol.bandeira)) && filtrosOk(c.futebol)));
 }
 const TAMANHOS = ['curta', 'media', 'longa'], DIFICULDADES = ['facil', 'media', 'dificil'];
 /** o que os dois modos de bolinhas têm em comum na configuração */
@@ -588,7 +590,7 @@ function isGame(g: unknown): boolean {
     case 'futebol': {
       const elenco = (t: unknown) => isArr(t, x => isRec(x) && isEntry(x.e) && isRec(x.at) && Object.values(x.at).every(isNum)) && (t as unknown[]).length <= POR_TIME.max;
       const tam = (i: number) => (g.elencos as unknown[][])[i]!.length;
-      return isNat(g.versao) && isNat(g.jogo) && isRec(g.regras) && regrasFutOk(g.regras) && ['times', 'escala', 'jogar', 'fim'].includes(g.passo as string) && isNat(g.n) &&
+      return isNat(g.versao) && isNat(g.jogo) && isRec(g.regras) && regrasFutOk(g.regras) && ['times', 'bandeira', 'escala', 'jogar', 'fim'].includes(g.passo as string) && isNat(g.n) &&
         isRec(g.lados) && Object.values(g.lados).every(isTime) && isPar(g.bases, isText) && isNat(g.cota) && isArr(g.minhas, m => isRec(m) && isText(m.fr) && isText(m.nome)) &&
         isArr(g.doTime, p => isRec(p) && isText(p.id) && isArr(p.nomes, isText)) && isNat(g.outros) && isRecusa(g.recusa) && isArr(g.prontos, isText) && isNat(g.partida) &&
         isPar(g.elencos, elenco) && isEntryOrNull(g.bola) && isNat(g.semente) && isArr(g.jogadores, p => isRec(p) && isText(p.id) && isText(p.nome) && isTime(p.time)) &&
@@ -690,6 +692,8 @@ export function parseHostMsg(x: unknown): HostMsg | null {
       case 'futQuadro':
         return isNat(x.jogo) && isNat(x.partida) && isRec(x.q) && isStr(x.q.b, 600) && Array.isArray(x.q.n) && x.q.n.length <= 80 && Array.isArray(x.q.l) && x.q.l.length <= 32
           ? { t: 'futQuadro', jogo: x.jogo, partida: x.partida, q: { b: x.q.b, n: x.q.n as number[], l: x.q.l as QuadroRede['l'] } } : null;
+      case 'futPano':
+        return isNat(x.jogo) && isTime(x.time) && (x.img === '' || isDataImg(x.img)) ? { t: 'futPano', jogo: x.jogo, time: x.time, img: x.img } : null;
       case 'desenhos':
         return isNat(x.partida) && Array.isArray(x.lista) && x.lista.length <= 32 &&
           x.lista.every(d => isRec(d) && isStr(d.chave, 8) && isDataImg(d.data))
