@@ -4,7 +4,7 @@ import { campoPara } from './campo';
 import { Partida, type CfgPartida } from './partida';
 import { impedidosAgora, parar, saiu, vencedor } from './regras';
 import { sorteDe } from './sorte';
-import { ATRIBUTOS, BOTOES, PARADO, PASSOS_S, type Atributos, type Comando, type Time } from './tipos';
+import { ATRIBUTOS, BOTOES, PAD, PARADO, PASSOS_S, type Atributos, type Comando, type Time } from './tipos';
 
 const medio = (v = 65): Atributos => ({ vel: v, chu: v, pas: v, dri: v, def: v, for: v });
 const time = (n: number, v = 65) => Array.from({ length: n }, () => ({ at: medio(v) }));
@@ -309,5 +309,106 @@ describe('pessoas', () => {
       p.passo([{ x: 1, y: 0, b }]);
       expect(p.j[p.pessoas[0]!.sel]!.acao).toBe(acao);
     }
+  });
+
+  describe('controle de videogame', () => {
+    /** A bola com o azul 6, longe do vermelho 2, que a pessoa controla. */
+    const semBola = (longe = 3) => {
+      const p = comBola(), o = p.j[6]!, j = p.j[2]!;
+      o.x = j.x + longe; o.y = j.y; o.vx = 0; o.vy = 0; o.ang = Math.PI;
+      p.dono = 6; p.ultimo = 6; p.bola.x = o.x - 1; p.bola.y = o.y;
+      return p;
+    };
+    const passo = (p: Partida, b: number, x = 0, y = 0) => p.passo([{ x, y, b }]);
+    it('chuta ao soltar; com a postura, sai com curva mesmo soltando os dois juntos', () => {
+      const a = comBola(), b = comBola();
+      andar(a, 0.3, [{ x: 1, y: 0, b: PAD.chutar }]);
+      expect(a.dono).toBe(2);
+      passo(a, 0);
+      expect([tipos(a).at(-1), a.bola.giro]).toEqual(['chute', 0]);
+      andar(b, 0.3, [{ x: 1, y: 0, b: PAD.postura | PAD.chutar }]);
+      passo(b, 0);
+      expect(tipos(b)).toContain('chute');
+      expect(b.bola.giro).not.toBe(0);
+    });
+    it('passe rasteiro, pelo alto em qualquer ordem dos botões, tabela e toque curto', () => {
+      const r = comBola();
+      botao(r, PAD.tocar, 0.1, -1, 0);
+      expect([tipos(r).at(-1), r.bola.vz]).toEqual(['passe', 0]);
+      for (const antes of [PAD.alto, PAD.tocar]) {
+        const a = comBola();
+        passo(a, antes, -1); passo(a, PAD.alto | PAD.tocar, -1); passo(a, PAD.alto, -1);
+        expect(tipos(a).at(-1)).toBe('passe');
+        expect(a.bola.vz).toBeGreaterThan(4);
+      }
+      const t = comBola();
+      botao(t, PAD.postura | PAD.tocar, 0.1, -1, 0);
+      expect(t.j[2]!.corrida).not.toBeNull();
+      const c = comBola();
+      passo(c, PAD.tocar, -1); passo(c, PAD.tocar | PAD.adiantar, -1);
+      expect(c.passe?.de).toBe(2);
+    });
+    it('empurrar a bola: ela vai na frente e quem empurrou alcança', () => {
+      const p = comBola(), x0 = p.j[2]!.x;
+      passo(p, PAD.adiantar, 1);
+      expect(p.dono).toBe(-1);
+      let longe = 0, pegou = -1;
+      for (let i = 0; i < 150 && pegou < 0; i++) { passo(p, BOTOES.correr, 1); longe = Math.max(longe, p.dist(p.bola, p.j[2]!)); pegou = p.dono; }
+      expect(pegou).toBe(2);
+      expect(longe).toBeGreaterThan(1.8);
+      expect(p.j[2]!.x - x0).toBeGreaterThan(4);
+    });
+    it('chapéu e drible saem da combinação', () => {
+      const a = comBola(), b = comBola();
+      passo(a, PAD.alto); passo(a, PAD.alto | PAD.adiantar, 1);
+      expect(a.j[2]!.acao).toBe('chapeu');
+      passo(b, PAD.postura); passo(b, PAD.postura | PAD.adiantar, 0, 1);
+      expect(b.j[2]!.acao).toBe('corte');
+    });
+    it('a postura com a bola anda devagar', () => {
+      const a = comBola(), b = comBola(), x = a.j[2]!.x;
+      andar(a, 0.6, [{ x: 1, y: 0, b: 0 }]); andar(b, 0.6, [{ x: 1, y: 0, b: PAD.postura }]);
+      expect(b.j[2]!.x - x).toBeLessThan((a.j[2]!.x - x) * 0.85);
+      expect(b.dono).toBe(2);
+    });
+    it('sem a bola, chute e passe não fazem nada; carrinho e bote têm botão próprio', () => {
+      for (const [b, acao] of [[PAD.chutar, 'livre'], [PAD.tocar, 'livre'], [PAD.roubar, 'carrinho'], [PAD.adiantar, 'bote']] as const) {
+        const p = semBola();
+        passo(p, b, 1);
+        expect(p.j[2]!.acao, String(b)).toBe(acao);
+      }
+    });
+    it('cercar: entre a bola e o próprio gol, de frente pra ela, mesmo andando de lado', () => {
+      const p = semBola(4), j = p.j[2]!;
+      for (let i = 0; i < 40; i++) { passo(p, PAD.postura, 0, i < 20 ? 0 : 1); if (p.dono !== 6) break; }
+      expect(j.postura).toBe(true);
+      expect(Math.cos(j.ang - Math.atan2(p.bola.y - j.y, p.bola.x - j.x))).toBeGreaterThan(0.9);
+      passo(p, 0);
+      expect(j.postura).toBe(false);
+    });
+    it('o botão do alto troca de jogador sem a bola, e com ela não', () => {
+      const a = semBola(30), b = comBola();
+      passo(a, PAD.alto); passo(b, PAD.alto);
+      expect(a.pessoas[0]!.sel).not.toBe(2);
+      expect(b.pessoas[0]!.sel).toBe(2);
+    });
+    it('segurar o botão do goleiro manda ele sair; com a bola no alto chegando, é cabeceio', () => {
+      const p = semBola();
+      passo(p, PAD.mergulhar);
+      expect(p.sai).toEqual([true, false]);
+      const q = comBola();
+      q.dono = -1; q.ultimo = 3;
+      Object.assign(q.bola, { x: q.j[2]!.x - 4, y: q.j[2]!.y, z: 4.6, vx: 9, vy: 0, vz: 1 });
+      q.passe = { n: 999, de: 3, time: 0, para: 2, t: 0, recuo: false, x: q.j[2]!.x, y: q.j[2]!.y };
+      for (let i = 0; i < 50 && !tipos(q).includes('chute'); i++) passo(q, PAD.mergulhar, 1);
+      expect(tipos(q)).toContain('chute');
+      expect(tipos(q).some(t => t === 'cabeca' || t === 'voleio')).toBe(true);
+    });
+    it('arranque é mais rápido que correr e cobra fôlego', () => {
+      const a = comBola(), b = comBola(), C = BOTOES.correr;
+      andar(a, 0.6, [{ x: 1, y: 0, b: C }]); andar(b, 0.6, [{ x: 1, y: 0, b: C | PAD.arrancar }]);
+      expect(b.j[2]!.x).toBeGreaterThan(a.j[2]!.x + 0.4);
+      expect(b.j[2]!.folego).toBeLessThan(a.j[2]!.folego - 0.1);
+    });
   });
 });

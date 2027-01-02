@@ -71,6 +71,30 @@ export const BOTOES = {
   efeito: 256,
 } as const;
 export type Botao = keyof typeof BOTOES;
+/**
+ * Botões do controle de videogame. São poucos e mudam de sentido: com a bola, sem a bola e junto de outro (pessoas.ts
+ * resolve). Correr e trocar são os mesmos de BOTOES.
+ */
+export const PAD = {
+  /** chute (com a postura: colocado, com curva) */
+  chutar: 1 << 9,
+  /** passe (com `alto`: lançamento; com a postura: tabela; com `adiantar`: toque curto na hora) */
+  tocar: 1 << 10,
+  /** empurra a bola pra frente (com a postura: drible; com `alto`: chapéu) / bote em pé */
+  adiantar: 1 << 11,
+  /** segurado, leva o passe e a bola pelo alto / trocar de jogador */
+  alto: 1 << 12,
+  /** segurado: protege a bola, devagar / cerca quem está com a bola, de frente pra ela */
+  postura: 1 << 13,
+  /** carrinho */
+  roubar: 1 << 14,
+  /** enfiada; bola no alto: cabeceio ou voleio / goleiro sai do gol (segurar) */
+  mergulhar: 1 << 15,
+  /** correr apertado duas vezes: um arranque que gasta fôlego */
+  arrancar: 1 << 16,
+} as const;
+/** todo botão cabe abaixo disto */
+export const LIMITE_BOTOES = 1 << 17;
 /** O que uma pessoa está apertando agora. x, y: direção no campo, de -1 a 1 (y pra cima = fundo do campo). */
 export interface Comando { x: number; y: number; b: number }
 export const PARADO: Comando = { x: 0, y: 0, b: 0 };

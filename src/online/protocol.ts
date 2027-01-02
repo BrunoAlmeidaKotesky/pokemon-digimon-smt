@@ -5,7 +5,7 @@ import { RITMOS, TAMANHOS_ARENA } from '../bolinhas/arena';
 import { NIVEIS_BRIGA } from '../bolinhas/brigoes';
 import { CAMPOS } from '../bolinhas/ringue';
 import type { QuadroRede } from '../futebol/quadro';
-import { POR_TIME, type Time } from '../futebol/tipos';
+import { LIMITE_BOTOES, POR_TIME, type Time } from '../futebol/tipos';
 import type { CustomOp } from '../customs/types';
 import { CUSTOM_LIMITS } from '../customs/types';
 import { validateCustoms, isCustomKey } from '../customs/model';
@@ -171,7 +171,7 @@ export function parseClientMsg(x: unknown): ClientMsg | null {
       case 'futTrocar':
         return isNat(x.jogo) && isTime(x.time) && isNat(x.a) && isNat(x.b) ? { t: 'futTrocar', jogo: x.jogo, time: x.time, a: x.a, b: x.b } : null;
       case 'futCmd':
-        return isNat(x.jogo) && isNat(x.partida) && isUnidade(x.x) && isUnidade(x.y) && isNat(x.b) && x.b < 65536
+        return isNat(x.jogo) && isNat(x.partida) && isUnidade(x.x) && isUnidade(x.y) && isNat(x.b) && x.b < LIMITE_BOTOES
           ? { t: 'futCmd', jogo: x.jogo, partida: x.partida, x: x.x, y: x.y, b: x.b } : null;
       case 'pilPos':
         return isNat(x.jogo) && isNat(x.corrida) && isEstado(x.e) ? { t: 'pilPos', jogo: x.jogo, corrida: x.corrida, e: [...x.e] as unknown as EstadoBolinha } : null;

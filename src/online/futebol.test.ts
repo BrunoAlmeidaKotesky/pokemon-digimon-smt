@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../types';
 import type { ResumoFut } from '../futebol/jogo';
+import { LIMITE_BOTOES } from '../futebol/tipos';
 import { FUT_PADRAO, futSettings, futView, type FutebolCfg, type FutebolGame } from './futebol';
 import { MesaFutebol } from './futebol-mesa';
 import { parseClientMsg, parseHostMsg } from './protocol';
@@ -152,7 +153,9 @@ describe('pela rede', () => {
       { t: 'futPronto', jogo: 1, pronto: true }, { t: 'futTrocar', jogo: 1, time: 1, a: 0, b: 3 }, { t: 'futCmd', jogo: 1, partida: 2, x: -1, y: 0.5, b: 3 },
     ];
     for (const m of boas) expect(parseClientMsg({ ...m, lixo: 1 })).toEqual(m);
-    for (const m of [{ ...boas[0], time: 2 }, { ...boas[1], base: 7 }, { ...boas[4], a: -1 }, { ...boas[5], x: 9 }, { ...boas[5], x: NaN }, { ...boas[5], b: 1e9 }]) expect(parseClientMsg(m)).toBeNull();
+    for (const m of [{ ...boas[0], time: 2 }, { ...boas[1], base: 7 }, { ...boas[4], a: -1 }, { ...boas[5], x: 9 }, { ...boas[5], x: NaN }, { ...boas[5], b: 1e9 }, { ...boas[5], b: LIMITE_BOTOES }]) expect(parseClientMsg(m)).toBeNull();
+    // todos os botões do controle juntos ainda passam
+    expect(parseClientMsg({ ...boas[5], b: LIMITE_BOTOES - 1 })).not.toBeNull();
     const q = { t: 'futQuadro', jogo: 1, partida: 1, q: { b: 'AAAA', n: [1], l: [] } };
     expect(parseHostMsg(q)).toEqual(q);
     for (const r of [null, { ...q.q, b: 'x'.repeat(601) }, { ...q.q, n: Array(81).fill(0) }, { ...q.q, l: 3 }]) expect(parseHostMsg({ ...q, q: r })).toBeNull();

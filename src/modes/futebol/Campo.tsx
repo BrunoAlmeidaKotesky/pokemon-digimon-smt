@@ -7,7 +7,7 @@ import { AjudaControles, NOME_COMANDO } from './AjudaControles';
 import { CenaFutebol, type ConfigCena } from './cena';
 import { ALCANCE, Controles, type Fonte } from './controles';
 import { textoDoLance } from './hud';
-import { acordarSom, silenciar, tocarLance, useMudo } from './som';
+import { acompanhar, acordarSom, entrarEmCampo, silenciar, tocarLance, useMudo } from './som';
 
 export interface CampoFutebolProps {
   /** campo, times e bola: trocar o objeto recomeça a cena (guarde com useMemo) */
@@ -84,11 +84,12 @@ export function CampoFutebol({ campo, times, bola, semente, placas, fontes, meu,
       for (const l of q.lances) {
         if (l.n <= ultimo) continue;
         ultimo = l.n;
-        tocarLance(l.tipo, Math.min(1, Math.hypot(q.bola.vx, q.bola.vy, q.bola.vz) / 38));
+        tocarLance(l, Math.min(1, Math.hypot(q.bola.vx, q.bola.vy, q.bola.vz) / 38));
         const t = TREME[l.tipo as keyof typeof TREME], texto = textoDoLance(l.tipo);
         if (t) c?.vibrar(t);
         if (texto) setNarra(texto + (l.tipo === 'gol' ? ` ${q.placar[0]} a ${q.placar[1]}` : ''));
       }
+      acompanhar(q, dt);
       cena.desenhar(q, { meu: v.meu, nomes: v.nomes, dt, toque: v.toque });
       const m = c?.manche, d = manche.current;
       if (m && d) {
@@ -106,6 +107,7 @@ export function CampoFutebol({ campo, times, bola, semente, placas, fontes, meu,
     return () => { cancelAnimationFrame(id); obs.disconnect(); cena.encerrar(); };
   }, [campo, times, bola, semente, placas, chaveFontes]);
 
+  useEffect(() => entrarEmCampo(campo), [campo]);
   useEffect(() => {
     const gesto = (e: Event) => { acordarSom(); if (e instanceof PointerEvent && e.pointerType === 'touch') setTocou(true); };
     addEventListener('pointerdown', gesto);

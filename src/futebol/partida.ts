@@ -44,6 +44,10 @@ export interface Jog extends JogadorQ {
   /** segundos driblando: difícil de desarmar */
   protegido: number;
   esperaDrible: number;
+  /** segundos de arranque: mais rápido que correndo */
+  arranque: number;
+  /** quem controla segura a postura: com a bola, protege; sem ela, cerca */
+  postura: boolean;
   /** segundos até o computador decidir de novo */
   pensa: number;
   /** corrida combinada pra um lugar (enfiada, tabela, desmarque), até acabar o tempo */
@@ -131,12 +135,12 @@ export class Partida {
         const [u, v] = i ? vagaDe(i - 1, this.n[t] - 1) : [0.03, 0.5];
         this.j.push({
           i: this.j.length, time: t, gol: i === 0, at: e.at, u, v: t ? v : 1 - v, x: 0, y: 0, z: 0, vx: 0, vy: 0, ang: 0, acao: 'livre', p: 0, lado: 0,
-          folego: 1, amarelo: false, expulso: false, ta: 0, da: 0, bloq: 0, protegido: 0, esperaDrible: 0, pensa: 0, corrida: null, qx: 0, qy: 0,
+          folego: 1, amarelo: false, expulso: false, ta: 0, da: 0, bloq: 0, protegido: 0, esperaDrible: 0, arranque: 0, postura: false, pensa: 0, corrida: null, qx: 0, qy: 0,
           qc: false, pegou: false, tentou: -1, amarelos: 0, apoio: null,
         });
       });
     }
-    this.pessoas = cfg.pessoas.map(time => ({ time, sel: -1, ant: 0, botao: 0, carga: 0, ordem: null, troca: 9, vistos: [], x: 0, y: 0, b: 0, fora: false }));
+    this.pessoas = cfg.pessoas.map(time => ({ time, sel: -1, ant: 0, botao: 0, tecla: 0, efeito: false, carga: 0, ordem: null, troca: 9, vistos: [], x: 0, y: 0, b: 0, fora: false }));
     this.saiuPrimeiro = this.r() < 0.5 ? 0 : 1;
     for (const h of this.pessoas) h.sel = this.livrePra(h);
     for (const j of this.j) { const q = this.casa(j); j.x = q.x; j.y = q.y; j.ang = this.ataque[j.time] > 0 ? 0 : Math.PI; }
@@ -185,7 +189,8 @@ export class Partida {
   }
   velocidade(j: Jog, correndo: boolean) {
     const base = (7.4 + j.at.vel * 0.034) * ajuste(this, j.time).passo * this.campo.ritmo;
-    return base * (correndo ? 1.16 + 0.14 * Math.min(1, j.folego * 2.5) : 1) * (this.dono === j.i ? 0.92 : 1);
+    const postura = j.postura ? (this.dono === j.i ? 0.74 : 0.84) : 1;
+    return base * (correndo ? 1.16 + 0.14 * Math.min(1, j.folego * 2.5) : 1) * (this.dono === j.i ? 0.92 : 1) * (j.arranque > 0 ? 1.18 : 1) * postura;
   }
   /** pode agir: não está caído, tonto, no carrinho... */
   solto(j: Jog) { return !j.expulso && !['caido', 'tonto', 'carrinho', 'salto', 'soco', 'bote'].includes(j.acao); }
@@ -384,6 +389,27 @@ export class Partida {
     }
     return true;
   }
+  /** Empurra a bola pra frente e corre atrás: ganha o espaço vazio, mas quem estiver no caminho fica com ela. */
+  adiantar(j: Jog, mx: number, my: number): boolean {
+    if (this.dono !== j.i || this.maos || j.esperaDrible > 0 || this.fase !== 'jogo') return false;
+    const o = Math.hypot(mx, my) > 0.25 ? { x: mx, y: my } : this.olha(j), a = Math.atan2(o.y, o.x) + sino(this.r) * 3 * (0.05 - j.at.dri * 0.0004);
+    j.arranque = Math.max(j.arranque, 0.6);
+    // parado, um empurrão mais curto: as pernas ainda vão embalar
+    const v = this.velocidade(j, true) * 0.45 + Math.max(0, j.vx * Math.cos(a) + j.vy * Math.sin(a)) * 0.55 + 5.8;
+    this.agir(j, 'passe', 0.25);
+    this.soltar(j, Math.cos(a) * v, Math.sin(a) * v, 0);
+    j.bloq = 0.3; j.esperaDrible = 0.6;
+    j.folego = Math.max(0, j.folego - 0.03);
+    j.corrida = { x: limitar(this.bola.x + Math.cos(a) * v, 1, this.campo.L - 1), y: limitar(this.bola.y + Math.sin(a) * v, 1, this.campo.P - 1), t: 1.2 };
+    this.lance('passe', j.i);
+    return true;
+  }
+  /** Explosão curta pra ganhar a corrida. */
+  arrancar(j: Jog) {
+    if (j.folego < 0.25 || j.arranque > 0 || !this.solto(j)) return;
+    j.arranque = 0.7;
+    j.folego -= 0.15;
+  }
   darCarrinho(j: Jog, mx = 0, my = 0) {
     if (!this.solto(j) || j.gol || this.dono === j.i || this.fase !== 'jogo') return;
     if (Math.hypot(mx, my) > 0.25) j.ang = Math.atan2(my, mx);
@@ -448,6 +474,7 @@ export class Partida {
     if (j.bloq > 0) j.bloq -= H;
     if (j.protegido > 0) j.protegido -= H;
     if (j.esperaDrible > 0) j.esperaDrible -= H;
+    if (j.arranque > 0) j.arranque -= H;
     if (j.corrida && (j.corrida.t -= H) <= 0) j.corrida = null;
   }
   private mover() {
@@ -470,16 +497,17 @@ export class Partida {
       const dx = ax - j.vx, dy = ay - j.vy, d = Math.hypot(dx, dy), m = ac * H;
       if (d > m) { j.vx += (dx / d) * m; j.vy += (dy / d) * m; } else { j.vx = ax; j.vy = ay; }
       j.x = limitar(j.x + j.vx * H, -2.5, c.L + 2.5); j.y = limitar(j.y + j.vy * H, -2.5, c.P + 2.5);
-      const v = Math.hypot(j.vx, j.vy);
-      if (v > 1 && (j.acao === 'livre' || j.acao === 'segura')) {
+      const v = Math.hypot(j.vx, j.vy), cerca = j.postura && this.dono !== j.i;
+      if (v > 1 && !cerca && (j.acao === 'livre' || j.acao === 'segura')) {
         let da = Math.atan2(j.vy, j.vx) - j.ang;
         da -= Math.round(da / (2 * Math.PI)) * 2 * Math.PI;
         const g = (this.dono === j.i ? 9 : 14) * H;
         j.ang += limitar(da, -g, g);
-      } else if (v <= 1 && this.dono !== j.i && j.acao === 'livre') {
+      } else if ((v <= 1 || cerca) && this.dono !== j.i && j.acao === 'livre') {
         let da = Math.atan2(this.bola.y - j.y, this.bola.x - j.x) - j.ang;
         da -= Math.round(da / (2 * Math.PI)) * 2 * Math.PI;
-        j.ang += limitar(da, -6 * H, 6 * H);
+        const g = (cerca ? 14 : 6) * H;
+        j.ang += limitar(da, -g, g);
       }
     }
     // corpo a corpo: ninguém ocupa o mesmo lugar, e o mais forte cede menos
@@ -541,14 +569,14 @@ export class Partida {
       if (j.acao === 'bote' && !j.pegou && j.ta > 0.08 && j.ta < 0.34 && d < 1.75) {
         j.pegou = true;
         const costas = Math.cos(j.ang - dono.ang) > 0.5;
-        const chance = limitar(0.52 + (j.at.def - dono.at.dri) / 130 - (costas ? 0.18 : 0), 0.12, 0.88) * (dono.protegido > 0 ? 0.25 : 1);
+        const chance = limitar(0.52 + (j.at.def - dono.at.dri) / 130 - (costas ? 0.18 : 0), 0.12, 0.88) * (dono.protegido > 0 ? 0.25 : dono.postura ? 0.5 : 1);
         if (this.r() < chance) this.desarmar(j, dono);
         else if (this.r() < (costas ? 0.3 : 0.1)) { this.agir(dono, 'caido', 0.9); aplicarFalta(this, j, dono, costas ? 0.3 : 0.12, true); } else this.agir(j, 'tonto', 0.4);
         continue;
       }
       // encostou na bola: um pouco de sorte por segundo, mais pra quem está apertando
       if (d < 1.15 && this.solto(j) && j.bloq <= 0) {
-        const taxa = (0.55 + (j.at.def + j.at.for - dono.at.dri - dono.at.for) / 130) * (dono.protegido > 0 ? 0.1 : 1) * (this.pessoaDe(j.i)?.b ? 1.3 : 1);
+        const taxa = (0.55 + (j.at.def + j.at.for - dono.at.dri - dono.at.for) / 130) * (dono.protegido > 0 ? 0.1 : dono.postura ? 0.3 : 1) * (j.postura ? 1.7 : this.pessoaDe(j.i)?.b ? 1.3 : 1);
         if (this.r() < Math.max(0.08, taxa) * H * (j.gol ? 6 : 1.6)) this.desarmar(j, dono);
       }
     }

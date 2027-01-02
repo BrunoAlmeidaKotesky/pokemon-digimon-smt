@@ -37,3 +37,8 @@ Só entra o que não tem lugar próprio na tabela "Onde mora cada tipo".
   bola), não o estado depois de um tempo fixo (2027-01-02)
 - Bola sumia da tela no canto de perto e nenhuma foto mostrou → a câmera limitava a borda pela largura no meio do campo,
   e perto dela cabe menos → câmera tem teste que varre cantos, tamanhos e telas (`camera.test.ts`) (2027-01-02)
+- Achar efeito sonoro livre: BigSoundBank, Freesound, OpenGameArt, Kenney e Mixkit pedem pra robô de IA não baixar (aviso
+  no site, robots.txt ou Cloudflare) → servem os acervos da USC no Internet Archive (SSE, Red e Gold Library, CC0) e o
+  Wikimedia Commons → escolher pela forma de onda e pelo espectro, e avisar que ninguém ouviu (2027-01-02)
+- Laço de torcida em MP3 dá um soluço a cada volta → o MP3 põe silêncio nas pontas → gravar 0,25 s a mais de cada lado,
+  repetindo o próprio laço, e usar `loopStart`/`loopEnd` no Web Audio (2027-01-02)

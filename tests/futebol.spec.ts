@@ -107,6 +107,60 @@ test('duas pessoas na mesma tela, a segunda no controle de videogame', async ({ 
   await expect(page.locator('#futPausa')).toBeVisible();
 });
 
+test('controle de videogame: a ajuda mostra as combinações, e trocar um botão fica guardado', async ({ page }) => {
+  await page.addInitScript(() => {
+    const botoes = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+    Object.assign(window, { apertar: (n: number, on: boolean) => { botoes[n]!.pressed = on; botoes[n]!.value = on ? 1 : 0; } });
+    navigator.getGamepads = () => [{ index: 0, id: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: botoes, timestamp: 0 } as unknown as Gamepad];
+  });
+  const apertar = (n: number, on: boolean) => page.evaluate(([b, o]) => (window as unknown as { apertar: (n: number, on: boolean) => void }).apertar(b, o), [n, on] as const);
+  await abrir(page);
+  await page.evaluate(() => dispatchEvent(new Event('gamepadconnected')));
+  await page.locator('#futAjuda').click();
+  const ajuda = page.getByRole('region', { name: 'No controle de videogame' }), linha = (t: string) => ajuda.getByRole('row').filter({ hasText: t }).getByRole('rowheader');
+  await expect(linha('Chute (segure')).toHaveText('ZR');
+  await expect(linha('Chute colocado')).toHaveText('ZL + ZR');
+  await expect(linha('Lançamento')).toHaveText('R + Y');
+  await ajuda.locator('[data-funcao="chutar"]').click();
+  await expect(ajuda.locator('[data-funcao="chutar"]')).toContainText('aperte um botão');
+  await apertar(2, true);
+  await expect(ajuda.locator('[data-funcao="chutar"]')).toHaveText('Chute: Y');
+  await apertar(2, false);
+  await expect(linha('Passe rasteiro')).toHaveText('ZR');
+  await page.reload();
+  await page.evaluate(() => dispatchEvent(new Event('gamepadconnected')));
+  await page.locator('#futAjuda').click();
+  await expect(linha('Chute (segure')).toHaveText('Y');
+  await ajuda.getByRole('button', { name: 'Voltar aos botões de fábrica' }).click();
+  await expect(linha('Chute (segure')).toHaveText('ZR');
+});
+
+test('som: a torcida toca durante a partida e para ao sair; no mudo nada é baixado', async ({ page }) => {
+  const pedidos: string[] = [];
+  page.on('request', r => { if (r.url().includes('futebol/sons/')) pedidos.push(r.url()); });
+  await page.addInitScript(() => {
+    const w = window as unknown as { lacos: number }, comecar = AudioBufferSourceNode.prototype.start, parar = AudioBufferSourceNode.prototype.stop;
+    w.lacos = 0;
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.loop) w.lacos++; comecar.apply(this, a); };
+    AudioBufferSourceNode.prototype.stop = function (...a) { if (this.loop) w.lacos--; parar.apply(this, a); };
+    localStorage.setItem('pdx-futebol-som', localStorage.getItem('pdx-futebol-som') ?? 'mudo');
+  });
+  const lacos = () => page.evaluate(() => (window as unknown as { lacos: number }).lacos);
+  await abrir(page);
+  await page.locator('#futEscalar').click();
+  await page.locator('#futJogar').click();
+  await expect.poll(() => cores(page)).toBeGreaterThan(12);
+  expect(pedidos).toEqual([]);
+  await page.getByRole('button', { name: 'Ligar o som' }).click();
+  await expect(page.getByRole('button', { name: 'Desligar o som' })).toBeVisible();
+  await expect.poll(lacos).toBe(2);
+  expect(pedidos.some(u => u.endsWith('/gol-arena.mp3')) && !pedidos.some(u => u.endsWith('/gol-estadio.mp3'))).toBe(true);
+  await page.locator('[data-acao="pausa"]').click();
+  await page.locator('#futSair').click();
+  await expect(page.locator('#futConfig')).toBeVisible();
+  expect(await lacos()).toBe(0);
+});
+
 test('partida até o apito final: resumo, revanche', async ({ page }) => {
   await page.clock.install();
   // 10 quadros por segundo (o máximo que a partida anda por quadro): o teste desenha menos e acaba antes

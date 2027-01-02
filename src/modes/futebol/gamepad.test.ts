@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOTOES } from '../../futebol/tipos';
-import { botaoApertado, lerPad, MAPA_PADRAO, marcaDe, remapear, resolverDuplo, rotuloBotao, validarMapa, zonaMorta, type EstadoPad } from './gamepad';
+import { BOTOES, PAD } from '../../futebol/tipos';
+import { botaoApertado, dobrarCorrida, lerPad, MAPA_PADRAO, marcaDe, remapear, resolverDuplo, rotuloBotao, validarMapa, zonaMorta, type EstadoPad } from './gamepad';
 
 const pad = (axes: number[], apertados: Record<number, number> = {}): EstadoPad => ({
   id: 'x', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: apertados[i] === 1, value: apertados[i] ?? 0 })),
@@ -20,7 +20,8 @@ describe('controle de videogame', () => {
     expect(lerPad(pad([0, 0], { 12: 1, 15: 1 }), MAPA_PADRAO).x).toBeCloseTo(Math.SQRT1_2);
   });
   it('botões do mapeamento padrão, gatilho pela metade e pausa', () => {
-    expect(lerPad(pad([0, 0], { 0: 1, 7: 0.5 }), MAPA_PADRAO).b).toBe(BOTOES.passe | BOTOES.correr);
+    expect(lerPad(pad([0, 0], { 4: 1, 7: 0.5 }), MAPA_PADRAO).b).toBe(BOTOES.correr | PAD.chutar);
+    expect(lerPad(pad([0, 0], { 5: 1, 2: 1 }), MAPA_PADRAO).b).toBe(PAD.alto | PAD.tocar);
     expect(lerPad(pad([0, 0], { 7: 0.1 }), MAPA_PADRAO).b).toBe(0);
     expect(lerPad(pad([0, 0], { 9: 1 }), MAPA_PADRAO)).toMatchObject({ b: 0, pausa: true });
   });
@@ -33,15 +34,26 @@ describe('controle de videogame', () => {
   });
 
   it('trocar um botão ocupado troca os dois de lugar; pausa e direcional não entram', () => {
-    const m = remapear(MAPA_PADRAO, 'chute', 2);
-    expect(m).toMatchObject({ chute: 2, lancar: 1 });
+    const m = remapear(MAPA_PADRAO, 'chutar', 2);
+    expect(m).toMatchObject({ chutar: 2, tocar: 7 });
     expect(validarMapa(m)).toEqual(m);
-    expect(remapear(MAPA_PADRAO, 'chute', 9)).toBe(MAPA_PADRAO);
-    expect(remapear(MAPA_PADRAO, 'chute', 13)).toBe(MAPA_PADRAO);
+    expect(remapear(MAPA_PADRAO, 'chutar', 9)).toBe(MAPA_PADRAO);
+    expect(remapear(MAPA_PADRAO, 'chutar', 13)).toBe(MAPA_PADRAO);
     expect(botaoApertado(pad([], { 9: 1, 12: 1, 5: 1 }))).toBe(5);
   });
   it('mapa guardado estranho volta pro padrão', () => {
-    for (const m of [null, 'x', {}, { ...MAPA_PADRAO, passe: 1 }, { ...MAPA_PADRAO, passe: 99 }, { ...MAPA_PADRAO, passe: '0' }]) expect(validarMapa(m)).toEqual(MAPA_PADRAO);
+    // o último é o formato de antes de o controle ter os botões combinados
+    const velho = { passe: 0, chute: 1, lancar: 2, enfiada: 3, trocar: 4, drible: 5, chapeu: 6, correr: 7, efeito: 10 };
+    for (const m of [null, 'x', {}, { ...MAPA_PADRAO, tocar: 1 }, { ...MAPA_PADRAO, tocar: 99 }, { ...MAPA_PADRAO, tocar: '2' }, velho]) expect(validarMapa(m)).toEqual(MAPA_PADRAO);
+  });
+
+  it('correr duas vezes seguidas vira arranque até soltar; devagar, não', () => {
+    const t = { on: false, desde: -1e9, dobro: false }, C = BOTOES.correr;
+    expect([dobrarCorrida(C, t, 0), dobrarCorrida(C, t, 100), dobrarCorrida(0, t, 150)]).toEqual([C, C, 0]);
+    expect([dobrarCorrida(C, t, 250), dobrarCorrida(C, t, 900), dobrarCorrida(0, t, 950)]).toEqual([C | PAD.arrancar, C | PAD.arrancar, 0]);
+    expect(dobrarCorrida(C, t, 1000)).toBe(C);
+    dobrarCorrida(0, t, 1100);
+    expect(dobrarCorrida(C, t, 1500)).toBe(C);
   });
 
   it('trocar com a bola vira efeito, e continua efeito até soltar', () => {

@@ -445,8 +445,15 @@ Campeonato, Draft, Ranking, Top da galera, Time dos sonhos, Frankenstein, Tunado
 - **Regras:** lateral, tiro de meta, escanteio, impedimento (a partir de 5 por time), falta com vantagem e barreira, cartões
   e expulsão, pênalti, acréscimos, intervalo com troca de lado e decisão por pênaltis. Faltas, impedimento e decisão por
   pênaltis podem ser desligados.
-- **Comandos:** teclado, botões na tela e controle de videogame (API Gamepad), com os botões trocáveis em "Ver os comandos".
-  Ficam em `pdx-futebol-controles`; a configuração sem sala, em `pdx-futebol`; o som, em `pdx-futebol-som`.
+- **Comandos:** teclado, botões na tela e controle de videogame (API Gamepad), todos em "Ver os comandos". Teclado e tela têm
+  um botão pra cada jogada (`BOTOES`, em `tipos.ts`); o controle tem poucos botões que se combinam (`PAD`; `pessoas.ts`
+  resolve as combinações): chute no gatilho direito, passe no botão da esquerda, o gatilho esquerdo protege a bola ou
+  cerca, o ombro direito leva o passe pelo alto, e o botão de baixo empurra a bola, dribla (com o gatilho esquerdo) ou dá
+  chapéu (com o ombro). Os botões do controle são trocáveis e ficam em `pdx-futebol-controles`; a configuração sem sala,
+  em `pdx-futebol`; o som ligado ou não, em `pdx-futebol-som`.
+- **Som:** gravações de domínio público em `public/futebol/sons/` (`creditos.txt` diz a origem de cada uma), baixadas só quando
+  a partida abre com o som ligado. `src/modes/futebol/som.ts` diz o que toca em cada lance (`receita`) e faz a torcida
+  subir com a bola perto do gol. Som novo: arquivo na pasta, linha no `creditos.txt` e entrada no `BANCO` (um teste confere).
 - A bola é um Bakugan dentro de uma esfera transparente.
 - **Na sala,** a partida roda no aparelho do host (60 passos por segundo), fora do estado da sala: os outros mandam os
   comandos e recebem de 20 a 30 quadros por segundo, mostrados com um pequeno atraso. Quem cai é substituído pelo
@@ -671,7 +678,7 @@ node node_modules/@playwright/test/cli.js test
 - `src/paleta/`: a Paleta (cores no OKLab, paleta real da imagem, partes e recoloração, nota, partida,
   recordes); a tela fica em `src/modes/paleta/`.
 - `src/customs/`: franquias personalizadas.
-- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`, `marvel/`, `dc/`).
+- `public/`: imagens e listas locais (`smt/`, `sujimon/`, `ff/`, `zelda/`, `brainrot/`, `minecraft/`, `kamenrider/`, `mario/`, `dk/`, `megaman/`, `marvel/`, `dc/`) e os sons do futebol (`futebol/sons/`).
 
 ## Testes
 
